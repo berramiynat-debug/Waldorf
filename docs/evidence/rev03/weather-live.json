@@ -1,0 +1,50 @@
+{
+  "calls": 1,
+  "statuses": [
+    200
+  ],
+  "location": {
+    "latitude": 41.0082,
+    "longitude": 28.9784,
+    "timezone": "Europe/Istanbul"
+  },
+  "date": "2026-12-06",
+  "units": {
+    "time": "iso8601",
+    "precipitation": "mm",
+    "relative_humidity_2m": "%",
+    "temperature_2m": "°C",
+    "weather_code": "wmo code",
+    "wind_speed_10m": "km/h"
+  },
+  "first": {
+    "source": {
+      "provider": "Open-Meteo",
+      "externalId": "4de80dad0421a00e36d24152ae1df4d92fe21183cddcac712a0ca401d471005b",
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=41.0082&longitude=28.9784&timezone=Europe%2FIstanbul&hourly=precipitation%2Crelative_humidity_2m%2Ctemperature_2m%2Cweather_code%2Cwind_speed_10m&start_date=2026-12-06&end_date=2026-12-06&temperature_unit=celsius&wind_speed_unit=kmh&precipitation_unit=mm",
+      "fetchedAt": "2026-12-06T15:06:35.747Z",
+      "mode": "live",
+      "rights": "allowed",
+      "license": "CC BY 4.0"
+    },
+    "meta": {
+      "cacheHit": false,
+      "freshUntil": "2026-12-06T16:06:35.747Z"
+    }
+  },
+  "second": {
+    "source": {
+      "provider": "Open-Meteo",
+      "externalId": "4de80dad0421a00e36d24152ae1df4d92fe21183cddcac712a0ca401d471005b",
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=41.0082&longitude=28.9784&timezone=Europe%2FIstanbul&hourly=precipitation%2Crelative_humidity_2m%2Ctemperature_2m%2Cweather_code%2Cwind_speed_10m&start_date=2026-12-06&end_date=2026-12-06&temperature_unit=celsius&wind_speed_unit=kmh&precipitation_unit=mm",
+      "fetchedAt": "2026-12-06T15:06:35.747Z",
+      "mode": "snapshot",
+      "rights": "allowed",
+      "license": "CC BY 4.0"
+    },
+    "meta": {
+      "cacheHit": true,
+      "freshUntil": "2026-12-06T16:06:35.747Z"
+    }
+  }
+}

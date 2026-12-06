@@ -1,0 +1,27 @@
+{
+  "revision": "086769ecf1add770ea6646bd4d88d39f0e7cddeb",
+  "files": {
+    "LICENSE": {
+      "bytes": 188,
+      "sha256": "7be5a0aac3f6a1803ae0a950624941a74b4a17c54ab3c9272ef8f61ebb8efc84",
+      "http": 200,
+      "ccBy40Text": true
+    },
+    "perfumes.jsonl": {
+      "bytes": 1207141,
+      "sha256": "695d9e7b5a61bb482ab84e04ae82806ca684bd26fab95b2c8e2931b6d561dfe2",
+      "http": 200,
+      "records": 1479
+    },
+    "materials.csv": {
+      "bytes": 87027,
+      "sha256": "9b342c803f0b370e96106a4dff0ae56f1f5340bdc82c6e32d180473a9f31764c",
+      "http": 200
+    },
+    "houses.csv": {
+      "bytes": 29765,
+      "sha256": "f076db1629fc1c07fe417811a55891bbfe70991319bf5c520766253f80cc9c18",
+      "http": 200
+    }
+  }
+}
