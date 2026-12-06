@@ -1,0 +1,32 @@
+{
+  "name": "@waldorf/client",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@waldorf/contracts": "1.0.0",
+    "@react-three/fiber": "9.4.0",
+    "@fontsource/dm-sans": "5.3.0",
+    "@fontsource/cormorant-garamond": "5.3.0",
+    "@fontsource/bodoni-moda": "5.3.0",
+    "@fontsource/pinyon-script": "5.3.0",
+    "@fontsource/ibm-plex-mono": "5.3.1",
+    "@fontsource/noto-sans": "5.3.0",
+    "jspdf": "4.2.1",
+    "motion": "12.23.24",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "react-router-dom": "7.18.7",
+    "tesseract.js": "6.0.1",
+    "three": "0.181.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.1.17",
+    "@vitejs/plugin-react": "4.7.0",
+    "tailwindcss": "4.1.17",
+    "vite": "6.4.6"
+  }
+}

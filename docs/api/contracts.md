@@ -1,0 +1,15 @@
+# Shared contracts
+
+Named Zod exports in packages/contracts are the canonical wire schemas. Objects are strict except documented provider translation. IDs at private HTTP boundaries are lowercase Mongo ObjectId strings. Fiber and note IDs are lowercase slugs. Dates are UTC ISO strings. Source rights control publication. See the OpenAPI route registry.
+
+## Client
+
+- features/*/routes.jsx default-exports a RouteObject array. The shell imports static route definitions and the page implementations load lazily.
+- app/WorkspaceProvider.jsx exports useWorkspace with fabricDraft, fragranceDraft, activeLook, setDraft(kind,spec), setActiveLook(look), clearDraft(kind). Draft LocalStorage has no auth data.
+- services/apiClient.js exports api(path,{method,body,signal,token}) and apiEnvelope with the same options. Paths are relative to /api/v1.
+- features/material/index.js exports GarmentPreview({spec,modelId,lighting="day",interactive=true}); texture.js exports browser-only renderTexture(spec,{size=512}).
+- features/scent-ai/index.js exports DorotaPanel. features/vision/index.js exports MirrorPanel, LabelDecoderPanel and ChromaticExtractionPanel.
+
+## Server
+
+Feature index.js default-exports its Express Router with relative routes under /api/v1. Shared services return DTOs and accept ctx={userId,role,requestId}. Platform exports createDesign, updateDesign and getRevision from services/designs.js, and createLook from services/looks.js. Discovery exports matchMaterial from services/match.js. Scent-ai exports matchFragrance, and Forensics exports scoreInspection(input,profile). Baseline-only business stubs fail with HTTP 503 FEATURE_UNAVAILABLE.

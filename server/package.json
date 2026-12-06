@@ -1,0 +1,18 @@
+{
+  "name": "@waldorf/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=.env src/index.js",
+    "start": "node --env-file-if-exists=.env src/index.js"
+  },
+  "dependencies": {
+    "@waldorf/contracts": "1.0.0",
+    "bcryptjs": "3.0.3",
+    "cors": "2.8.5",
+    "express": "5.1.0",
+    "express-rate-limit": "8.7.5",
+    "helmet": "8.1.0",
+    "mongoose": "8.24.12"
+  }
+}

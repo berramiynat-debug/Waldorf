@@ -1,0 +1,291 @@
+openapi: 3.1.0
+info:
+  title: WALDORF REST API
+  version: 1.0.0
+  description: See docs/api/contracts.md and packages/contracts for individual payloads.
+servers:
+  - url: /api/v1
+security:
+  - bearer: []
+paths:
+  /health:
+    get:
+      security: []
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /auth/register:
+    post:
+      security: []
+      responses:
+        '201': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /auth/login:
+    post:
+      security: []
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /auth/me:
+    get:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /auth/logout:
+    post:
+      responses:
+        '204': { description: No content }
+        default: { $ref: '#/components/responses/Error' }
+  /designs:
+    get:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      responses:
+        '201': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /designs/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      responses:
+        '204': { description: No content }
+        default: { $ref: '#/components/responses/Error' }
+  /designs/{id}/revisions:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /designs/{id}/restore:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /revisions/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /looks:
+    get:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      responses:
+        '201': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /looks/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      responses:
+        '204': { description: No content }
+        default: { $ref: '#/components/responses/Error' }
+  /collections:
+    get:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      responses:
+        '201': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /collections/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      responses:
+        '204': { description: No content }
+        default: { $ref: '#/components/responses/Error' }
+  /library:
+    get:
+      security: []
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /products:
+    get:
+      security: []
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /products/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      security: []
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /matches/material:
+    post:
+      security: []
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /catalog/import:
+    post:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /notes:
+    get:
+      security: []
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /notes/relations:
+    get:
+      security: []
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /perfumes:
+    get:
+      security: []
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /perfumes/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      security: []
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /matches/fragrance:
+    post:
+      security: []
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /signature/suggest:
+    post:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /inspections:
+    get:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      responses:
+        '201': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /inspections/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      responses:
+        '204': { description: No content }
+        default: { $ref: '#/components/responses/Error' }
+  /inspections/{id}/score:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /cut-plans:
+    get:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      responses:
+        '201': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /cut-plans/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      responses:
+        '204': { description: No content }
+        default: { $ref: '#/components/responses/Error' }
+  /climate:
+    get:
+      security: []
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /dorota:
+    post:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /dorota/approve:
+    post:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /dorota/cancel:
+    post:
+      responses:
+        '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: opaque }
+  responses:
+    Error:
+      description: Typed error envelope with a request ID.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: object
+                required: [code, message, requestId]
+                properties:
+                  code: { type: string }
+                  message: { type: string }
+                  requestId: { type: string }
+                  details: {}
