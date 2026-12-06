@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { capped } from '../../middleware/rates.js'
 import { requireAdmin, requireAuth } from '../../middleware/session.js'
 import { ok } from '../../utils/http.js'
-import { catalogueStatus, getProduct, importCatalog, importHistory, readLibrary, readProducts, storageUsage, withdrawProduct } from '../../services/data/index.js'
+import { catalogueReleaseReport, catalogueStatus, getProduct, importCatalog, importHistory, readLibrary, readProducts, storageUsage, withdrawProduct } from '../../services/data/index.js'
 import { matchMaterial } from './services/match.js'
 
 const router = Router()
@@ -35,6 +35,7 @@ router.get('/catalog/imports', requireAuth, requireAdmin, async (req, res) => {
 })
 router.get('/catalog/status', requireAuth, requireAdmin, async (req, res) => ok(res, await catalogueStatus(req.context)))
 router.get('/catalog/storage', requireAuth, requireAdmin, async (req, res) => ok(res, await storageUsage(req.context)))
+router.get('/catalog/release', requireAuth, requireAdmin, capped(10), async (req, res) => ok(res, await catalogueReleaseReport(req.context)))
 router.post('/catalog/products/:id/withdraw', requireAuth, requireAdmin, async (req, res) => {
   await withdrawProduct(req.params.id, req.context)
   res.status(204).end()

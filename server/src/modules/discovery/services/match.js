@@ -1,6 +1,6 @@
 import { Composition, defaultWeights, dimensions, MatchInput, MatchResult } from '@waldorf/contracts'
 import { ProductModel, productDto, publicCatalog } from '../models/product.js'
-import { ApiError } from '../../../utils/http.js'
+import { canonicalBrand } from './identity.js'
 
 const family = { solid: 'solid', stripe: 'linear', plaid: 'linear', floral: 'organic', dot: 'geometric', geometric: 'geometric' }
 const normalize = value => value?.normalize('NFKC').toLowerCase().trim()
@@ -51,8 +51,11 @@ function passes(product, input) {
   const { filters } = input
   if (product.market !== input.market) return false
   for (const field of ['brand', 'category', 'pattern']) {
-    if (filters[field] && normalize(filters[field]) !== normalize(product[field])) return false
+    const canonicalize = field === 'brand' ? canonicalBrand : normalize
+    if (filters[field] && canonicalize(filters[field]) !== canonicalize(product[field])) return false
   }
+  if (filters.scope && filters.scope !== 'all' && (product.catalogKind ?? 'fashion') !== filters.scope) return false
+  if (filters.colorHex && product.colorHex !== filters.colorHex) return false
   if (filters.currency && product.currency !== filters.currency) return false
   if (filters.maxPrice !== undefined && (product.price === null || product.price > filters.maxPrice)) return false
   if (filters.excludeFibers?.length) {
@@ -84,20 +87,32 @@ export async function matchMaterial(input, _ctx) {
   const filter = { ...publicCatalog(), market: query.market }
   const { currency, maxPrice } = query.filters
   for (const field of ['brand', 'category', 'pattern']) {
-    if (query.filters[field]) filter[field] = normalize(query.filters[field])
+    if (query.filters[field]) filter[field] = field === 'brand' ? canonicalBrand(query.filters[field]) : normalize(query.filters[field])
   }
   if (currency) filter.currency = currency
   if (maxPrice !== undefined) filter.price = { $gte: 0, $lte: maxPrice }
-  const products = await ProductModel.find(filter).sort({ _id: 1 }).limit(5001).lean()
-  if (products.length > 5000) throw new ApiError(422, 'MATCH_SCOPE_TOO_BROAD', 'Narrow the market selection by currency or maximum price.')
-  const ranked = rankMaterials(query, products.map(row => ({ ...productDto(row), intendedUse: row.intendedUse ?? null })))
-  if (query.page === undefined && query.limit === undefined) return ranked
+  if (query.filters.colorHex) filter.colorHex = query.filters.colorHex
+  if (query.filters.scope === 'fashion') filter.catalogKind = { $nin: ['home', 'other'] }
+  if (query.filters.scope === 'home') filter.catalogKind = 'home'
+  const matches = []
+  const lowCoverage = []
+  const products = ProductModel.find(filter).lean().cursor({ batchSize: 250 })
+  for await (const row of products) {
+    const product = { ...productDto(row), catalogKind: row.catalogKind }
+    if (!passes(product, query)) continue
+    const rated = scoreMaterial(query.spec, product, query.weights, row.intendedUse ?? null)
+    const group = rated.score !== null && rated.coverage >= .70 ? matches : lowCoverage
+    group.push(rated)
+  }
+  matches.sort(compare)
+  lowCoverage.sort(compare)
+  const totalCandidates = matches.length + lowCoverage.length
+  if (query.page === undefined && query.limit === undefined) return MatchResult.parse({ matches, lowCoverage, totalCandidates })
   const limit = query.limit ?? 20
   const offset = ((query.page ?? 1) - 1) * limit
-  return {
-    matches: ranked.matches.slice(offset, offset + limit),
-    lowCoverage: ranked.lowCoverage.slice(Math.max(0, offset - ranked.matches.length),
-      Math.max(0, offset + limit - ranked.matches.length)),
-    totalCandidates: ranked.totalCandidates,
-  }
+  return MatchResult.parse({
+    matches: matches.slice(offset, offset + limit),
+    lowCoverage: lowCoverage.slice(Math.max(0, offset - matches.length), Math.max(0, offset + limit - matches.length)),
+    totalCandidates,
+  })
 }

@@ -24,9 +24,14 @@ const sha = z.string().regex(/^[a-f0-9]{64}$/)
 const url = z.string().max(1000)
 const perfumeInput = Perfume.omit({ source: true }).extend({ url })
 const noteInput = Note.omit({ source: true }).extend({ url })
+const count = z.int().nonnegative()
+const reconciliation = z.strictObject({
+  rawPerfumes: count, rawMaterials: count, eligiblePerfumes: count, eligibleNotes: count, missingPyramid: count,
+  rejected: z.partialRecord(z.enum(['duplicateId', 'missingIdentityOrSource', 'unmappedNote']), count),
+})
 const dataset = z.strictObject({
   version: Name, datasetSha256: sha, collectedAt: IsoDate, license: z.literal('CC BY 4.0'),
-  perfumes: z.array(perfumeInput), notes: z.array(noteInput),
+  perfumes: z.array(perfumeInput), notes: z.array(noteInput), reconciliation: reconciliation.optional(),
 })
 const SOURCE_URL = 'https://github.com/Scento-com/perfume-dataset'
 const ATTRIBUTION = 'Scento — https://www.scento.com/perfume-database'
@@ -58,17 +63,24 @@ export async function importFragranceDataset(input, ctx, { env = process.env, dr
         layer && (new Set(layer).size !== layer.length || layer.some(id => !noteIds.has(id)))))) {
     throw new ApiError(422, 'FRAGRANCE_REFERENCES', 'Duplicate catalogue IDs or unpublished note references were found.')
   }
+  const records = data.reconciliation
+  if (records && (records.eligiblePerfumes !== perfumes.length || records.eligibleNotes !== notes.length ||
+      records.rawMaterials !== notes.length || records.rawPerfumes !== perfumes.length +
+      Object.values(records.rejected).reduce((total, value) => total + value, 0) ||
+      records.missingPyramid !== perfumes.filter(row => row.top === null && row.heart === null && row.base === null).length)) {
+    throw new ApiError(422, 'FRAGRANCE_RECONCILIATION', 'The licensed source inventory does not reconcile with the import.')
+  }
 
   const normalizedHash = digest(JSON.stringify(data))
   const hash = fileHash ?? normalizedHash
   const summary = { perfumes: perfumes.length, notes: notes.length, datasetSha256: data.datasetSha256,
-    fileHash: hash, attribution: ATTRIBUTION, source: SOURCE_URL }
+    fileHash: hash, attribution: ATTRIBUTION, source: SOURCE_URL, ...(records && { reconciliation: records }) }
   if (dryRun) return { ...summary, dryRun: true }
   const job = { catalogue: 'fragrance', provider: 'scento', version: data.version, fileHash: hash,
     id: importKey('fragrance', 'scento', data.version, normalizedHash) }
-  return runImport(job, ctx, () => finishImport(job, summary,
+  return runImport(job, ctx, claimed => finishImport(claimed, summary,
     { url: SOURCE_URL, license: data.license, attribution: ATTRIBUTION, datasetSha256: data.datasetSha256,
-      fetchedAt: data.collectedAt, catalogueKey: normalizedHash },
+      fetchedAt: data.collectedAt, catalogueKey: normalizedHash, ...(records && { reconciliation: records }) },
     async session => {
       await writeDataset(NoteModel, notes, normalizedHash, data.version, session)
       await writeDataset(PerfumeModel, perfumes, normalizedHash, data.version, session)
@@ -107,6 +119,16 @@ async function readCatalogue(Model, input, isNote) {
 
 export const readPerfumes = (query = {}, _ctx) => readCatalogue(PerfumeModel, query, false)
 export const readNotes = (query = {}, _ctx) => readCatalogue(NoteModel, query, true)
+
+export async function* readPermittedCatalogue(kind, _ctx) {
+  const Model = { perfumes: PerfumeModel, notes: NoteModel }[kind]
+  if (kind !== 'perfumes' && kind !== 'notes') throw new ApiError(422, 'FRAGRANCE_KIND', 'Choose perfumes or notes.')
+  const active = await fragranceVersion()
+  if (!active) return
+  const rows = Model.find({ datasetVersion: active.source.catalogueKey }).sort({ _id: 1 }).select('row').lean()
+    .cursor({ batchSize: 250 })
+  for await (const { row } of rows) yield row
+}
 
 export async function readPerfume(id) {
   const active = await fragranceVersion()

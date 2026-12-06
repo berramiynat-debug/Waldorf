@@ -12,7 +12,7 @@ export const ProviderUsage = mongoose.model('ProviderUsage', new Schema({
 
 const importJob = new Schema({
   _id: String, catalogue: String, provider: String, version: String, fileHash: String, approvedBy: String, requestId: String,
-  status: String, summary: Mixed, failureCode: String, approvedBudget: Mixed,
+  status: String, checkpoint: String, stagedBy: String, lease: String, leaseUntil: Date, summary: Mixed, failureCode: String, approvedBudget: Mixed,
   expiresAt: { type: Date, expires: 0 },
 }, { ...options, timestamps: true, collection: 'importJobs' })
 importJob.index({ catalogue: 1, createdAt: -1 })

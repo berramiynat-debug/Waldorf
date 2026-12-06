@@ -11,11 +11,15 @@ export const Product = z.strictObject({
   id: Id, provider: Name, externalId: z.string().min(1).max(180), brand: Name, market: Market,
   name: Name, category: Name.nullable(), url: HttpsUrl, garmentParts: z.array(GarmentPart).max(30),
   pattern: Name.nullable(), structure: Name.nullable(), colorHex: Hex.nullable(), price: z.number().nonnegative().nullable(),
-  currency: Currency.nullable(), imageUrl: HttpsUrl.nullable(), source: Source,
+  stock: z.boolean().nullable().optional(), currency: Currency.nullable(), imageUrl: HttpsUrl.nullable(), source: Source,
 })
+const CatalogScope = z.enum(['fashion', 'home', 'all'])
 export const ProductQuery = PageQuery.extend({
-  market: Market.default('TR'), brand: Name.optional(), category: Name.optional(), q: Name.optional(),
-})
+  market: Market.default('TR'), brand: Name.optional(), category: Name.optional(), q: z.string().trim().min(1).max(1000).optional(),
+  scope: CatalogScope.optional(), colorHex: Hex.optional(),
+  currency: Currency.optional(), maxPrice: z.coerce.number().nonnegative().optional(), pattern: PatternKind.optional(),
+  excludeFibers: z.string().max(2430).transform(value => value.split(',')).pipe(z.array(Slug).max(30)).optional(),
+}).refine(query => query.maxPrice === undefined || query.currency !== undefined, { path: ['currency'] })
 export const Fiber = z.strictObject({
   id: Slug, name: Name, synonyms: z.array(Name), type: z.enum(['natural', 'regenerated', 'synthetic']),
   sources: z.array(Source).min(1),
@@ -33,7 +37,8 @@ export const defaultWeights = Object.freeze({ composition: 50, pattern: 20, colo
 const MatchWeights = z.strictObject(Object.fromEntries(dimensions.map(key => [key, z.number().min(0).max(1e6)])))
   .refine(value => Object.values(value).some(weight => weight > 0), { message: 'Use at least one active weight.' })
 export const MatchFilters = z.strictObject({
-  brand: Name.optional(), category: Name.optional(), maxPrice: z.number().nonnegative().optional(),
+  brand: Name.optional(), category: Name.optional(), scope: CatalogScope.optional(), colorHex: Hex.optional(),
+  maxPrice: z.number().nonnegative().optional(),
   currency: Currency.optional(), excludeFibers: z.array(Slug).max(30).optional(), pattern: PatternKind.optional(),
 }).refine(filters => filters.maxPrice === undefined || filters.currency !== undefined, { path: ['currency'] })
 export const MatchInput = z.strictObject({

@@ -50,7 +50,7 @@ export async function importTextileDataset(input, ctx, { env = process.env, dryR
   if (dryRun) return { ...summary, dryRun: true }
   const job = { catalogue: 'textiles', provider: 'verified-sources', version: data.version, fileHash: summary.fileHash,
     id: importKey('textiles', 'verified-sources', data.version, hash) }
-  return runImport(job, ctx, () => finishImport(job, summary, { attribution: data.attribution }, async session => {
+  return runImport(job, ctx, claimed => finishImport(claimed, summary, { attribution: data.attribution }, async session => {
     const current = await LibraryModel.findById('verified-v1').session(session).lean()
     const content = Library.parse(Object.fromEntries(Object.entries(data.library)
       .map(([key, rows]) => [key, mergeById(current?.content[key], rows)])))

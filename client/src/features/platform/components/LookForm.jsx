@@ -1,13 +1,28 @@
 import { useId, useState } from 'react'
 import { LookInput } from '@waldorf/contracts'
-import { Button, ErrorState, Field } from '../../../ui/index.jsx'
+import { useApiResource, useDebouncedPath } from '../../../services/useApiResource.js'
+import { Button, ErrorState, Field, LoadingState } from '../../../ui/index.jsx'
 
-export function LookForm({ look, designs, products, onSave }) {
+export function LookForm({ look, designs, onSave }) {
   const id = useId()
   const [values, setValues] = useState(() => look ? Object.fromEntries(
     Object.keys(LookInput.shape).map(key => [key, look[key]]),
   ) : { name: '', fabricRevisionId: '', fragranceRevisionId: null, modelId: 'dress', productRefs: [] })
   const [status, setStatus] = useState({})
+  const [search, setSearch] = useState('')
+  const [market, setMarket] = useState('TR')
+  const [page, setPage] = useState(1)
+  const [names, setNames] = useState({})
+  const validMarket = /^[A-Z]{2}$/.test(market)
+  const query = new URLSearchParams({ market, scope: 'fashion', page })
+  if (search.trim()) query.set('q', search.trim())
+  const path = validMarket ? '/products?' + query : null
+  const debounced = useDebouncedPath(path)
+  const products = useApiResource(debounced)
+  const pendingProducts = validMarket && (path !== debounced || products.loading)
+  const results = validMarket && !pendingProducts ? products.data ?? [] : []
+  const choicesById = new Map([...values.productRefs.map(key => ({ id: key, name: names[key] ?? 'Linked product · ' + key })),
+    ...results].map(product => [product.id, product]))
   const change = patch => setValues(value => ({ ...value, ...patch }))
   const choices = (kind, selected) => {
     const options = designs.filter(item => item.kind === kind)
@@ -44,12 +59,34 @@ export function LookForm({ look, designs, products, onSave }) {
     </select></Field>
     <fieldset>
       <legend>Catalog products</legend>
-      {!products.length && !values.productRefs.length && <p>No licensed products are available.</p>}
-      {[...new Map([...values.productRefs.map(id => ({ id, name: 'Unavailable product · ' + id })), ...products]
-        .map(product => [product.id, product])).values()].map(product =>
+      <div className="cards">
+        <Field label="Product market" id={id + 'market'} error={validMarket ? undefined : 'Enter a two-letter market code.'}>
+          <input id={id + 'market'} value={market} maxLength={2} onChange={event => {
+            setMarket(event.target.value.toUpperCase()); setPage(1)
+          }} />
+        </Field>
+        <Field label="Search catalog products" id={id + 'products'}>
+          <input type="search" id={id + 'products'} value={search} maxLength={120} onChange={event => {
+            setSearch(event.target.value); setPage(1)
+          }} />
+        </Field>
+      </div>
+      {pendingProducts && <LoadingState />}
+      {validMarket && !pendingProducts && (products.error ? <ErrorState error={products.error} onRetry={products.reload} /> :
+        <p role="status">{products.meta?.total ? products.meta.total + ' products found' : 'No licensed products match this search.'}</p>)}
+      {[...choicesById.values()].map(product =>
         <label className="actions" key={product.id}><input type="checkbox" checked={values.productRefs.includes(product.id)}
-          onChange={event => change({ productRefs: event.target.checked ? [...values.productRefs, product.id] :
-            values.productRefs.filter(id => id !== product.id) })} />{product.name}</label>)}
+          onChange={event => {
+            if (event.target.checked) setNames(current => ({ ...current, [product.id]: product.name }))
+            change({ productRefs: event.target.checked ? [...values.productRefs, product.id] :
+              values.productRefs.filter(key => key !== product.id) })
+          }} />{product.name}</label>)}
+      {validMarket && !pendingProducts && products.meta?.total > products.meta?.limit && <div className="actions">
+        <Button variant="quiet" disabled={page <= 1} onClick={() => setPage(current => current - 1)}>Previous product page</Button>
+        <span>Page {page}</span>
+        <Button variant="quiet" disabled={page * products.meta.limit >= products.meta.total}
+          onClick={() => setPage(current => current + 1)}>Next product page</Button>
+      </div>}
     </fieldset>
     {status.error && <ErrorState error={status.error} />}
     <Button type="submit" disabled={status.pending}>Save look</Button>

@@ -39,6 +39,7 @@ export function catalogPolicy(provider, env, { preview = false } = {}) {
     rights, attribution, storage,
     retentionHours: storage === 'cache' ? integer(env, 'CATALOG_RETENTION_HOURS', 0, 2160) : null,
     productHosts: exactHosts(env.CATALOG_PRODUCT_HOSTS), imageHosts: exactHosts(env.CATALOG_IMAGE_HOSTS),
+    stockAllowed: enabled(env, 'CATALOG_STOCK_ALLOWED'),
   }
 }
 

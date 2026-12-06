@@ -11,4 +11,4 @@
 
 A module owns its corresponding client and server paths and individual docs. Berra owns the initial shared stubs. Proposed dependencies belong in docs/team/requests/ROLE.md. Contracts and lockfile changes require coordination with Berra. Project GitHub handles require confirmation.
 
-Services in server/src/services/data are Berra-owned. Other owners consume the entry points described in [Rev.03 handoff](rev03-handoff.md).
+Services in server/src/services/data are Berra-owned. Berra owns release corpus reconciliation and publication evidence. Other owners consume the entry points described in the [Rev.04 handoff](rev04-handoff.md).

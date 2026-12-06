@@ -21,9 +21,11 @@ Import from `server/src/services/data/index.js`.
 | --- | --- |
 | `readProducts(query,ctx)`, `getProduct(id)` | Existing Product DTOs, paginated lists, published and rights-permitted rows only |
 | `readLibrary(query,ctx)` | Existing Library DTO from MongoDB; startup inserts the verified snapshot only on an unseeded database |
-| `importCatalog(body,ctx,options)` | Administrator-only local/JSON ingestion or explicitly enabled live refresh |
+| `importCatalog(body,ctx,options)` | Administrator-only JSON dry-run, staging and approved publication, plus explicitly enabled live pilot refresh |
 | `readPerfumes(query,ctx)`, `readNotes(query,ctx)`, `readPerfume(id)` | Active Scento source version only, stable normalized IDs, null layer distinct from known empty layer, source and attribution |
-| `importFragranceDataset(input,ctx,options)` | Validates a normalized, versioned Scento artifact from Deniz, including note references and confirmed CC BY 4.0 source release |
+| `readPermittedCatalogue(kind,ctx)` | Async iterator over all rows in one active fragrance version for matching and graph tools |
+| `importFragranceDataset(input,ctx,options)` | Validates a normalized Scento artifact, note references, licensed source pin and optional reconciliation totals |
+| `catalogueReleaseReport(ctx)` | Compares actual MongoDB counts and canonical diversity with the Rev.04 data gates |
 | `importTextileDataset(input,ctx,options)` | Validates curated textile records and updates stable canonical IDs; stores the preceding version |
 | `getWeather(input,ctx)` | Coordinates or city, date/endDate, variables, unit selections and IANA timezone; forecast or explicit location disambiguation |
 | `runAI(input,ctx,{validate,signal})` | Validated content or untrusted tool proposals, usage metadata and cache status; never executes a domain tool |
@@ -38,7 +40,8 @@ Use context from server authentication or a local administrator CLI. Never accep
 | `products` | Same ObjectIds and class as Rev.02. Unique provider/brand/market/externalId. Market/brand/category, currency/price, URL and composition indexes. Source, version, attribution, last verification, care, color name, documented use, completeness and publication status. TTL only applies to a row with a retention timestamp. Missing legacy status is read as published only with allowed rights and unexpired retention. |
 | `textilelibraries` | Same active `verified-v1` key plus snapshot versions. Sources, version and verification fields. Weave, knit, finishes and fabric types are distinct stored metadata. The public DTO keeps its original fields. |
 | `perfumes`, `fragranceNotes` | Version/hash descriptor plus stable public row IDs, source and Scento attribution. Indexed active dataset and house/name or family/name. Rows from older approved releases are retained for provenance. |
-| `importJobs` | SHA-256-derived identity, authenticated operator, request ID, outcome, counts, bounded row-error summaries and approved live budget. TTL 90 days. No raw payload. |
+| `productsnapshots` | Prior observed price/stock, date, source rights and version. Unique product/date. Retention follows the source snapshot. |
+| `importJobs` | SHA-256-derived identity, authenticated staging and approving operators, request ID, checkpoint, counts, bounded row-error summaries and approved live budget. A manual publication can resume an expired lease. Paid calls cannot replay. TTL 90 days. |
 | `catalogueMetadata` | Current active dataset/version by source, rights reference, attribution, hash, counts and import timestamp. |
 | `providerUsage` | Atomic per provider/unit/window/scope counters, observed token totals and configured limit. Counters expire after 62 days. |
 | `weatherCache` | One hashed normalized key per query; separate geocoding. Original time, freshUntil, expiresAt TTL and short-lived cross-instance lease. |
@@ -55,9 +58,10 @@ MongoDB TTL cleanup is asynchronous. Reads check expiration explicitly. Admins c
 
 ## Additive API surface
 
-- POST /catalog/import still supports the existing `{market,brand,limit}` administrator refresh interface. It accepts a file request `{source,format,version,collectedAt?,records,dryRun}`. The live dry-run form returns 422 and requires a file export.
+- POST /catalog/import still supports the existing `{market,brand,limit}` administrator refresh interface. It accepts file phases `dryRun`, `stage` or `approval` alongside the existing file body. Reviewed canonical identities require a staged job and the same normalized file and source policy for publication. Publishing batches and the final job checkpoint share one transaction.
 - GET /catalog/imports (pagination), GET /catalog/status, GET /catalog/storage and POST /catalog/products/:id/withdraw are admin-only. Withdrawal hides the row and leaves pinned look references intact.
 - POST /matches/material accepts optional integer page/limit and emits page metadata only when requested. Rank order and result fields are unchanged. Reliable results precede lower-coverage results. The unpaginated form remains available to existing consumers.
+- GET /catalog/release records actual eligibility and diversity from MongoDB. The canonical key is brand plus reviewed retail group ID, unique per market for public archive records and counted once across markets in release evidence. Legacy records retain their IDs. Reconcile legacy conflicts explicitly before treating them as verified canonical records.
 - Owner feature routes for climate, Dorota and fragrance remain the owners’ entry points. The shared service contracts are ready for those modules.
 
 ## Provider and privacy policy

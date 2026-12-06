@@ -1,5 +1,7 @@
 # Discovery evidence · 6 December 2026
 
+Rev.04 supersedes the delivery targets below. See [current catalogue-release evidence](catalogue-release.md).
+
 | Acceptance | Observed evidence |
 | --- | --- |
 | G-T01 | Fourteen Wikidata fiber entities and twenty Met Open Access textile fragments are in the curated snapshot. The Met live search and object calls returned HTTP 200 and confirmed object 227752 as public domain. See met-source-records.json, met-live-smoke.json and source-ledger.md. Published GSM and composition percentages remain null where the evidence contains no measurement. |

@@ -121,19 +121,33 @@ test('open-access library exposes sources and works at three viewport widths', a
   await expect(page.getByRole('heading', { name: 'Wool', exact: true })).toHaveCount(0)
 })
 
-test('fixture reverse transfer, explicit consent, source immutability and persistence', async ({ page, request }) => {
+test('fixture reverse transfer, explicit consent, source immutability and persistence', async ({ page, request }, info) => {
   await page.goto('/discovery')
   const market = page.getByLabel('Market code')
   await market.fill('DE')
   await expect(page.getByText('No licensed catalog records are available.', { exact: false })).toBeVisible()
   await market.fill('TR')
+  await expect(page.getByText('1 result · 1 in the fashion archive')).toBeVisible()
+  await page.getByText('Archive counts by brand and category').click()
+  await expect(page.getByRole('list', { name: 'Brand counts' })).toContainText('zara · 1')
+  await expect(page.getByRole('list', { name: 'Category counts' })).toContainText('jackets · 1')
+  for (const width of [360, 1440]) {
+    await page.setViewportSize({ width, height: 1000 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await page.screenshot({ path: info.outputPath('discovery-fixture-' + width + '.png') })
+  }
+  await page.getByLabel('Archive', { exact: true }).selectOption('home')
+  await expect(page.getByText('0 results · 0 in the home archive')).toBeVisible()
+  await page.getByLabel('Archive', { exact: true }).selectOption('fashion')
   await page.getByRole('button', { name: 'View product' }).click()
   const detail = page.getByRole('dialog')
   await expect(detail).toContainText('65% cotton')
   await expect(detail).toContainText('100% viscose')
   await expect(detail.getByRole('button', { name: 'Transfer to Fabric Studio' })).toBeDisabled()
   const result = await request.get('/api/v1/products?market=TR')
-  const before = Product.parse((await result.json()).data[0])
+  const network = await result.json()
+  const before = Product.parse(network.data[0])
+  await writeFile(info.outputPath('discovery-fixture-network.json'), JSON.stringify(network, null, 2))
   await detail.getByLabel('Approve draft transfer').check()
   await detail.getByRole('button', { name: 'Transfer to Fabric Studio' }).click()
   await expect(page).toHaveURL(/\/fabric$/)
@@ -146,7 +160,7 @@ test('fixture reverse transfer, explicit consent, source immutability and persis
 
   await page.goto('/discovery')
   await page.getByRole('button', { name: 'Find matches' }).click()
-  await expect(page.getByText('1 eligible catalog records')).toBeVisible()
+  await expect(page.getByText('1 catalog candidates')).toBeVisible()
   await page.getByRole('button', { name: 'Label Decoder' }).click()
   await expect(page.getByRole('dialog', { name: 'Label Decoder' })).toBeVisible()
   await page.keyboard.press('Escape')
@@ -160,4 +174,6 @@ test('catalog import enforces authentication and administrator role', async ({ r
   const { token } = (await response.json()).data
   const forbidden = await request.post('/api/v1/catalog/import', { headers: { Authorization: 'Bearer ' + token }, data: {} })
   expect(forbidden.status()).toBe(403)
+  expect((await request.get('/api/v1/catalog/release')).status()).toBe(401)
+  expect((await request.get('/api/v1/catalog/release', { headers: { Authorization: 'Bearer ' + token } })).status()).toBe(403)
 })

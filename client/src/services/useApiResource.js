@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiEnvelope } from './apiClient.js'
 
+export function useDebouncedPath(path) {
+  const [value, set] = useState(path)
+  useEffect(() => {
+    const timer = setTimeout(() => set(path), 250)
+    return () => clearTimeout(timer)
+  }, [path])
+  return value
+}
+
 export function useApiResource(path, { all = false } = {}) {
   const [request, refresh] = useState(0)
   const [result, setResult] = useState(null)

@@ -35,7 +35,6 @@ export default function Wardrobe() {
   const looks = useApiResource('/looks?limit=100', { all: true })
   const collections = useApiResource('/collections?limit=100', { all: true })
   const library = useApiResource('/library')
-  const products = useApiResource(panel?.entity === 'look' ? '/products?market=TR&limit=100' : null)
   const revision = useApiResource(panel?.action === 'delete' && panel.entity === 'design' ?
     '/designs/' + panel.record.id + '/revisions?limit=100' : null, { all: true })
   const saved = designs.data ?? []
@@ -174,8 +173,7 @@ export default function Wardrobe() {
       </div> : panel.entity === 'design' ?
         <Remote result={library}><DesignForm design={panel.record} kind={panel.kind} fibers={library.data?.fibers ?? []}
           draft={draft} onSave={save} /></Remote> : panel.entity === 'look' ?
-          <Remote result={designs}><Remote result={products}><LookForm look={panel.record} designs={saved}
-            products={products.data ?? []} onSave={save} /></Remote></Remote> :
+          <Remote result={designs}><LookForm look={panel.record} designs={saved} onSave={save} /></Remote> :
           <Remote result={looks}><CollectionForm collection={panel.record} looks={allLooks} onSave={save} /></Remote>}
     </Dialog>}
   </PageShell>

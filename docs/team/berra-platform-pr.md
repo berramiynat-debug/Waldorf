@@ -4,13 +4,13 @@ Target dev/integration from feat/berra-platform after foundation review, main bo
 
 ## Scope
 
-Rev.03 migration adds the Database-First gateway, import policy, database cache and AI budgets. Review [the comparison](rev03-assessment.md) and [the handoff](rev03-handoff.md). Earlier B01–B06 and G01–G05 implementation and acceptance notes are in docs/evidence/berra.md and docs/evidence/berra-discovery.md. Core is the shared Git foundation, owner-only design/Revision transactions, Wardrobe, Time Machine, Runway, Textile Library, licensed catalog interface, weighted matching and approved Reverse Alchemy transfer.
+Rev.04 preserves the shared foundation and adds canonical catalogue staging and publication, full-catalogue ranking and pagination, archive metrics and the full licensed Scento ingestion proof. Review the [Rev.04 handoff](rev04-handoff.md), [production evidence](../evidence/catalogue-release.md) and [shared API](../api/data-gateway.md). The PR remains a local review draft until the production catalogue gate and remote authorization are confirmed.
 
 ## Review
 
 - Verify the baseline lineage and branch ownership.
 - Check design version conflicts, historic pins, slot ordering, session expiry and role handling.
 - Review the compatibility index and backup procedure. Verify dry-run isolation, atomic budgets and weather cache fencing.
-- Review catalog request and rights gate with actual provider account before enabling.
+- Review staged file SHA, retailer identity and composition proofs, Atlas counts, source rights and provider-off latency with the licensed corpus before accepting this PR.
 - Confirm evidence labels for Met Open Access records, test data and unfinished teammate integrations.
 - Require passing checks and human review before any merge.

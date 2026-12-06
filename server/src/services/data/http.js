@@ -1,4 +1,13 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { ApiError } from '../../utils/http.js'
+
+const requests = new AsyncLocalStorage()
+
+export async function measureProviderRequests(run) {
+  const counts = {}
+  const data = await requests.run(counts, run)
+  return { data, providerRequests: Object.values(counts).reduce((total, value) => total + value, 0), counts }
+}
 
 const providerHosts = new Set(['api.apify.com', 'api.reefapi.com', 'api.open-meteo.com',
   'geocoding-api.open-meteo.com', 'generativelanguage.googleapis.com'])
@@ -35,6 +44,8 @@ export async function requestJson(input, options = {}) {
     await beforeAttempt?.()
     try {
       const deadline = AbortSignal.timeout(timeout)
+      const counts = requests.getStore()
+      if (counts) counts[url.hostname] = (counts[url.hostname] ?? 0) + 1
       const response = await fetcher(url.href, {
         redirect: 'error', method: body === undefined ? 'GET' : 'POST',
         headers: { accept: 'application/json', ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers },

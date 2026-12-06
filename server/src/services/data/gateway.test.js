@@ -5,12 +5,13 @@ import { connectDb } from '../../config/db.js'
 import { startReplicaSet } from '../../../../tests/support/repl.js'
 import { fabric, productData } from '../../../../tests/support/specs.js'
 import { matchMaterial } from '../../modules/discovery/services/match.js'
-import { ProductModel } from '../../modules/discovery/models/product.js'
+import { ProductModel, ProductSnapshotModel } from '../../modules/discovery/models/product.js'
 import { DesignModel } from '../../modules/platform/models/archive.js'
 import { ImportJob, AICache, AIRun, ProviderUsage, WeatherCache } from './models.js'
 import { createWeatherService } from './weather.js'
 import { createAIService } from './ai.js'
-import { importCatalog, importFragranceDataset, importTextileDataset, initializeGateway,
+import { measureProviderRequests } from './http.js'
+import { catalogueReleaseReport, importCatalog, importFragranceDataset, importTextileDataset, initializeGateway,
   readLibrary, readNotes, readPerfume, readPerfumes, readProducts, getProduct, reserveBudget,
   storageUsage, withdrawProduct } from './index.js'
 
@@ -73,6 +74,10 @@ test('rights gate, read-only preview and idempotent persistence across concurren
   const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Provider offline'))
   try {
     expect((await readProducts({ market: 'TR', q: 'Rev03 archive' })).data).toHaveLength(2)
+    expect((await readProducts({ market: 'TR', q: 'Rev03 archive', excludeFibers: 'viscose' })).data).toHaveLength(1)
+    expect((await readProducts({ market: 'TR', q: 'Rev03 archive', excludeFibers: 'cotton' })).data).toHaveLength(0)
+    expect((await readProducts({ market: 'TR', q: 'Rev03 archive', currency: 'EUR', maxPrice: 2000 })).data).toHaveLength(0)
+    await expect(readProducts({ maxPrice: 2000 })).rejects.toBeInstanceOf(z.ZodError)
     const match = await matchMaterial({ spec: { ...fabric, use: 'formal' }, market: 'TR' })
     expect(match.matches.find(value => value.id === String(installed._id)).breakdown.find(part => part.key === 'use').score).toBe(100)
     expect(match.lowCoverage.some(item => item.score === null)).toBe(true)
@@ -116,6 +121,88 @@ test('verified library and versioned fragrance reads are Mongo-only and preserve
     expect(network).not.toHaveBeenCalled()
   } finally { network.mockRestore() }
 })
+
+test('staged publication keeps the canonical record and exact source approval across variants and suppliers', async () => {
+  const initial = productData()
+  const row = { ...initial, externalId: 'canonical-1', source: { ...initial.source, externalId: 'canonical-1',
+    fetchedAt: new Date(Date.now() - 60000).toISOString() },
+    canonicalId: 'reviewed-style-1', identityEvidence: 'Test-only group reference',
+    catalogKind: 'fashion', shellVerified: true, shellEvidence: 'Test-only composition reference', stock: true }
+  const variant = { ...row, externalId: 'variant-color', source: { ...row.source, externalId: 'variant-color' } }
+  const home = { ...variant, brand: 'Zara Home', catalogKind: 'home', externalId: 'home-style',
+    source: { ...row.source, externalId: 'home-style' } }
+  const input = { source: 'test-fixture', version: 'canonical-proof-fixture', records: [row, variant, home] }
+  const env = { ...catalogEnv, CATALOG_PRODUCT_HOSTS: 'www.zara.com', CATALOG_STOCK_ALLOWED: 'true' }
+  const run = (body, options = {}) => importCatalog(body, admin, { env, ...options })
+  const reportBefore = await catalogueReleaseReport(admin)
+  await expect(run(input)).rejects.toMatchObject({ code: 'IMPORT_REVIEW_REQUIRED' })
+  expect(await run({ ...input, dryRun: true })).toMatchObject({ valid: 2, inFileDuplicates: 1, releaseCandidates: 1 })
+  const staged = await run({ ...input, stage: true })
+  expect(staged.status).toBe('staged')
+  expect(await ProductModel.countDocuments({ externalId: row.externalId })).toBe(0)
+  const approve = { ...input, approval: staged.jobId }
+  await expect(run(approve, { fileHash: 'a'.repeat(64) })).rejects.toMatchObject({ code: 'IMPORT_ALREADY_STARTED' })
+  await ImportJob.updateOne({ _id: staged.jobId }, { $set: { status: 'running', lease: 'abandoned',
+    leaseUntil: new Date(Date.now() - 1000) } })
+  expect(await run(approve)).toMatchObject({ created: 2 })
+  expect(await run(approve)).toMatchObject({ reused: true })
+  const published = await ProductModel.findOne({ externalId: row.externalId }).lean()
+  expect(published).toMatchObject({ stock: true })
+  const other = { ...row, provider: 'fixture-secondary', externalId: 'provider-style-7',
+    source: { ...row.source, provider: 'fixture-secondary', externalId: 'provider-style-7' } }
+  const second = { source: other.provider, version: 'second-test-source', records: [other] }
+  const otherOptions = { env: { ...env, CATALOG_LICENSED_PROVIDER: other.provider } }
+  const otherStage = await run({ ...second, stage: true }, otherOptions)
+  expect(await run({ ...second, approval: otherStage.jobId }, otherOptions)).toMatchObject({ created: 0, unchanged: 1 })
+  const stale = { ...row, canonicalId: 'conflict-review', name: 'Must remain unpublished' }
+  const conflictInput = { ...input, version: 'identity-conflict-test', records: [{ ...home, externalId: 'new-home',
+    canonicalId: 'new-home', source: { ...home.source, externalId: 'new-home' } }, stale] }
+  const conflict = await run({ ...conflictInput, stage: true })
+  await expect(run({ ...conflictInput, approval: conflict.jobId })).rejects.toMatchObject({ code: 'CATALOG_CANONICAL_CONFLICT' })
+  expect(await ProductModel.countDocuments({ externalId: 'new-home' })).toBe(0)
+  const updated = { ...row, stock: false, source: { ...row.source, fetchedAt: new Date().toISOString() } }
+  const refresh = { ...input, version: 'price-refresh-fixture', records: [updated] }
+  const refreshStage = await run({ ...refresh, stage: true })
+  expect(await run({ ...refresh, approval: refreshStage.jobId })).toMatchObject({ created: 0, updated: 1 })
+  expect((await ProductSnapshotModel.findOne({ productId: published._id }).lean()).stock).toBe(true)
+  expect(await getProduct(String(published._id))).toMatchObject({ id: String(published._id), stock: false })
+  const report = await catalogueReleaseReport(admin)
+  expect(report.counts.products).toBe(reportBefore.counts.products + 1)
+  expect(report.products.home).toBe(reportBefore.products.home + 1)
+  expect(report.thresholdsMet).toBe(false)
+})
+
+test('catalogue ranks every candidate beyond the old 5,000-row limit with providers offline', async () => {
+  const example = productData()
+  const rows = Array.from({ length: 5002 }, (_, index) => {
+    const externalId = 'scale-fixture-' + index
+    const fullMatch = index === 5001
+    return { ...example, market: 'GB', externalId, name: fullMatch ? 'Highest similarity fixture' : 'Scale fixture',
+      source: { ...example.source, externalId },
+      colorHex: fullMatch ? '#000000' : '#FFFFFF', structure: 'plain',
+      garmentParts: [{ part: 'shell', composition: fullMatch ? fabric.composition : [{ fiberId: 'silk', pct: 100 }] }] }
+  })
+  await ProductModel.insertMany(rows)
+  const counter = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Provider offline'))
+  try {
+    const outcome = await measureProviderRequests(async () => {
+      const first = await readProducts({ market: 'GB', scope: 'fashion', limit: 20 })
+      const last = await readProducts({ market: 'GB', scope: 'fashion', page: 251, limit: 20 })
+      const empty = await readProducts({ market: 'GB', q: '[no match]' })
+      const ranked = await matchMaterial({ spec: fabric, market: 'GB', page: 1, limit: 20 })
+      return { first, last, empty, ranked, best: await getProduct(ranked.matches[0].id) }
+    })
+    const { first, last, empty, ranked, best } = outcome.data
+    expect(first.meta).toMatchObject({ total: 5002, archiveTotal: 5002, brands: [{ value: 'zara', count: 5002 }] })
+    expect(first.data).toHaveLength(20)
+    expect(last.data).toHaveLength(2)
+    expect(empty.data).toHaveLength(0)
+    expect(ranked.totalCandidates).toBe(5002)
+    expect(best.externalId).toBe('scale-fixture-5001')
+    expect(outcome.providerRequests).toBe(0)
+    expect(counter).not.toHaveBeenCalled()
+  } finally { counter.mockRestore() }
+}, 30000)
 
 const tomorrow = at => new Date(at + 86400000).toISOString().slice(0, 10)
 const weatherReply = url => {

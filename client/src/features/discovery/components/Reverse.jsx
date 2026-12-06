@@ -36,6 +36,8 @@ export function Reverse({ product }) {
     <dl>
       <dt>Category</dt><dd>{product.category || 'Unreported'}</dd>
       <dt>Recorded price</dt><dd>{product.price !== null && product.currency ? product.price + ' ' + product.currency : 'Unreported'}</dd>
+      <dt>Recorded availability</dt><dd>{typeof product.stock === 'boolean' ?
+        (product.stock ? 'In stock' : 'Out of stock') : 'Unreported'}</dd>
     </dl>
     <p>Catalog prices and availability may have changed since collection.</p>
     <div className="table-scroll"><table><thead><tr><th scope="col">Garment part</th><th scope="col">Declared composition</th></tr></thead>
