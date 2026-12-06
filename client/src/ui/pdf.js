@@ -22,6 +22,8 @@ export async function downloadWaldorfPdf(title, entries) {
   let y
 
   function page() {
+    pdf.setFillColor('#C9A3AE')
+    pdf.rect(0, 0, 210, 297, 'F')
     pdf.setFillColor('#26364F')
     pdf.rect(0, 0, 210, 35, 'F')
     pdf.setTextColor('#F1E6D9')
