@@ -3,7 +3,7 @@ import { ProductModel, productDto, publicCatalog } from '../models/product.js'
 import { ApiError } from '../../../utils/http.js'
 
 const family = { solid: 'solid', stripe: 'linear', plaid: 'linear', floral: 'organic', dot: 'geometric', geometric: 'geometric' }
-const normalize = value => value?.normalize('NFKC').toLocaleLowerCase('tr').trim()
+const normalize = value => value?.normalize('NFKC').toLowerCase().trim()
 const knownEquality = (left, right) => left && right ? (normalize(left) === normalize(right) ? 100 : 0) : null
 
 export function completeShell(product) {
@@ -70,7 +70,7 @@ export function rankMaterials(input, products) {
   const lowCoverage = []
   for (const product of products) {
     if (product.source.rights !== 'allowed' || !passes(product, input)) continue
-    const rated = scoreMaterial(input.spec, product, input.weights)
+    const rated = scoreMaterial(input.spec, product, input.weights, product.intendedUse)
     const group = rated.score !== null && rated.coverage >= .70 ? matches : lowCoverage
     group.push(rated)
   }
@@ -83,9 +83,21 @@ export async function matchMaterial(input, _ctx) {
   const query = MatchInput.parse(input)
   const filter = { ...publicCatalog(), market: query.market }
   const { currency, maxPrice } = query.filters
+  for (const field of ['brand', 'category', 'pattern']) {
+    if (query.filters[field]) filter[field] = normalize(query.filters[field])
+  }
   if (currency) filter.currency = currency
   if (maxPrice !== undefined) filter.price = { $gte: 0, $lte: maxPrice }
-  const products = await ProductModel.find(filter).sort({ _id: 1 }).limit(1001).lean()
-  if (products.length > 1000) throw new ApiError(422, 'MATCH_SCOPE_TOO_BROAD', 'Narrow the market selection by currency or maximum price.')
-  return rankMaterials(query, products.map(productDto))
+  const products = await ProductModel.find(filter).sort({ _id: 1 }).limit(5001).lean()
+  if (products.length > 5000) throw new ApiError(422, 'MATCH_SCOPE_TOO_BROAD', 'Narrow the market selection by currency or maximum price.')
+  const ranked = rankMaterials(query, products.map(row => ({ ...productDto(row), intendedUse: row.intendedUse ?? null })))
+  if (query.page === undefined && query.limit === undefined) return ranked
+  const limit = query.limit ?? 20
+  const offset = ((query.page ?? 1) - 1) * limit
+  return {
+    matches: ranked.matches.slice(offset, offset + limit),
+    lowCoverage: ranked.lowCoverage.slice(Math.max(0, offset - ranked.matches.length),
+      Math.max(0, offset + limit - ranked.matches.length)),
+    totalCandidates: ranked.totalCandidates,
+  }
 }

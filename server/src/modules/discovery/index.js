@@ -2,27 +2,41 @@ import { Router } from 'express'
 import { capped } from '../../middleware/rates.js'
 import { requireAdmin, requireAuth } from '../../middleware/session.js'
 import { ok } from '../../utils/http.js'
-import { getLibrary } from './services/library.js'
-import { getProduct, listProducts } from './services/catalog.js'
+import { catalogueStatus, getProduct, importCatalog, importHistory, readLibrary, readProducts, storageUsage, withdrawProduct } from '../../services/data/index.js'
 import { matchMaterial } from './services/match.js'
-import { importCatalog } from './services/providers.js'
 
 const router = Router()
-router.get('/library', async (_req, res) => ok(res, await getLibrary()))
+router.get('/library', async (req, res) => ok(res, await readLibrary(req.query, req.context)))
 router.get('/products', async (req, res) => {
-  const { data, meta } = await listProducts(req.query)
+  const { data, meta } = await readProducts(req.query, req.context)
   ok(res, data, 200, meta)
 })
 router.get('/products/:id', async (req, res) => ok(res, await getProduct(req.params.id)))
-router.post('/matches/material', capped(45), async (req, res) => ok(res, await matchMaterial(req.body, req.context)))
+router.post('/matches/material', capped(45), async (req, res) => {
+  const result = await matchMaterial(req.body, req.context)
+  const { page, limit } = req.body
+  const meta = page === undefined && limit === undefined ? undefined :
+    { page: page ?? 1, limit: limit ?? 20, total: result.totalCandidates }
+  ok(res, result, 200, meta)
+})
 router.post('/catalog/import', requireAuth, requireAdmin, capped(3, 3600000), async (req, res) => {
   const controller = new AbortController()
   const cancel = () => { if (!res.writableEnded) controller.abort() }
   res.once('close', cancel)
   try {
-    ok(res, await importCatalog(req.body, { signal: controller.signal }))
+    ok(res, await importCatalog(req.body, req.context, { signal: controller.signal }))
   } finally {
     res.off('close', cancel)
   }
+})
+router.get('/catalog/imports', requireAuth, requireAdmin, async (req, res) => {
+  const { data, meta } = await importHistory(req.query, req.context)
+  ok(res, data, 200, meta)
+})
+router.get('/catalog/status', requireAuth, requireAdmin, async (req, res) => ok(res, await catalogueStatus(req.context)))
+router.get('/catalog/storage', requireAuth, requireAdmin, async (req, res) => ok(res, await storageUsage(req.context)))
+router.post('/catalog/products/:id/withdraw', requireAuth, requireAdmin, async (req, res) => {
+  await withdrawProduct(req.params.id, req.context)
+  res.status(204).end()
 })
 export default router

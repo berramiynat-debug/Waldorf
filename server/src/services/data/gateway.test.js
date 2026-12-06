@@ -1,0 +1,225 @@
+import mongoose from 'mongoose'
+import { afterAll, beforeAll, expect, test, vi } from 'vitest'
+import { z } from 'zod'
+import { connectDb } from '../../config/db.js'
+import { startReplicaSet } from '../../../../tests/support/repl.js'
+import { fabric, productData } from '../../../../tests/support/specs.js'
+import { matchMaterial } from '../../modules/discovery/services/match.js'
+import { ProductModel } from '../../modules/discovery/models/product.js'
+import { DesignModel } from '../../modules/platform/models/archive.js'
+import { ImportJob, AICache, AIRun, ProviderUsage, WeatherCache } from './models.js'
+import { createWeatherService } from './weather.js'
+import { createAIService } from './ai.js'
+import { importCatalog, importFragranceDataset, importTextileDataset, initializeGateway,
+  readLibrary, readNotes, readPerfume, readPerfumes, readProducts, getProduct, reserveBudget,
+  storageUsage, withdrawProduct } from './index.js'
+
+const userId = '000000000000000000000001'
+const secondId = '000000000000000000000002'
+const admin = { userId, role: 'admin', requestId: 'operator-fixture' }
+const catalogEnv = { CATALOG_IMPORT_ENABLED: 'true', CATALOG_LICENSED_PROVIDER: 'test-fixture',
+  CATALOG_RIGHTS_REFERENCE: 'Fixture only', CATALOG_ATTRIBUTION: 'Explicit test fixture',
+  CATALOG_STORAGE: 'persistent', MAX_IMPORT_RECORDS: '10' }
+let repl
+
+beforeAll(async () => {
+  repl = await startReplicaSet()
+  await connectDb(repl.getUri('waldorf_gateway_test'))
+  await initializeGateway()
+})
+afterAll(async () => {
+  await mongoose.disconnect()
+  await repl?.stop()
+})
+
+test('legacy index migration preserves IDs and look reference targets', async () => {
+  const row = productData()
+  const original = await ProductModel.create({ ...row, source: { ...row.source, mode: 'live' },
+    expiresAt: new Date(Date.now() + 3600000) })
+  const index = await ProductModel.collection.createIndex({ provider: 1, externalId: 1, market: 1 }, { unique: true })
+  expect(await initializeGateway()).toMatchObject({ legacyIndex: index, retired: false })
+  const oldId = String(original._id)
+  expect((await getProduct(oldId)).source.mode).toBe('snapshot')
+  expect(await initializeGateway({ retireLegacy: true })).toMatchObject({ retired: true })
+  expect(await initializeGateway({ retireLegacy: true })).toMatchObject({ retired: false })
+  expect((await getProduct(oldId)).id).toBe(oldId)
+  await ProductModel.create({ ...row, brand: 'test-second-brand', name: 'Other brand fixture' })
+  expect(await ProductModel.countDocuments({ externalId: row.externalId })).toBe(2)
+})
+
+test('rights gate, read-only preview and idempotent persistence across concurrent commits', async () => {
+  const row = productData()
+  const sample = { ...row, provider: 'test-fixture', externalId: 'new-product', name: 'Rev03 archive',
+    intendedUse: 'formal', care: ['Dry clean'], colorName: 'Grey',
+    source: { ...row.source, externalId: 'new-product' } }
+  const missing = { ...sample, externalId: 'incomplete', source: { ...sample.source, externalId: 'incomplete' },
+    garmentParts: [{ part: 'shell', composition: [{ fiberId: 'cotton', pct: 50 }] }] }
+  const input = { source: 'test-fixture', version: 'gateway-v1', records: [sample, sample, missing, { invalid: true }] }
+  const before = await ProductModel.countDocuments()
+  await expect(importCatalog(input, { ...admin, role: 'user' }, { env: catalogEnv })).rejects.toMatchObject({ status: 403 })
+  await expect(importCatalog({ ...input, dryRun: true }, admin, { env: {} })).rejects.toMatchObject({ code: 'CATALOG_DISABLED' })
+  const preview = await importCatalog({ ...input, dryRun: true }, admin, { env: catalogEnv })
+  expect(preview).toMatchObject({ received: 4, valid: 2, invalid: 1, duplicates: 1, missingShell: 1, dryRun: true })
+  expect(await ImportJob.countDocuments()).toBe(0)
+  expect(await ProductModel.countDocuments()).toBe(before)
+  const results = await Promise.allSettled([importCatalog(input, admin, { env: catalogEnv }), importCatalog(input, admin, { env: catalogEnv })])
+  expect(results.filter(result => result.status === 'fulfilled').some(result => result.value.created === 2)).toBe(true)
+  expect(await ProductModel.countDocuments()).toBe(before + 2)
+  expect((await importCatalog(input, admin, { env: catalogEnv })).reused).toBe(true)
+  expect(await ImportJob.countDocuments()).toBe(1)
+  const installed = await ProductModel.findOne({ externalId: 'new-product' }).lean()
+  expect(installed.expiresAt).toBeNull()
+  expect(installed).toMatchObject({ care: ['Dry clean'], intendedUse: 'formal', colorName: 'Grey', status: 'published' })
+  const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Provider offline'))
+  try {
+    expect((await readProducts({ market: 'TR', q: 'Rev03 archive' })).data).toHaveLength(2)
+    const match = await matchMaterial({ spec: { ...fabric, use: 'formal' }, market: 'TR' })
+    expect(match.matches.find(value => value.id === String(installed._id)).breakdown.find(part => part.key === 'use').score).toBe(100)
+    expect(match.lowCoverage.some(item => item.score === null)).toBe(true)
+    const page = await matchMaterial({ spec: { ...fabric, use: 'formal' }, market: 'TR', page: 1, limit: 1 })
+    expect(page.totalCandidates).toBe(match.totalCandidates)
+    expect(page.matches).toEqual(match.matches.slice(0, 1))
+    await withdrawProduct(String(installed._id), admin)
+    await expect(getProduct(String(installed._id))).rejects.toMatchObject({ status: 404 })
+    expect(network).not.toHaveBeenCalled()
+  } finally { network.mockRestore() }
+  expect((await storageUsage(admin)).some(item => item.name === 'products' && item.count >= 2)).toBe(true)
+})
+
+test('verified library and versioned fragrance reads are Mongo-only and preserve unknown layers', async () => {
+  const baseline = await readLibrary()
+  const source = baseline.fibers[0].sources[0]
+  const textiles = { version: 'test-textile-additive', attribution: 'Verified source test',
+    library: { fibers: [{ id: 'cotton', name: 'Cotton', type: 'natural', synonyms: ['pamuk', 'cotton fiber'], sources: [source] }],
+      structures: [], patterns: [], samples: [] },
+    taxonomy: { weaveStructures: ['plain'], knitStructures: ['knit'], finishes: [], fabricTypes: [] } }
+  await importTextileDataset(textiles, admin, { env: { TEXTILE_IMPORT_ENABLED: 'true' } })
+  expect((await readLibrary()).samples).toEqual(baseline.samples)
+  const datasetSha256 = 'a'.repeat(64)
+  const dataset = { datasetSha256, version: 'test-normalized-scento', collectedAt: new Date().toISOString(), license: 'CC BY 4.0',
+    notes: [{ id: 'bergamot', name: 'Bergamot', family: 'citrus', url: 'https://www.scento.com/perfume-database' }],
+    perfumes: [{ id: 'test-perfume', externalId: 'test-perfume', name: 'Test-only fragrance', house: 'Fixture house',
+      top: ['bergamot'], heart: null, base: [], url: 'https://www.scento.com/perfume-database' }] }
+  const env = { FRAGRANCE_IMPORT_ENABLED: 'true', SCENTO_DATASET_SHA256: datasetSha256,
+    SCENTO_DATASET_VERSION: dataset.version }
+  await expect(importFragranceDataset(dataset, admin, { env: {} })).rejects.toMatchObject({ status: 503 })
+  expect((await importFragranceDataset(dataset, admin, { env, dryRun: true })).dryRun).toBe(true)
+  expect((await readPerfumes()).data).toHaveLength(0)
+  await importFragranceDataset(dataset, admin, { env })
+  expect((await importFragranceDataset(dataset, admin, { env })).reused).toBe(true)
+  const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Provider offline'))
+  try {
+    expect((await readPerfumes({ q: 'Fixture' })).meta.dataVersion).toBe(dataset.version)
+    expect((await readNotes({ family: 'citrus' })).data[0].id).toBe('bergamot')
+    expect(await readPerfume('test-perfume')).toMatchObject({ top: ['bergamot'], heart: null, base: [],
+      source: { provider: 'Scento', license: 'CC BY 4.0', mode: 'snapshot' } })
+    expect(network).not.toHaveBeenCalled()
+  } finally { network.mockRestore() }
+})
+
+const tomorrow = at => new Date(at + 86400000).toISOString().slice(0, 10)
+const weatherReply = url => {
+  const query = new URL(url).searchParams
+  const keys = query.get('hourly').split(',')
+  return Response.json({ timezone: query.get('timezone'),
+    hourly_units: Object.fromEntries(keys.map(name => [name, 'test-unit'])),
+    hourly: { time: [query.get('start_date') + 'T00:00'], ...Object.fromEntries(keys.map(name => [name, [11]])) } })
+}
+
+test('weather fresh cache, per-key lease across instances, parameter miss, expiry and upstream errors', async () => {
+  let stamp = Date.now()
+  const query = { coordinates: { latitude: 41, longitude: 29 }, timezone: 'UTC', date: tomorrow(stamp) }
+  const env = { EXTERNAL_REQUESTS_ENABLED: 'true', WEATHER_NONCOMMERCIAL_ENABLED: 'true', WEATHER_FRESH_SECONDS: '1' }
+  const fetcher = vi.fn(async url => weatherReply(url))
+  const factory = () => createWeatherService({ env, fetcher, clock: () => new Date(stamp) })
+  const a = factory()
+  const b = factory()
+  const results = await Promise.all([a.getWeather(query), a.getWeather(query), b.getWeather(query)])
+  expect(fetcher).toHaveBeenCalledTimes(1)
+  expect(results.filter(result => result.meta.cacheHit)).toHaveLength(2)
+  expect(results[0].source.fetchedAt).toBe(results[1].source.fetchedAt)
+  const offline = createWeatherService({ env: {}, clock: () => new Date(stamp) })
+  expect((await offline.getWeather(query)).meta.cacheHit).toBe(true)
+  await a.getWeather({ ...query, units: { temperature: 'fahrenheit' } })
+  expect(fetcher).toHaveBeenCalledTimes(2)
+  stamp += 2000
+  fetcher.mockResolvedValueOnce(new Response('{}', { status: 429 }))
+  await expect(a.getWeather(query)).rejects.toMatchObject({ status: 429 })
+  expect(fetcher).toHaveBeenCalledTimes(3)
+  const refreshed = await a.getWeather(query)
+  expect(refreshed).toMatchObject({ source: { mode: 'live' }, meta: { cacheHit: false } })
+  expect(fetcher).toHaveBeenCalledTimes(4)
+  expect(await WeatherCache.countDocuments()).toBe(2)
+  await expect(a.getWeather({ ...query, date: '2000-01-01' })).rejects.toMatchObject({ code: 'DATE_OUT_OF_RANGE' })
+})
+
+test('weather bounds retries and preserves unknown city results', async () => {
+  const date = tomorrow(Date.now())
+  const fetcher = vi.fn(async () => Response.json({ results: [
+    { id: 11, name: 'Example City', latitude: 40, longitude: 35, timezone: 'UTC' },
+    { id: 12, name: 'Example City', latitude: 41, longitude: 35, timezone: 'UTC' },
+  ] }))
+  const env = { EXTERNAL_REQUESTS_ENABLED: 'true', WEATHER_NONCOMMERCIAL_ENABLED: 'true' }
+  const { getWeather } = createWeatherService({ env, fetcher })
+  expect((await getWeather({ city: 'Example City', date })).scenarioType).toBe('disambiguation')
+  expect((await getWeather({ city: ' example  city ', date })).locations).toHaveLength(2)
+  expect(fetcher).toHaveBeenCalledTimes(1)
+  fetcher.mockImplementation(async () => new Response('{}', { status: 503 }))
+  await expect(getWeather({ coordinates: { latitude: 39, longitude: 30 }, date })).rejects.toMatchObject({ status: 503 })
+  expect(fetcher).toHaveBeenCalledTimes(3)
+})
+
+test('AI private turns never cache, optional structured cache isolates owners, and tool suggestions cannot replay', async () => {
+  const env = { AI_ENABLED: 'true', EXTERNAL_REQUESTS_ENABLED: 'true', PROVIDER_PAID_ENABLED: 'true',
+    GEMINI_MODEL: 'test-model', GEMINI_MODEL_REVISION: 'test-model-v1', GEMINI_API_KEY: 'fixture-only-value', AI_CACHE_ENABLED: 'true', AI_CACHE_RIGHTS_CONFIRMED: 'true',
+    AI_DAILY_TOKENS: '500000', AI_MONTHLY_TOKENS: '500000', AI_USER_DAILY_TOKENS: '200000' }
+  const fetcher = vi.fn(async (url, init) => {
+    if (url.endsWith(':countTokens')) return Response.json({ totalTokens: 10 })
+    const body = JSON.parse(init.body)
+    const parts = body.tools ? [{ functionCall: { name: 'saveDesign', args: { name: 'Suspended suggestion' } } }] :
+      [{ text: '{"label":"fixture"}' }]
+    return Response.json({ modelVersion: 'test-model-v1', candidates: [{ finishReason: 'STOP', content: { parts } }],
+      usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 7, totalTokenCount: 17 } })
+  })
+  const { runAI } = createAIService({ env, fetcher })
+  const validate = z.object({ label: z.string() })
+  const input = { purpose: 'readonly', input: 'Public technical explanation', cacheEligible: true, privacy: 'public-reviewable',
+    resultSchema: { type: 'object', properties: { label: { type: 'string' } } } }
+  expect((await runAI(input, { userId, requestId: 'structured' }, { validate })).cacheHit).toBe(false)
+  expect(await runAI(input, { userId, requestId: 'cache' }, { validate })).toMatchObject({ cacheHit: true, toolCalls: [], replayable: false })
+  expect((await runAI(input, { userId: secondId, requestId: 'cache' }, { validate })).cacheHit).toBe(false)
+  expect(fetcher).toHaveBeenCalledTimes(4)
+  expect(await AICache.countDocuments()).toBe(2)
+  const proposal = { purpose: 'dorota', input: 'Private text', cacheEligible: true, callId: 'tool-turn',
+    tools: [{ name: 'saveDesign', description: 'Suggest a design', parametersJsonSchema: { type: 'object' } }] }
+  const before = await DesignModel.countDocuments()
+  expect(await runAI(proposal, { userId })).toMatchObject({
+    toolCalls: [{ name: 'saveDesign' }], replayable: false, cacheHit: false,
+  })
+  await expect(runAI(proposal, { userId })).rejects.toMatchObject({ status: 409 })
+  expect(await DesignModel.countDocuments()).toBe(before)
+  expect(await AICache.countDocuments()).toBe(2)
+  const image = [{ role: 'user', parts: [{ inlineData: { mimeType: 'image/png', data: 'AAAA' } }] }]
+  await expect(runAI({ purpose: 'mirror', input: image }, { userId })).rejects.toMatchObject({ code: 'AI_CONSENT_REQUIRED' })
+  await expect(runAI({ purpose: 'mirror', input: image, consent: true }, { userId })).rejects.toMatchObject({ code: 'AI_IMAGE_INVALID' })
+  expect(fetcher).toHaveBeenCalledTimes(6)
+  expect(await AIRun.countDocuments({ totalTokens: 17 })).toBe(3)
+  expect(JSON.stringify(await AIRun.find().lean())).not.toContain('Private text')
+  const limited = createAIService({ env: { ...env, AI_USER_DAILY_RUNS: '2' }, fetcher })
+  await expect(limited.runAI({ purpose: 'dorota', input: 'Quota test' }, { userId, requestId: 'budget' }))
+    .rejects.toMatchObject({ status: 429, details: { fallback: { mode: 'manual' } } })
+  expect(fetcher).toHaveBeenCalledTimes(6)
+  const unavailable = createAIService({ env: {} })
+  await expect(unavailable.runAI({ purpose: 'mirror', input: 'local' }, { userId }))
+    .rejects.toMatchObject({ status: 503, details: { fallback: { mode: 'manual', action: 'OPEN_MANUAL_PALETTE' } } })
+})
+
+test('multi-window provider reservations are atomic at budget exhaustion', async () => {
+  const options = { provider: 'reef', unit: 'credits', units: 2, limit: 3, monthlyLimit: 10, userLimit: 3 }
+  const results = await Promise.allSettled([reserveBudget(options, admin), reserveBudget(options, admin)])
+  expect(results.map(result => result.status).sort()).toEqual(['fulfilled', 'rejected'])
+  expect(results.find(result => result.status === 'rejected').reason).toMatchObject({ status: 429 })
+  const rows = await ProviderUsage.find({ provider: 'reef' }).lean()
+  expect(rows).toHaveLength(3)
+  expect(rows.every(row => row.reserved === 2)).toBe(true)
+})

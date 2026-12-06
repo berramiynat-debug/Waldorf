@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import { allowedProductUrl, normalizeProduct, parseParts } from '../services/normalize.js'
-import { approvedInput, importCatalog, providerJson } from '../services/providers.js'
+import { approvedInput, providerJson } from '../services/providers.js'
+import { importCatalog } from '../../../services/data/catalogue.js'
 import { fiberAlias, librarySnapshot } from '../services/library.js'
 
 test('only verified URLs and exact canonical shell vectors enter the catalog', () => {
@@ -45,7 +46,7 @@ test('read retries once, billable request never retries, throttling is typed', a
   }))
   await expect(providerJson('https://api.apify.com/fixture', { body: {}, timeout: 5 }, timeout)).rejects.toMatchObject({ status: 503 })
   expect(timeout).toHaveBeenCalledOnce()
-  await expect(importCatalog({}, { env: {} })).rejects.toMatchObject({ status: 503, code: 'CATALOG_DISABLED' })
+  await expect(importCatalog({}, { userId: 'operator', role: 'admin' }, { env: {} })).rejects.toMatchObject({ status: 503, code: 'CATALOG_DISABLED' })
 })
 
 test('the actor guard fails closed when a field or build changes', () => {

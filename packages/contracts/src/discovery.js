@@ -38,6 +38,7 @@ export const MatchFilters = z.strictObject({
 }).refine(filters => filters.maxPrice === undefined || filters.currency !== undefined, { path: ['currency'] })
 export const MatchInput = z.strictObject({
   spec: FabricSpec, market: Market.default('TR'), filters: MatchFilters.default({}), weights: MatchWeights.optional(),
+  page: z.int().min(1).max(10000).optional(), limit: z.int().min(1).max(100).optional(),
 })
 const Score = z.number().min(0).max(100).nullable()
 export const Match = z.strictObject({

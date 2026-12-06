@@ -148,7 +148,7 @@ export default function Discovery() {
           'No licensed catalog records match these filters.' : 'No licensed catalog records are available. Live catalog access is gated until an approved import.'}</EmptyState>}
         <div className="cards">{listing.data?.map(item => <article key={item.id} className="match-row stack">
           <h3>{item.name}</h3><p>{item.brand} · {item.category || 'Unreported category'}</p>
-          <p>{item.price === null || !item.currency ? 'Price unavailable' : item.price + ' ' + item.currency}</p>
+          <p>{item.price === null || !item.currency ? 'Price unavailable' : 'Recorded price · ' + item.price + ' ' + item.currency}</p>
           <SourceBadge source={item.source} />
           <Button onClick={() => open(item.id)}>View product</Button>
         </article>)}</div>

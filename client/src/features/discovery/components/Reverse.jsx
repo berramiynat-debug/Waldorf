@@ -35,8 +35,9 @@ export function Reverse({ product }) {
     <p><a href={product.url} target="_blank" rel="noreferrer">Open catalog source</a> <SourceBadge source={product.source} /></p>
     <dl>
       <dt>Category</dt><dd>{product.category || 'Unreported'}</dd>
-      <dt>Price</dt><dd>{product.price !== null && product.currency ? product.price + ' ' + product.currency : 'Unreported'}</dd>
+      <dt>Recorded price</dt><dd>{product.price !== null && product.currency ? product.price + ' ' + product.currency : 'Unreported'}</dd>
     </dl>
+    <p>Catalog prices and availability may have changed since collection.</p>
     <div className="table-scroll"><table><thead><tr><th scope="col">Garment part</th><th scope="col">Declared composition</th></tr></thead>
       <tbody>{product.garmentParts.map((part, index) => <tr key={part.part + index}>
         <th scope="row">{part.part}</th><td>{part.composition?.map(row => row.pct + '% ' + row.fiberId).join(', ') ?? 'Unknown or incomplete'}</td>

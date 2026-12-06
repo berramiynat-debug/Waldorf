@@ -36,32 +36,32 @@ const partLabels = new Map([
   ['filling', 'filling'], ['padding', 'filling'], ['relleno', 'filling'], ['dolgu', 'filling'],
 ])
 
-function canonicalFiber(label, percentage) {
-  const fiberId = typeof label === 'string' ? fiberAlias(label) : null
+function canonicalFiber(label, percentage, lookup) {
+  const fiberId = typeof label === 'string' ? lookup(label) : null
   const pct = typeof percentage === 'string' && /^\d+(?:[.,]\d{1,2})?%?$/.test(percentage.trim())
     ? Number(percentage.trim().replace(',', '.').replace('%', '')) : percentage
   return fiberId ? { fiberId, pct } : null
 }
-function parseVector(value) {
+function parseVector(value, lookup) {
   if (!Array.isArray(value)) return null
   const list = value.map(item => canonicalFiber(item?.material ?? item?.fiber ?? item?.name ?? item?.label ?? item?.fiberId,
-    item?.percentage ?? item?.percent ?? item?.pct ?? item?.value))
+    item?.percentage ?? item?.percent ?? item?.pct ?? item?.value, lookup))
   return valid(Composition, list)
 }
 
-export function parseParts(raw) {
+export function parseParts(raw, lookup = fiberAlias) {
   if (!raw || typeof raw !== 'object') return []
   const entries = Array.isArray(raw) ? raw : Object.entries(raw).map(([part, composition]) => ({ part, composition }))
   return entries.slice(0, 30).filter(item => item && typeof item === 'object').map(item => ({
     part: partLabels.get(searchKey(String(item.part ?? item.name ?? item.label ?? item.area ?? ''))) ?? 'other',
-    composition: parseVector(item.composition ?? item.materials ?? item.fibers ?? item.components),
+    composition: parseVector(item.composition ?? item.materials ?? item.fibers ?? item.components, lookup),
   }))
 }
 
-export function normalizeProduct(raw, { provider, brand, market, rightsReference, fetchedAt }) {
+export function normalizeProduct(raw, { provider, brand, market, rightsReference, fetchedAt, lookup = fiberAlias }) {
   if (!raw || typeof raw !== 'object') return null
   const id = raw.product_id ?? raw.productId
-  if (!['number', 'string'].includes(typeof id) || !/^\d{1,18}$/.test(String(id))) return null
+  if ((typeof id !== 'string' && !Number.isSafeInteger(id)) || !/^\d{1,18}$/.test(String(id))) return null
   const url = allowedProductUrl(raw.url ?? raw.product_url, brand, market)
   if (!url || (raw.country && String(raw.country).toUpperCase() !== market) ||
       (raw.brand && String(raw.brand).toLowerCase() !== brand)) return null
@@ -70,12 +70,12 @@ export function normalizeProduct(raw, { provider, brand, market, rightsReference
   const color = Array.isArray(raw.colors)
     ? raw.colors.find(entry => entry?.name && entry.name === raw.color_name) :
       undefined
-  const source = { provider, externalId: String(id), url, fetchedAt, mode: 'live', license: rightsReference, rights: 'allowed' }
+  const source = { provider, externalId: String(id), url, fetchedAt, mode: 'snapshot', license: rightsReference, rights: 'allowed' }
   const price = raw.price
   return valid(ProductData, {
     provider, externalId: String(id), market, brand, name,
     category: text(raw.category_name ?? raw.family_name_en ?? raw.family_name ?? raw.category)?.toLowerCase() ?? null, url,
-    garmentParts: parseParts(raw.composition),
+    garmentParts: parseParts(raw.composition, lookup),
     pattern: valid(PatternKind, raw.pattern), structure: valid(Structures, raw.structure),
     colorHex: valid(Hex, raw.color_hex ?? color?.hex),
     price: typeof price === 'number' && Number.isFinite(price) && price >= 0 ? price : null,

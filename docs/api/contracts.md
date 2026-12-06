@@ -13,3 +13,7 @@ Named Zod exports in packages/contracts are the canonical wire schemas. Objects 
 ## Server
 
 Feature index.js default-exports its Express Router with relative routes under /api/v1. Shared services return DTOs and accept ctx={userId,role,requestId}. Platform exports createDesign, updateDesign and getRevision from services/designs.js, and createLook from services/looks.js. Discovery exports matchMaterial from services/match.js. Scent-ai exports matchFragrance, and Forensics exports scoreInspection(input,profile). Baseline-only business stubs fail with HTTP 503 FEATURE_UNAVAILABLE.
+
+## Rev.03 shared data interfaces
+
+Provider requests and credentials stay in server/src/services/data. See [Data Gateway](data-gateway.md) for administrative import shapes, indexed persistence, freshness, cache isolation and quota semantics. Existing Source, Product, Library, FabricSpec and owner route contracts are preserved.
