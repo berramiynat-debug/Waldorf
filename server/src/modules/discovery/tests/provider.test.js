@@ -10,8 +10,8 @@ test('only verified URLs and exact canonical shell vectors enter the catalog', (
   expect(allowedProductUrl('https://www.zara.com@127.0.0.1/tr/garment', 'zara', 'TR')).toBeNull()
   expect(allowedProductUrl('https://www.zara.com/de/product', 'zara', 'TR')).toBeNull()
   const composition = [
-    { part: 'dış kumaş', materials: [{ name: 'pamuk', percentage: '95,5%' }, { name: 'elastan', percentage: 4.5 }] },
-    { part: 'astar', materials: [{ name: 'polyester', percentage: 100 }] },
+    { part: 'DIŞ KUMAŞ', materials: [{ name: 'pamuk', percentage: '95,5%' }, { name: 'elastan', percentage: 4.5 }] },
+    { part: 'LINING', materials: [{ name: 'polyester', percentage: 100 }] },
   ]
   const sample = normalizeProduct({ product_id: 123, name: 'Test record', url: 'https://www.zara.com/tr/item?v1=123&tracking=1',
     country: 'TR', composition }, { provider: 'apify', brand: 'zara', market: 'TR', rightsReference: 'Fixture only',

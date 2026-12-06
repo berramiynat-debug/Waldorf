@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { writeFile } from 'node:fs/promises'
 import { Product } from '@waldorf/contracts'
 
 test('archive, immutable pins, collection slots, reduced motion and Turkish PDF', async ({ page }, info) => {
@@ -106,7 +107,9 @@ test('open-access library exposes sources and works at three viewport widths', a
   const data = (await (await network).json()).data
   expect(data.fibers).toHaveLength(14)
   expect(data.samples).toHaveLength(20)
-  await info.attach('library-network-record.json', { body: JSON.stringify(data.samples[0], null, 2), contentType: 'application/json' })
+  await writeFile(info.outputPath('library-network-record.json'), JSON.stringify({
+    endpoint: '/api/v1/library', httpStatus: 200, record: data.samples[0],
+  }, null, 2) + '\n')
   await expect(page.getByRole('heading', { name: 'Cotton', exact: true })).toBeVisible()
   for (const width of [360, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 })
@@ -120,6 +123,10 @@ test('open-access library exposes sources and works at three viewport widths', a
 
 test('fixture reverse transfer, explicit consent, source immutability and persistence', async ({ page, request }) => {
   await page.goto('/discovery')
+  const market = page.getByLabel('Market code')
+  await market.fill('DE')
+  await expect(page.getByText('No licensed catalog records are available.', { exact: false })).toBeVisible()
+  await market.fill('TR')
   await page.getByRole('button', { name: 'View product' }).click()
   const detail = page.getByRole('dialog')
   await expect(detail).toContainText('65% cotton')

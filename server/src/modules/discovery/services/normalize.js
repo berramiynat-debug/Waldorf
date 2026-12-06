@@ -1,6 +1,6 @@
 import { Composition, Currency, Hex, PatternKind, Structures } from '@waldorf/contracts'
 import { ProductData } from '../models/product.js'
-import { fiberAlias } from './library.js'
+import { fiberAlias, searchKey } from './library.js'
 
 export const hosts = Object.freeze({
   zara: ['zara.com', 'www.zara.com'],
@@ -31,7 +31,7 @@ export function allowedProductUrl(value, brand, market) {
 }
 
 const partLabels = new Map([
-  ['shell', 'shell'], ['outer shell', 'shell'], ['outer', 'shell'], ['exterior', 'shell'], ['dış', 'shell'], ['dış kumaş', 'shell'],
+  ['shell', 'shell'], ['outer shell', 'shell'], ['outer', 'shell'], ['exterior', 'shell'], ['dis', 'shell'], ['dis kumas', 'shell'],
   ['lining', 'lining'], ['forro', 'lining'], ['astar', 'lining'],
   ['filling', 'filling'], ['padding', 'filling'], ['relleno', 'filling'], ['dolgu', 'filling'],
 ])
@@ -53,7 +53,7 @@ export function parseParts(raw) {
   if (!raw || typeof raw !== 'object') return []
   const entries = Array.isArray(raw) ? raw : Object.entries(raw).map(([part, composition]) => ({ part, composition }))
   return entries.slice(0, 30).filter(item => item && typeof item === 'object').map(item => ({
-    part: partLabels.get(String(item.part ?? item.name ?? item.label ?? item.area ?? '').trim().toLocaleLowerCase('tr')) ?? 'other',
+    part: partLabels.get(searchKey(String(item.part ?? item.name ?? item.label ?? item.area ?? ''))) ?? 'other',
     composition: parseVector(item.composition ?? item.materials ?? item.fibers ?? item.components),
   }))
 }

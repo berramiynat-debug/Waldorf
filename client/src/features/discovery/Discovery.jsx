@@ -107,6 +107,7 @@ function MaterialMatches({ spec, market, brand, category, onOpen }) {
 }
 
 export default function Discovery() {
+  const [market, setMarket] = useState('TR')
   const [search, setSearch] = useState('')
   const [brand, setBrand] = useState('')
   const [category, setCategory] = useState('')
@@ -115,7 +116,8 @@ export default function Discovery() {
   const [panel, setPanel] = useState(null)
   const [pending, transition] = useTransition()
   const { fabricDraft } = useWorkspace()
-  const filters = new URLSearchParams({ market: 'TR', page })
+  const validMarket = /^[A-Z]{2}$/.test(market)
+  const filters = new URLSearchParams({ market: validMarket ? market : 'TR', page })
   if (search.trim()) filters.set('q', search.trim())
   if (brand.trim()) filters.set('brand', brand.trim())
   if (category.trim()) filters.set('category', category.trim())
@@ -127,8 +129,12 @@ export default function Discovery() {
 
   return <PageShell><RoomHeader title="Fashion Discovery" description="Compare the known material details of licensed catalog records." />
     <div className="stack"><Panel>
-      <h2>Catalog · Türkiye</h2>
+      <h2>Catalog</h2>
       <div className="cards">
+        <Field label="Market code" id="catalog-market" error={!validMarket ? 'Enter a two-letter market code.' : undefined}>
+          <input id="catalog-market" aria-invalid={!validMarket} aria-describedby={!validMarket ? 'catalog-market-error' : undefined}
+            value={market} maxLength={2} onChange={event => { setMarket(event.target.value.toUpperCase()); setPage(1) }} />
+        </Field>
         <Field label="Search products or paste an indexed URL" id="catalog-query"><input type="search" id="catalog-query"
           value={search} maxLength={120} onChange={e => { setSearch(e.target.value); transition(() => setPage(1)) }} /></Field>
         <Field label="Brand" id="catalog-brand"><input id="catalog-brand" maxLength={120}
@@ -136,7 +142,7 @@ export default function Discovery() {
         <Field label="Category" id="catalog-category"><input id="catalog-category" maxLength={120}
           value={category} onChange={e => { setCategory(e.target.value); transition(() => setPage(1)) }} /></Field>
       </div>
-      {(pending || path !== debounced || listing.loading) ? <LoadingState /> : listing.error ?
+      {!validMarket ? null : (pending || path !== debounced || listing.loading) ? <LoadingState /> : listing.error ?
         <ErrorState error={listing.error} onRetry={listing.reload} /> : <>
         {!listing.data?.length && <EmptyState>{search || brand || category ?
           'No licensed catalog records match these filters.' : 'No licensed catalog records are available. Live catalog access is gated until an approved import.'}</EmptyState>}
@@ -147,13 +153,14 @@ export default function Discovery() {
           <Button onClick={() => open(item.id)}>View product</Button>
         </article>)}</div>
       </>}
-      {listing.meta?.total > listing.meta?.limit && <div className="actions">
+      {validMarket && listing.meta?.total > listing.meta?.limit && <div className="actions">
         <Button variant="quiet" disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Previous page</Button>
         <p>Page {page}</p>
         <Button variant="quiet" disabled={page * listing.meta.limit >= listing.meta.total} onClick={() => setPage(value => value + 1)}>Next page</Button>
       </div>}
     </Panel>
-    <MaterialMatches key={brand.trim() + '|' + category.trim()} spec={fabricDraft} market="TR" brand={brand.trim()} category={category.trim()} onOpen={open} />
+    {validMarket && <MaterialMatches key={market + '|' + brand.trim() + '|' + category.trim()} spec={fabricDraft}
+      market={market} brand={brand.trim()} category={category.trim()} onOpen={open} />}
     <Panel><h2>Vision tools</h2><div className="actions">{Object.keys(vision).map(name =>
       <Button variant="quiet" key={name} onClick={() => setPanel(name)}>{name}</Button>)}</div></Panel></div>
     <Dialog open={Boolean(productId)} title={product.data?.name || 'Product details'} onClose={() => open(null)}>
