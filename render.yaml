@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: waldorf-api
+    runtime: node
+    autoDeployTrigger: 'off'
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start --workspace @waldorf/server
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22.22.0
+      - key: MONGODB_URI
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: TRUST_PROXY_HOPS
+        sync: false

@@ -10,4 +10,4 @@ React/Tailwind and Express/Mongoose implementation of the rev. 02 team contract.
 
 Integration tests launch an isolated ephemeral Mongo replica set. Set MONGOMS_SYSTEM_BINARY for an installed compatible binary. Install Chromium with `npx playwright install chromium` or set PLAYWRIGHT_CHANNEL=msedge to an installed Edge. Keep production and test databases separate.
 
-See docs/team/BASELINE.md, docs/api/contracts.md and docs/api/openapi.yaml.
+See [baseline protocol](docs/team/BASELINE.md), [shared contracts](docs/api/contracts.md), [OpenAPI route index](docs/api/openapi.yaml), [platform and deployment](docs/api/platform.md), and [discovery and import](docs/api/discovery.md).

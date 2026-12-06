@@ -1,9 +1,10 @@
-import { GatedRoom } from '../../ui/index.jsx'
+import './platform.css'
+import { withAuth } from '../../app/AuthProvider.jsx'
 
 export default [
   { path: '/', lazy: async () => ({ Component: (await import('./Maison.jsx')).default }) },
   { path: '/login', lazy: async () => ({ Component: (await import('./AuthPage.jsx')).default }) },
   { path: '/register', lazy: async () => ({ Component: (await import('./AuthPage.jsx')).default }) },
-  { path: '/wardrobe', Component: () => <GatedRoom title="Wardrobe" room="rose" /> },
-  { path: '/runway', Component: () => <GatedRoom title="Runway" /> },
+  { path: '/wardrobe', lazy: async () => ({ Component: withAuth((await import('./Wardrobe.jsx')).default) }) },
+  { path: '/runway', lazy: async () => ({ Component: withAuth((await import('./Runway.jsx')).default) }) },
 ]

@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test'
 
-test('Maison and gated teammate rooms are reachable', async ({ page }) => {
+test('Maison and the Fabric route are reachable', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Waldorf' })).toBeVisible()
   await page.getByRole('link', { name: 'Fabric', exact: true }).click()
-  await expect(page.getByText('This room is not implemented in the current build.')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Room unavailable')
 })
 
 test('register and log out from the shared shell', async ({ page }) => {
