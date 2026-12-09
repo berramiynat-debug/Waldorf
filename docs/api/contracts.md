@@ -6,6 +6,7 @@ Named Zod exports in packages/contracts are the canonical wire schemas. Objects 
 
 - features/*/routes.jsx default-exports a RouteObject array. The shell imports static route definitions and the page implementations load lazily.
 - app/WorkspaceProvider.jsx exports useWorkspace with fabricDraft, fragranceDraft, activeLook, setDraft(kind,spec), setActiveLook(look), clearDraft(kind). Draft LocalStorage has no auth data.
+- Fashion Discovery can create a FabricSpec using fibers from /library. Reverse Alchemy can transfer the draft through the workspace or open /wardrobe?draft=fabric for authenticated saving. Studio links for saved designs use /fabric?designId=<id>. Resolve the ID through GET /designs/:id so ownership is enforced.
 - services/apiClient.js exports api(path,{method,body,signal,token}) and apiEnvelope with the same options. Paths are relative to /api/v1.
 - features/material/index.js exports GarmentPreview({spec,modelId,lighting="day",interactive=true}); texture.js exports browser-only renderTexture(spec,{size=512}).
 - features/scent-ai/index.js exports DorotaPanel. features/vision/index.js exports MirrorPanel, LabelDecoderPanel and ChromaticExtractionPanel.

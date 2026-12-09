@@ -5,6 +5,7 @@ import { useWorkspace } from '../../app/WorkspaceProvider.jsx'
 import { api } from '../../services/apiClient.js'
 import { useApiResource, useDebouncedPath } from '../../services/useApiResource.js'
 import { Button, Dialog, EmptyState, ErrorState, Field, LoadingState, PageShell, Panel, RoomHeader, SourceBadge } from '../../ui/index.jsx'
+import { DesignForm, summarizeSpec } from '../platform/components/DesignForm.jsx'
 import { Reverse } from './components/Reverse.jsx'
 
 const vision = Object.fromEntries([
@@ -25,10 +26,12 @@ function Results({ values, inspect, heading }) {
   </section>
 }
 
-function MaterialMatches({ spec, market, filters, onOpen }) {
+function MaterialMatches({ spec, market, filters, library, onOpen }) {
   const [weights, setWeights] = useState(defaultWeights)
   const [request, setRequest] = useState(null)
   const [state, setState] = useState({})
+  const [editing, setEditing] = useState(false)
+  const { setDraft } = useWorkspace()
   useEffect(() => {
     if (!request) return
     const controller = new AbortController()
@@ -58,8 +61,22 @@ function MaterialMatches({ spec, market, filters, onOpen }) {
     setRequest(current => ({ ...current, page }))
   }
   return <Panel><h2>Material DNA</h2>
+    <div className="actions">
+      <Button variant="quiet" onClick={() => setEditing(true)}>{spec ? 'Edit fabric draft' : 'Create fabric draft'}</Button>
+      {spec && <Link to="/wardrobe?draft=fabric">Save draft in Wardrobe</Link>}
+    </div>
+    {editing && <Dialog open title="Fabric draft" onClose={() => setEditing(false)}>
+      {library.loading && <LoadingState>Loading verified fibers…</LoadingState>}
+      {library.error && <ErrorState error={library.error} onRetry={library.reload} />}
+      {library.data && <DesignForm kind="fabric" draft={spec} fibers={library.data.fibers} draftOnly onSave={({ spec: draft }) => {
+        setDraft('fabric', draft)
+        setRequest(null)
+        setState({})
+        setEditing(false)
+      }} />}
+    </Dialog>}
     {spec ? <form className="stack" onSubmit={submit}>
-      <p>Match the workspace fabric draft against documented shell compositions.</p>
+      <p>{summarizeSpec('fabric', spec)}</p>
       <details><summary>Adjust weights</summary><div className="cards">{dimensions.map(key =>
         <Field key={key} label={key + ' weight'} id={'weight-' + key}><input id={'weight-' + key} type="number" min="0" max="1000000"
           value={weights[key]} onChange={e => { setWeights(current => ({ ...current, [key]: Number(e.target.value) })); setRequest(null); setState({}) }} /></Field>)}</div>
@@ -68,7 +85,7 @@ function MaterialMatches({ spec, market, filters, onOpen }) {
       {state.loading && <LoadingState>Matching…</LoadingState>}
       {state.error && <ErrorState error={state.error} onRetry={request ? () => changePage() : undefined} />}
       {state.data && <p role="status">{state.data.totalCandidates} catalog candidates</p>}
-    </form> : <EmptyState><Link to="/fabric">Create a fabric draft</Link> to activate matching.</EmptyState>}
+    </form> : <EmptyState>Enter a complete fabric composition to find matches.</EmptyState>}
     {state.data && <>
       {state.data.totalCandidates === 0 && <EmptyState>No licensed products meet the filters.</EmptyState>}
       <Results heading="Reliable coverage" values={state.data.matches} inspect={onOpen} />
@@ -88,7 +105,7 @@ export default function Discovery() {
   const [scope, setScope] = useState('fashion')
   const [colorHex, setColorHex] = useState('')
   const [values, change] = useState({ maxPrice: '', currency: '', pattern: '', exclude: [] })
-  const { data: library } = useApiResource('/library')
+  const library = useApiResource('/library')
   const [search, setSearch] = useState('')
   const [brand, setBrand] = useState('')
   const [category, setCategory] = useState('')
@@ -162,7 +179,7 @@ export default function Discovery() {
         </select></Field>
         <Field label="Exclude fibers" id="match-fibers"><select multiple id="match-fibers" value={values.exclude}
           onChange={e => field('exclude', Array.from(e.target.selectedOptions, item => item.value))}>
-          {library?.fibers.map(fiber => <option key={fiber.id} value={fiber.id}>{fiber.name}</option>)}
+          {library.data?.fibers.map(fiber => <option key={fiber.id} value={fiber.id}>{fiber.name}</option>)}
         </select></Field>
       </div>
       </details>
@@ -197,8 +214,8 @@ export default function Discovery() {
         <Button variant="quiet" disabled={page * listing.meta.limit >= listing.meta.total} onClick={() => setPage(value => value + 1)}>Next page</Button>
       </div>}
     </Panel>
-    {validQuery && <MaterialMatches key={JSON.stringify([market, matchFilters, fabricDraft])} spec={fabricDraft}
-      market={market} filters={matchFilters} onOpen={open} />}
+    {validQuery && <MaterialMatches key={JSON.stringify([market, matchFilters])} spec={fabricDraft}
+      market={market} filters={matchFilters} library={library} onOpen={open} />}
     <Panel><h2>Vision tools</h2><div className="actions">{Object.keys(vision).map(name =>
       <Button variant="quiet" key={name} onClick={() => setPanel(name)}>{name}</Button>)}</div></Panel></div>
     <Dialog open={Boolean(productId)} title={product.data?.name || 'Product details'} onClose={() => open(null)}>

@@ -91,12 +91,29 @@ def main():
     parser.add_argument("--manifest", required=True, type=pathlib.Path)
     parser.add_argument("--date", required=True, help="Snapshot date from the dataset publisher")
     parser.add_argument("--output", required=True, type=pathlib.Path)
+    parser.add_argument("--reference-output", type=pathlib.Path)
     args = parser.parse_args()
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
     dataset, summary = prepare(args.source_dir, manifest, args.date)
     encoded = (json.dumps(dataset, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
     with args.output.open("xb") as stream:
         stream.write(encoded)
+    if args.reference_output:
+        houses = verified_bytes(args.source_dir, manifest, "houses.csv")
+        materials = verified_bytes(args.source_dir, manifest, "materials.csv")
+        perfumes = verified_bytes(args.source_dir, manifest, "perfumes.jsonl")
+        reference = {
+            "version": manifest["revision"],
+            "datasetSha256": dataset["datasetSha256"],
+            "houses": list(csv.DictReader(io.StringIO(houses.decode("utf-8-sig")))),
+            "aliases": [{"id": row["id"], "aliases": [value.strip() for value in row["aliases"].split(";") if value.strip()]}
+                        for row in csv.DictReader(io.StringIO(materials.decode("utf-8-sig")))],
+            "profiles": [{key: row[key] for key in ("id", "house_id", "year", "family", "secondary_family")}
+                         for row in (json.loads(line) for line in perfumes.decode("utf-8-sig").splitlines())],
+        }
+        reference_json = json.dumps(reference, ensure_ascii=False, separators=(",", ":")) + "\n"
+        with args.reference_output.open("xb") as stream:
+            stream.write(reference_json.encode("utf-8"))
     print(json.dumps({**summary, "fileHash": hashlib.sha256(encoded).hexdigest()}, indent=2))
 
 

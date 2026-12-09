@@ -12,6 +12,8 @@ Integration tests launch an isolated ephemeral Mongo replica set. Set MONGOMS_SY
 
 See [baseline protocol](docs/team/BASELINE.md), [shared contracts](docs/api/contracts.md), [OpenAPI route index](docs/api/openapi.yaml), [platform and deployment](docs/api/platform.md), and [discovery and import](docs/api/discovery.md).
 
+The [Berra completion report](docs/BERRA_COMPLETION_REPORT.md) records the platform review candidate, verification commands and release dependencies.
+
 ## Database-First data gateway
 
 Catalogue and textile reads use MongoDB. Startup inserts the tracked, verified Textile Library only when no prior library is stored. Weather and AI are optional backend services. Read the [migration and gateway](docs/api/data-gateway.md), [Rev.04 team handoff](docs/team/rev04-handoff.md), [release evidence](docs/evidence/catalogue-release.md), and [server environment configuration](server/.env.example).

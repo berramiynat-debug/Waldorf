@@ -6,6 +6,8 @@ Target dev/integration from feat/berra-platform after foundation review, main bo
 
 Rev.04 preserves the shared foundation and adds canonical catalogue staging and publication, full-catalogue ranking and pagination, archive metrics and the full licensed Scento ingestion proof. Review the [Rev.04 handoff](rev04-handoff.md), [production evidence](../evidence/catalogue-release.md) and [shared API](../api/data-gateway.md). The PR remains a local review draft until the production catalogue gate and remote authorization are confirmed.
 
+Fashion Discovery includes its own verified-fiber editor and can send a Reverse Alchemy draft to the authenticated Wardrobe. Paginated Material DNA groups matching score inputs in the database and retrieves the requested page's sources on the same snapshot. The test suite compares the grouped path with the existing row ranking, including tied scores, coverage, fiber filters and source modes. [Completion report](../BERRA_COMPLETION_REPORT.md)
+
 ## Review
 
 - Verify the baseline lineage and branch ownership.

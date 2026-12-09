@@ -3,18 +3,20 @@ import { ProductModel, ProductSnapshotModel, initializeProductIndexes } from '..
 import { LibraryModel, seedLibrary } from '../../modules/discovery/services/library.js'
 import { NoteModel, PerfumeModel } from './fragrance.js'
 import { gatewayModels } from './models.js'
+import { FragranceReference } from './reference.js'
 import { requireAdminContext } from './policy.js'
 
 export { importCatalog, importHistory, catalogueStatus, withdrawProduct } from './catalogue.js'
 export { readProducts, getProduct } from '../../modules/discovery/services/catalog.js'
 export { readLibrary, importTextileDataset } from './textiles.js'
 export { readPerfumes, readPerfume, readNotes, readPermittedCatalogue, importFragranceDataset } from './fragrance.js'
+export { readFragranceReference, readTechnicalSamples } from './reference.js'
 export { catalogueReleaseReport } from './release.js'
 export { getWeather } from './weather.js'
 export { runAI } from './ai.js'
 export { reserveBudget } from './budget.js'
 
-const models = [ProductModel, ProductSnapshotModel, LibraryModel, NoteModel, PerfumeModel, ...gatewayModels]
+const models = [ProductModel, ProductSnapshotModel, LibraryModel, NoteModel, PerfumeModel, FragranceReference, ...gatewayModels]
 
 export async function initializeGateway({ retireLegacy = false, bootstrapLibrary = true } = {}) {
   await Promise.all(models.map(async model => {

@@ -178,7 +178,7 @@ test('catalogue ranks every candidate beyond the old 5,000-row limit with provid
     const externalId = 'scale-fixture-' + index
     const fullMatch = index === 5001
     return { ...example, market: 'GB', externalId, name: fullMatch ? 'Highest similarity fixture' : 'Scale fixture',
-      source: { ...example.source, externalId },
+      source: { ...example.source, externalId, mode: fullMatch ? 'live' : 'snapshot' },
       colorHex: fullMatch ? '#000000' : '#FFFFFF', structure: 'plain',
       garmentParts: [{ part: 'shell', composition: fullMatch ? fabric.composition : [{ fiberId: 'silk', pct: 100 }] }] }
   })
@@ -199,10 +199,37 @@ test('catalogue ranks every candidate beyond the old 5,000-row limit with provid
     expect(empty.data).toHaveLength(0)
     expect(ranked.totalCandidates).toBe(5002)
     expect(best.externalId).toBe('scale-fixture-5001')
+    expect(ranked.matches[0]).toMatchObject({ score: 100, source: best.source })
+    expect(ranked.matches[0].source.mode).toBe('snapshot')
     expect(outcome.providerRequests).toBe(0)
     expect(counter).not.toHaveBeenCalled()
   } finally { counter.mockRestore() }
 }, 30000)
+
+test('paged score groups preserve ranking, source modes and coverage across page boundaries', async () => {
+  const example = productData()
+  const products = ['first', 'second', 'missing', 'withdrawn'].map((externalId, index) => ({
+    ...example, market: 'NL', externalId, structure: 'plain',
+    source: { ...example.source, externalId, mode: index === 1 ? 'live' : 'snapshot' },
+    garmentParts: index === 2 ? [{ part: 'shell', composition: null }] : example.garmentParts,
+    status: index === 3 ? 'withdrawn' : 'published',
+  }))
+  await ProductModel.insertMany(products)
+  const input = { spec: fabric, market: 'NL', filters: { brand: 'zara', maxPrice: 1200, currency: 'TRY' } }
+  const full = await matchMaterial(input)
+  expect(full.matches).toHaveLength(2)
+  expect(full.lowCoverage).toHaveLength(1)
+  expect(await matchMaterial({ ...input, page: 1, limit: 1 })).toEqual({
+    matches: full.matches.slice(0, 1), lowCoverage: [], totalCandidates: 3,
+  })
+  expect(await matchMaterial({ ...input, page: 1, limit: 3 })).toEqual(full)
+  expect(await matchMaterial({ ...input, page: 2, limit: 2 })).toEqual({
+    matches: [], lowCoverage: full.lowCoverage, totalCandidates: 3,
+  })
+  expect(await matchMaterial({ ...input, filters: { excludeFibers: ['cotton'] }, page: 1, limit: 2 })).toEqual({
+    matches: [], lowCoverage: [], totalCandidates: 0,
+  })
+})
 
 const tomorrow = at => new Date(at + 86400000).toISOString().slice(0, 10)
 const weatherReply = url => {

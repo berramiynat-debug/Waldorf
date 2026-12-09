@@ -29,7 +29,7 @@ export function Reverse({ product }) {
     })
     if (!spec.success) { setError('The draft failed contract validation. Please check your selections.'); return }
     setDraft('fabric', spec.data)
-    navigate('/fabric')
+    navigate(event.nativeEvent.submitter?.value === 'wardrobe' ? '/wardrobe?draft=fabric' : '/fabric')
   }
   return <div className="stack">
     <p><a href={product.url} target="_blank" rel="noreferrer">Open catalog source</a> <SourceBadge source={product.source} /></p>
@@ -66,7 +66,10 @@ export function Reverse({ product }) {
         <option>dress</option><option>blazer</option><option>skirt</option>
       </select></Field>
       <label className="actions"><input type="checkbox" checked={approved} onChange={e => setApproved(e.target.checked)} />Approve draft transfer</label>
-      <Button type="submit" disabled={!approved}>Transfer to Fabric Studio</Button>
+      <div className="actions">
+        <Button type="submit" value="wardrobe" disabled={!approved}>Save draft in Wardrobe</Button>
+        <Button type="submit" variant="quiet" disabled={!approved}>Transfer to Fabric Studio</Button>
+      </div>
       {error && <ErrorState error={error} />}
     </form> : <p>Transfer is unavailable because the source does not specify a complete shell composition.</p>}
   </div>

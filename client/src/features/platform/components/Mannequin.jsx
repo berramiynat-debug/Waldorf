@@ -17,7 +17,7 @@ class RendererBoundary extends Component {
   state = { failed: false }
   static getDerivedStateFromError() { return { failed: true } }
   render() {
-    return this.state.failed ? <><p>Renderer unavailable. Showing a schematic preview.</p>{this.props.fallback}</> : this.props.children
+    return this.state.failed ? <p>Renderer unavailable. Showing a schematic preview.</p> : this.props.children
   }
 }
 
@@ -25,7 +25,7 @@ export function Mannequin({ spec, modelId, lighting, camera }) {
   const fallback = <Silhouette spec={spec} modelId={modelId} />
   return <div className="mannequin" data-light={lighting} data-camera={camera}>
     {fallback}
-    <RendererBoundary fallback={fallback}>
+    <RendererBoundary>
       <Suspense fallback={<LoadingState>Loading garment preview…</LoadingState>}>
         <GarmentPreview spec={spec} modelId={modelId} lighting={lighting} interactive={true} />
       </Suspense>

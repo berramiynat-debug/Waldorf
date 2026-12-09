@@ -30,7 +30,7 @@ export async function catalogueReleaseReport(ctx) {
   const canonical = new Set()
   const versions = new Set()
   const rows = ProductModel.find(publicCatalog()).select('provider externalId market brand category url garmentParts source status '
-    + 'canonicalKey catalogKind dataVersion identityEvidence shellEvidence shellVerified').sort(archiveOrder).lean().cursor({ batchSize: 250 })
+    + 'canonicalKey catalogKind dataVersion identityEvidence shellEvidence shellVerified').sort(archiveOrder).lean().cursor({ batchSize: 4000 })
   const products = { visible: 0, incomplete: 0, home: 0, unverified: 0, duplicateCanonical: 0 }
   for await (const row of rows) {
     products.visible += 1

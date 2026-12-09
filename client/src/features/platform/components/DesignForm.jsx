@@ -80,7 +80,7 @@ function FragranceFields({ spec, change, id }) {
   </>
 }
 
-export function DesignForm({ design, kind, draft, fibers, onSave }) {
+export function DesignForm({ design, kind, draft, fibers, onSave, draftOnly = false }) {
   const id = useId()
   const [name, setName] = useState(design?.name || '')
   const [spec, change] = useState(design?.spec ?? draft ?? initial(kind))
@@ -96,9 +96,11 @@ export function DesignForm({ design, kind, draft, fibers, onSave }) {
     } catch (error) { setStatus({ error }) }
   }
   return <form className="stack" onSubmit={submit}>
-    <Field label="Design name" id={id}><input id={id} value={name} required maxLength={120} onChange={e => setName(e.target.value)} /></Field>
+    {!draftOnly && <Field label="Design name" id={id}>
+      <input id={id} value={name} required maxLength={120} onChange={e => setName(e.target.value)} />
+    </Field>}
     {kind === 'fabric' ? <FabricFields {...{ id, spec, change, fibers }} /> : <FragranceFields {...{ id, spec, change }} />}
     {status.error && <ErrorState error={status.error} />}
-    <Button type="submit" disabled={status.pending}>{status.pending ? 'Saving…' : 'Save design'}</Button>
+    <Button type="submit" disabled={status.pending}>{status.pending ? 'Saving…' : draftOnly ? 'Use for matching' : 'Save design'}</Button>
   </form>
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useWorkspace } from '../../app/WorkspaceProvider.jsx'
 import { api } from '../../services/apiClient.js'
 import { useApiResource } from '../../services/useApiResource.js'
@@ -26,11 +26,13 @@ function WardrobeMark({ kind }) {
 }
 
 export default function Wardrobe() {
-  const [panel, setPanel] = useState(null)
+  const drafts = useWorkspace()
+  const [params, setParams] = useSearchParams()
+  const [panel, setPanel] = useState(() => params.get('draft') === 'fabric' && drafts.fabricDraft ?
+    { action: 'create', entity: 'design', kind: 'fabric', useDraft: true } : null)
   const [confirm, setConfirm] = useState(false)
   const [filter, setFilter] = useState({ q: '', kind: '', sort: 'recent', favorite: false, date: '' })
   const [status, setStatus] = useState({})
-  const drafts = useWorkspace()
   const designs = useApiResource('/designs?limit=100', { all: true })
   const looks = useApiResource('/looks?limit=100', { all: true })
   const collections = useApiResource('/collections?limit=100', { all: true })
@@ -49,7 +51,15 @@ export default function Wardrobe() {
   function open(action, entity, record, kind, useDraft = false) {
     setStatus({}); setConfirm(false); setPanel({ action, entity, record, kind, useDraft })
   }
-  function close() { setPanel(null); setConfirm(false) }
+  function close() {
+    setPanel(null)
+    setConfirm(false)
+    if (params.has('draft')) {
+      const remaining = new URLSearchParams(params)
+      remaining.delete('draft')
+      setParams(remaining, { replace: true })
+    }
+  }
   function refreshed(entity, message) {
     const refresh = { design: designs.reload, look: looks.reload, collection: collections.reload }
     refresh[entity]()

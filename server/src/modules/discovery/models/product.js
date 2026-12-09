@@ -19,6 +19,7 @@ product.index({ market: 1, canonicalKey: 1 }, {
   unique: true, partialFilterExpression: { canonicalKey: { $type: 'string' } }, name: 'canonical_product_market_v4',
 })
 product.index({ market: 1, 'source.fetchedAt': -1, _id: 1 }, { name: 'product_archive_market_v4' })
+product.index({ 'source.fetchedAt': -1, _id: 1 }, { name: 'product_archive_release_v4' })
 product.index({ market: 1, brand: 1, category: 1 })
 product.index({ market: 1, url: 1 })
 product.index({ market: 1, currency: 1, price: 1 })
@@ -38,10 +39,13 @@ export const publicCatalog = (now = new Date()) => ({
   $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }],
 })
 export const ProductData = Product.omit({ id: true })
+export function archiveSource(source) {
+  return source?.mode === 'live' ? { ...source, mode: 'snapshot' } : source
+}
+
 export function productDto(doc) {
   const data = Object.fromEntries(Object.keys(ProductData.shape).map(key => [key, doc[key]]))
-  const source = data.source.mode === 'live' ? { ...data.source, mode: 'snapshot' } : data.source
-  return Product.parse({ ...data, source, id: String(doc._id) })
+  return Product.parse({ ...data, source: archiveSource(data.source), id: String(doc._id) })
 }
 
 export const productIdentity = row => ({ provider: row.provider, brand: row.brand, market: row.market, externalId: row.externalId })

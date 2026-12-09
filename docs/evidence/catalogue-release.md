@@ -1,5 +1,56 @@
 # WALDORF 6.0 catalogue release evidence
 
+The later master check verified **32,801 eligible products across three brands** and passed the fashion catalogue data thresholds. Overall production acceptance still has open latency, owner module and reviewed integration gates. [Master acceptance report](../database/FINAL_ACCEPTANCE_REPORT.md)
+
+## Independent read-only reconciliation on 2026-12-09
+
+Atlas returned 39,667 eligible market rows and 32,801 distinct canonical styles across H&M, Uniqlo and The Drop. The query required documented identity and shell evidence, a live retention window, source rights and matching identifiers, one complete shell, and unique verified fiber IDs with positive percentages totaling 100%. The eligible styles cover 23 categories and 12 fibers. The source register links the Zenodo and ABO publication evidence. [Queries and results](atlas-read-only-2026-12-09.json) · [Source manifest](../database/SOURCE_MANIFEST.json)
+
+The active Scento release returned 1,479 perfumes and 420 notes. The pinned publisher collection contained 160 houses. The verified Textile Library returned 14 attributed fibers and 20 distinct sample sources. All 161 import jobs were completed. The reconciliation made zero Atlas writes. The published fashion rows omit color, price and structure. These fields remain unknown in the catalogue. [Queries and results](atlas-read-only-2026-12-09.json)
+
+For the 25,667 GB fashion candidates, grouping identical scoring inputs reduced the ranking data from 18,543,976 to 902,871 BSON bytes. The projected row scan used 7,534,739 bytes. Paginated matching reads source evidence for returned hits from the same MongoDB snapshot. The byte counts exclude cursor framing, compression and the page source read.
+
+Each series of twenty provider-off requests from the local workstation to Atlas returned the expected 100-point composition for The Drop's archived product. The grouped scan measured 885 ms p50 and 1,052 ms p95 after local checks finished. The run during local checks measured 1,123 ms p50 and 2,596 ms p95. The preceding projected row scan measured 6,863 ms p50 and 8,629 ms p95. The two-second deployed p95 remains open. The read-only Edge probe independently verified the live catalogue and the 95% modal and 5% elastane draft transfer. [Queries and raw observations](atlas-read-only-2026-12-09.json)
+
+## Initial Atlas import on 2026-12-09
+
+The target was the `waldorf` database on the existing Free `waldorf-cluster` replica set. The initial inventory returned 4,565 documents across seven collections and 4,617,685 logical BSON plus index bytes. The checkout started at `f29de8af382771cc713296fdfd1e58257a141b92` on `draft/berra-platform`. Human integration review is pending. [Atlas import schema and operator commands](../api/atlas-import.md)
+
+| Source or check | Observed result |
+| --- | --- |
+| Li and Walther, Zenodo version 1.0.0, CC BY 4.0 | All 47,522 publisher JSONL rows and 47,410 normalized market/style/color keys reconciled. The normalized rows link to all 47,522 archive IDs with zero dangling, duplicate or missing links. The 112 additional observations sharing a key remain traceable. [Zenodo record](https://zenodo.org/records/20006389) |
+| Ahmed, Mendeley version 1, CC BY 4.0 | All 12,569 CSV observations and 12,569 raw workbook observations reconciled. The CSV has 38 columns and produces 12,563 distinct normalized samples, including links to the six repeated observations. Exactly 10,224 normalized samples have a complete, traceable workbook composition. The other 2,339 have unknown percentages. All 30 older technical samples matched their corresponding CSV records. [Mendeley record](https://data.mendeley.com/datasets/vs2vjzkw5h/1) |
+| Zara research | The published item file has 276 IDs, compared with 277 in the description. Atlas had 215. The 61 source-backed additions brought it to 276 with zero publisher identity or component mismatches. The collection stays research-only. [Zara record](https://zenodo.org/records/4261101) |
+| Scento, pinned CC BY 4.0 release | The legacy collections reconcile 1,479 perfumes, 420 notes and 160 houses with the publisher. The active application release reconciles 1,479 perfumes and 420 notes with zero dangling note links. The publisher leaves 91 complete note pyramids unrecorded. The same job ID was reused on the second import. [Scento source manifest](rev03/scento-source.json) |
+| Textile Library | Active application reads returned 14 verified fibers and 20 traceable samples. The separate legacy collection has 21 observed fiber labels and no verified technical properties. [Source ledger](source-ledger.md) |
+| Fashion application catalogue | The gateway completed 159 batches covering 39,666 eligible market/style records. The release check counted 32,800 distinct retailer styles, 2 brands, 22 clothing categories and 12 verified main-fabric fibers. All required fields were present. Published-source exclusions were 2,468 styles without a confirmed full main fabric, 1,182 sets, 45 conflicting variant compositions and one conflicting category. |
+| Provider-off reads | Material matching examined 14,000 AU and 25,666 GB products and returned three ranked matches in each probe. The first page used `product_archive_market_v4` in both markets. The probes made zero outbound provider calls. |
+| Final Atlas inventory | 189,211 documents in 24 collections. Logical BSON and indexes occupied 297,046,577 of the 500,000,000-byte conservative Free budget, leaving 202,953,423 bytes. [Machine-readable verification](atlas-import-2026-12-09.json) |
+
+The initial import covered H&M and Uniqlo in GB and AU. The subsequent approved ABO import added The Drop and met the three-brand threshold. The Zara research file supplies archival item codes and omits the retailer style ID and item URL required by Rev.04.
+
+The first full-corpus reconciliation reached Atlas Free's sort memory limit with MongoDB code `292`. The product schema and live Atlas collection now include `product_archive_release_v4` on `source.fetchedAt` descending and `_id` ascending. The index supports the existing across-market release sort.
+
+### Test commands
+
+| Command | Result |
+| --- | --- |
+| `python -B <attached WALDORF_zenodo_import.py> --file <verified local JSONL>` | The supplied script's dry run accepted 47,522 observations and publisher MD5 `897e53b6c305065ee1f2ba2e13a2af95`. The repository importer handles the live run, idempotency, logical capacity and normalized projection. |
+| `python -B scripts/seed/import-atlas.py zenodo --file <verified JSONL> --mode verify --env-file $atlasEnv` | Compared all 47,522 archive documents and 47,410 normalized documents against the pinned source. |
+| `python -B scripts/seed/import-atlas.py knitting --file <verified Mendeley ZIP> --mode apply --env-file $atlasEnv` | Second run matched 12,569 archive and 12,563 normalized records and inserted zero documents. |
+| `python -B scripts/seed/import-atlas.py knitting-workbook --file <verified Mendeley ZIP> --mode verify --env-file $atlasEnv` | Matched all 12,569 workbook and 10,224 composition documents against the pinned files. |
+| `python -B scripts/seed/import-atlas.py zara --source-dir .waldorf-import --mode verify --env-file $atlasEnv` | All 276 source IDs and all component percentage signatures matched. |
+| `node --env-file="$atlasEnv" scripts/seed/activate-atlas-catalogue.js fragrance --file .waldorf-import/scento-normalized.json --apply` | Repeated activation reused the completed job. All active perfume and note counts and references reconciled. |
+| `node --env-file="$atlasEnv" scripts/seed/activate-atlas-catalogue.js fashion --apply` | Gateway preview, staging and publication recorded 159 completed jobs. Two additional operator runs covered `--start-batch 55 --end-batch 107` and `--start-batch 108 --end-batch 159`. Reapplying `--start-batch 1 --end-batch 1` reused its completed job and added zero records. |
+| `node --env-file="$atlasEnv" scripts/seed/activate-atlas-catalogue.js verify` | After the release sort index was added, the cross-market release report and both indexed market read and match probes passed. |
+| `python -B scripts/seed/import-atlas.py inventory --mode verify --env-file $atlasEnv` | Counted each live collection, checked archive links, checked all required fields in the published rows and measured logical storage. |
+| `npm.cmd run check` | ESLint, 22 unit/integration tests, the Vite build and three contract tests passed. The build retained the existing bundle-size and dependency annotation notices. |
+| `npm.cmd run test:e2e -- --trace off` | Six isolated Edge scenarios passed. |
+
+The local MongoDB test runner used the official Windows `mongod.exe` 8.0.12 from the publisher ZIP with verified ZIP CRC. The original full ZIP download hit the local disk limit. The second successful test settings used `MONGOMS_SYSTEM_BINARY`, `MONGOMS_RUNTIME_DOWNLOAD=false` and an ignored Node preload setting `indexBuildMinAvailableDiskSpaceMB=32` on the temporary local replica set only. Edge used `PLAYWRIGHT_CHANNEL=msedge`. Atlas was isolated from all test records.
+
+## Earlier isolated baseline evidence
+
 **RELEASE BLOCKED.** Production Atlas and publication rights for a qualifying fashion catalogue remain pending. This record identifies the environment for each measurement.
 
 | Gate | Observed status |

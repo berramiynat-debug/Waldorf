@@ -1,10 +1,16 @@
-import { Composition, defaultWeights, dimensions, MatchInput, MatchResult } from '@waldorf/contracts'
-import { ProductModel, productDto, publicCatalog } from '../models/product.js'
+import { Composition, defaultWeights, dimensions, MatchInput, MatchResult, Product } from '@waldorf/contracts'
+import { archiveSource, ProductModel, publicCatalog } from '../models/product.js'
 import { canonicalBrand } from './identity.js'
 
 const family = { solid: 'solid', stripe: 'linear', plaid: 'linear', floral: 'organic', dot: 'geometric', geometric: 'geometric' }
 const normalize = value => value?.normalize('NFKC').toLowerCase().trim()
 const knownEquality = (left, right) => left && right ? (normalize(left) === normalize(right) ? 100 : 0) : null
+const MatchProduct = Product.pick({
+  brand: true, market: true, category: true, garmentParts: true, pattern: true,
+  structure: true, colorHex: true, price: true, currency: true,
+})
+const ScoreFields = MatchProduct.pick({ garmentParts: true, pattern: true, structure: true, colorHex: true })
+const scoringFields = Object.keys(MatchProduct.shape)
 
 export function completeShell(product) {
   const parts = product.garmentParts.filter(item => item.part === 'shell')
@@ -58,15 +64,23 @@ function passes(product, input) {
   if (filters.colorHex && product.colorHex !== filters.colorHex) return false
   if (filters.currency && product.currency !== filters.currency) return false
   if (filters.maxPrice !== undefined && (product.price === null || product.price > filters.maxPrice)) return false
-  if (filters.excludeFibers?.length) {
-    const shell = completeShell(product)
-    if (!shell || shell.some(item => item.pct > 0 && filters.excludeFibers.includes(item.fiberId))) return false
-  }
-  return true
+  return acceptsShell(product, filters.excludeFibers)
+}
+
+function acceptsShell(product, excludeFibers) {
+  if (!excludeFibers?.length) return true
+  const shell = completeShell(product)
+  return Boolean(shell && !shell.some(item => item.pct > 0 && excludeFibers.includes(item.fiberId)))
 }
 
 const compare = (left, right) =>
   (right.score ?? -1) - (left.score ?? -1) || right.coverage - left.coverage || left.id.localeCompare(right.id, 'en')
+const reliable = rated => rated.score !== null && rated.coverage >= .70
+
+function orderedRankings(matches, lowCoverage) {
+  return { matches: matches.sort(compare), lowCoverage: lowCoverage.sort(compare),
+    totalCandidates: matches.length + lowCoverage.length }
+}
 
 export function rankMaterials(input, products) {
   const matches = []
@@ -74,11 +88,67 @@ export function rankMaterials(input, products) {
   for (const product of products) {
     if (product.source.rights !== 'allowed' || !passes(product, input)) continue
     const rated = scoreMaterial(input.spec, product, input.weights, product.intendedUse)
-    const group = rated.score !== null && rated.coverage >= .70 ? matches : lowCoverage
+    const group = reliable(rated) ? matches : lowCoverage
     group.push(rated)
   }
+  return MatchResult.parse(orderedRankings(matches, lowCoverage))
+}
+
+async function scanRankings(query, filter, session) {
+  const matches = []
+  const lowCoverage = []
+  const projection = [...scoringFields, 'catalogKind', 'intendedUse']
+  if (!session) projection.push('source')
+  const products = ProductModel.find(filter).select(projection).session(session).lean().cursor({ batchSize: 4000 })
+  for await (const row of products) {
+    const fields = Object.fromEntries(scoringFields.map(key => [key, row[key]]))
+    const product = { ...MatchProduct.parse(fields), id: String(row._id),
+      source: archiveSource(row.source), catalogKind: row.catalogKind }
+    if (!passes(product, query)) continue
+    const rated = scoreMaterial(query.spec, product, query.weights, row.intendedUse ?? null)
+    const group = reliable(rated) ? matches : lowCoverage
+    group.push(rated)
+  }
+  return orderedRankings(matches, lowCoverage)
+}
+
+async function groupRankings(query, filter, session) {
+  // Group identical score inputs without dropping product IDs or loading other garment parts.
+  const scoreKey = Object.fromEntries(['pattern', 'structure', 'colorHex', 'intendedUse']
+    .map(key => [key, { $ifNull: ['$' + key, null] }]))
+  scoreKey.garmentParts = { $filter: { input: { $ifNull: ['$garmentParts', []] },
+    as: 'part', cond: { $eq: ['$$part.part', 'shell'] } } }
+  const groups = ProductModel.aggregate([
+    { $match: filter }, { $group: { _id: scoreKey, ids: { $push: '$_id' } } },
+  ]).session(session).cursor({ batchSize: 4000 })
+  const matches = []
+  const lowCoverage = []
+  for await (const { _id: { intendedUse, ...fields }, ids } of groups) {
+    const product = ScoreFields.parse(fields)
+    if (!acceptsShell(product, query.filters.excludeFibers)) continue
+    const rated = scoreMaterial(query.spec, product, query.weights, intendedUse)
+    const results = reliable(rated) ? matches : lowCoverage
+    for (const id of ids) results.push({ ...rated, id: String(id) })
+  }
+  return orderedRankings(matches, lowCoverage)
+}
+
+async function rankPage(query, rankings, session) {
+  const { matches, lowCoverage, totalCandidates } = rankings
+  const limit = query.limit ?? 20
+  const offset = ((query.page ?? 1) - 1) * limit
+  const first = matches.slice(offset, offset + limit)
+  const second = lowCoverage.slice(Math.max(0, offset - matches.length), Math.max(0, offset + limit - matches.length))
+  const ids = [...first, ...second].map(row => row.id)
+  if (!ids.length) return MatchResult.parse({ matches: [], lowCoverage: [], totalCandidates })
+
+  const documents = await ProductModel.find({ _id: { $in: ids } }).select('source').session(session).lean()
+  const sources = new Map(documents.map(row => [String(row._id), archiveSource(row.source)]))
+  const withSource = row => ({ ...row, source: sources.get(row.id) })
   return MatchResult.parse({
-    matches: matches.sort(compare), lowCoverage: lowCoverage.sort(compare), totalCandidates: matches.length + lowCoverage.length,
+    matches: first.map(withSource),
+    lowCoverage: second.map(withSource),
+    totalCandidates,
   })
 }
 
@@ -94,25 +164,17 @@ export async function matchMaterial(input, _ctx) {
   if (query.filters.colorHex) filter.colorHex = query.filters.colorHex
   if (query.filters.scope === 'fashion') filter.catalogKind = { $nin: ['home', 'other'] }
   if (query.filters.scope === 'home') filter.catalogKind = 'home'
-  const matches = []
-  const lowCoverage = []
-  const products = ProductModel.find(filter).lean().cursor({ batchSize: 250 })
-  for await (const row of products) {
-    const product = { ...productDto(row), catalogKind: row.catalogKind }
-    if (!passes(product, query)) continue
-    const rated = scoreMaterial(query.spec, product, query.weights, row.intendedUse ?? null)
-    const group = rated.score !== null && rated.coverage >= .70 ? matches : lowCoverage
-    group.push(rated)
+  if (query.page === undefined && query.limit === undefined) return MatchResult.parse(await scanRankings(query, filter, null))
+
+  // Use the same read snapshot for scoring and page provenance during concurrent catalogue changes.
+  const session = await ProductModel.startSession({ snapshot: true })
+  try {
+    const rankings = await groupRankings(query, filter, session).catch(error => {
+      if (![146, 292, 10334].includes(error.code)) throw error
+      return scanRankings(query, filter, session)
+    })
+    return await rankPage(query, rankings, session)
+  } finally {
+    await session.endSession()
   }
-  matches.sort(compare)
-  lowCoverage.sort(compare)
-  const totalCandidates = matches.length + lowCoverage.length
-  if (query.page === undefined && query.limit === undefined) return MatchResult.parse({ matches, lowCoverage, totalCandidates })
-  const limit = query.limit ?? 20
-  const offset = ((query.page ?? 1) - 1) * limit
-  return MatchResult.parse({
-    matches: matches.slice(offset, offset + limit),
-    lowCoverage: lowCoverage.slice(Math.max(0, offset - matches.length), Math.max(0, offset + limit - matches.length)),
-    totalCandidates,
-  })
 }
