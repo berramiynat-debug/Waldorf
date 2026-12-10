@@ -88,3 +88,7 @@ The clean checkout verified code commit `9d2ab5a15ec62b968f6f6756ce278c3297b263b
 | Secret scan | No known cleartext credential signatures matched in the clean frontend bundle, the added Git patches or the evidence JSON/text. [Scan result](rev04/secret-scan.txt) |
 
 The local evidence covers Berra's owned platform and gateway changes. Production G-T02 and G-T05, live B-T07, integrated I01–I08 and R1–R4 remain open. New documents cannot establish production account permission or data publication rights. The [operator handoff](../team/rev04-handoff.md) records the exact inputs and sequential approval steps.
+
+## 2026-12-10 remediation
+
+The remediation adds stricter evidence checks for Material DNA and Reverse Alchemy. The attempt to reverify products and technical samples against Atlas stopped at the TLS handshake. The documented production thresholds still require evidence against the reviewed deployment. [Remediation and verification record](../audit/WALDORF_BERRA_REMEDIATION.md)
