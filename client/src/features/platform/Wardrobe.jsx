@@ -133,6 +133,7 @@ export default function Wardrobe() {
             <div className="actions">
               <Button variant="quiet" onClick={() => open('edit', 'design', item, item.kind)}>Edit details</Button>
               <Link to={(item.kind === 'fabric' ? '/fabric' : '/perfume') + '?designId=' + item.id}>Open in studio</Link>
+              {item.kind === 'fabric' && <Link to={'/runway?designId=' + item.id}>View fabric on Runway</Link>}
               <Button variant="quiet" disabled={status.pending} aria-pressed={item.favorite} onClick={() => toggleFavorite(item)}>Favorite</Button>
               <Button variant="quiet" onClick={() => open('history', 'design', item)}>Time Machine</Button>
               <Button variant="quiet" disabled={status.pending} onClick={() => downloadPassport(item)}>Design passport</Button>

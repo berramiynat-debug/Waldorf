@@ -1,6 +1,5 @@
 import mongoose from 'mongoose'
-import { z } from 'zod'
-import { PageQuery, Slug } from '@waldorf/contracts'
+import { TechnicalSample, TechnicalSampleQuery } from '@waldorf/contracts'
 import { CatalogueMetadata } from './models.js'
 import { ApiError } from '../../utils/http.js'
 
@@ -49,16 +48,28 @@ export async function readFragranceReference() {
   return reference
 }
 
-const technicalQuery = PageQuery.extend({
-  construction: Slug.optional(),
-  fiberId: Slug.optional(),
-  minGsm: z.coerce.number().positive().optional(),
-  maxGsm: z.coerce.number().positive().optional(),
-}).refine(input => !input.minGsm || !input.maxGsm || input.minGsm <= input.maxGsm)
+const knittingDoi = '10.17632/vs2vjzkw5h.1'
+const knittingSource = {
+  title: 'knitting-dataset', author: 'Toufique Ahmed', version: '1', doi: knittingDoi,
+  url: 'https://data.mendeley.com/datasets/vs2vjzkw5h/1',
+  license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+}
 
-export async function readTechnicalSamples(input = {}) {
-  const { page, limit, construction, fiberId, minGsm, maxGsm } = technicalQuery.parse(input)
+export async function readPublicTechnicalSamples(input) {
+  const { data, meta } = await readTechnicalSamples(input, { sourceDoi: knittingDoi })
+  return {
+    data: data.map(row => TechnicalSample.parse({
+      id: row.id, construction: row.construction, constructionLabel: row.constructionLabel,
+      fiberIds: row.fiberIds, gsm: row.gsm ?? null, compositionPercentages: row.compositionPercentages,
+    })),
+    meta: { ...meta, source: knittingSource },
+  }
+}
+
+export async function readTechnicalSamples(input = {}, { sourceDoi } = {}) {
+  const { page, limit, construction, fiberId, minGsm, maxGsm } = TechnicalSampleQuery.parse(input)
   const filters = {
+    ...(sourceDoi && { sourceDoi }),
     ...(construction && { construction }),
     ...(fiberId && { fiberIds: fiberId }),
     ...((minGsm || maxGsm) && { gsm: { ...(minGsm && { $gte: minGsm }), ...(maxGsm && { $lte: maxGsm }) } }),
@@ -69,7 +80,8 @@ export async function readTechnicalSamples(input = {}) {
     samples.countDocuments(filters),
     samples.find(filters).sort({ _id: 1 }).skip((page - 1) * limit).limit(limit).toArray(),
   ])
-  const byId = new Map((await compositions.find({ _id: { $in: rows.map(row => row._id) } }).toArray())
+  const byId = new Map((await compositions.find({ _id: { $in: rows.map(row => row._id) },
+    ...(sourceDoi && { sourceDoi }) }).toArray())
     .map(row => [row._id, row]))
   const data = rows.map(({ _id: id, ...row }) => ({ id, ...row,
     compositionPercentages: byId.get(id)?.compositionPercentages ?? null,

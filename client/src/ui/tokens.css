@@ -95,6 +95,10 @@ th, td { padding: .55rem; border-bottom: 1px solid currentColor; vertical-align:
 .hero-art::before { content: ""; position: absolute; inset: 12%; border: 1px solid var(--navy); outline: 1px solid var(--gold); outline-offset: 8px; }
 .hero-monogram { z-index: 1; display: grid; place-items: center; width: clamp(6rem, 17vw, 14rem); aspect-ratio: 1; border: 3px double var(--gold); border-radius: 50%; background: var(--navy); color: var(--gold); font: 600 clamp(3.5rem, 11vw, 9rem)/1 "Bodoni Moda", Georgia, serif; }
 .foot { padding: 1.25rem 0; color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .room-transition { animation: room-enter 450ms cubic-bezier(.22, 1, .36, 1); }
+  @keyframes room-enter { from { opacity: .72; } to { opacity: 1; } }
+}
 @media (max-width: 64rem) {
   .nav-inner { align-items: start; flex-wrap: wrap; gap: .5rem 1rem; }
   .nav-links { flex-basis: 100%; }

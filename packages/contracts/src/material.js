@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { Hex, ModelId, Slug, Source } from './base.js'
+import { Hex, Id, ModelId, Slug, Source } from './base.js'
 
 export const Structures = z.enum(['plain', 'twill', 'satin', 'knit', 'pile', 'other'])
 export const PatternKind = z.enum(['solid', 'stripe', 'plaid', 'floral', 'dot', 'geometric'])
@@ -20,8 +20,12 @@ export const Weave = z.strictObject({
   rows: z.int().min(1).max(32), cols: z.int().min(1).max(32), cells: z.array(Cell).max(1024),
   warpColor: Hex, weftColor: Hex,
 }).refine(value => value.cells.length === value.rows * value.cols, { path: ['cells'] })
+export const CatalogOrigin = z.strictObject({
+  productId: Id, dataVersion: z.string().min(1).max(180), composition: Composition, source: Source,
+})
 export const FabricSpec = z.strictObject({
   composition: Composition, structure: Structures, pattern: Pattern, weave: Weave,
   targetGsm: z.number().positive().nullable(), use: z.string().trim().min(1).max(100).nullable(),
   modelId: ModelId, sources: z.array(Source).max(30),
+  catalogOrigin: CatalogOrigin.optional(),
 })

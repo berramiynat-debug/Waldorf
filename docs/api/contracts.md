@@ -5,8 +5,8 @@ Named Zod exports in packages/contracts are the canonical wire schemas. Objects 
 ## Client
 
 - features/*/routes.jsx default-exports a RouteObject array. The shell imports static route definitions and the page implementations load lazily.
-- app/WorkspaceProvider.jsx exports useWorkspace with fabricDraft, fragranceDraft, activeLook, setDraft(kind,spec), setActiveLook(look), clearDraft(kind). Draft LocalStorage has no auth data.
-- Fashion Discovery can create a FabricSpec using fibers from /library. Reverse Alchemy can transfer the draft through the workspace or open /wardrobe?draft=fabric for authenticated saving. Studio links for saved designs use /fabric?designId=<id>. Resolve the ID through GET /designs/:id so ownership is enforced.
+- app/WorkspaceProvider.jsx exports useWorkspace with fabricDraft, fragranceDraft, activeLook, setDraft(kind,spec), setActiveLook(look), clearDraft(kind). Drafts use tab-local session storage scoped to a verified account or guest. A guest draft can carry over to the signed-in account when it has no draft of that kind. Signing out or switching accounts clears the previous account's drafts in the tab. Legacy unscoped drafts lack an owner and are left unread.
+- Fashion Discovery can create a FabricSpec using fibers from /library. Reverse Alchemy can transfer server-verified shell evidence through the workspace or open /wardrobe?draft=fabric for authenticated saving. The optional catalogOrigin in FabricSpec is validated at creation and retained through edits and restores. Studio links use /fabric?designId=<id> and Runway accepts /runway?designId=<id> for saved fabric. Both resolve ownership through GET /designs/:id.
 - services/apiClient.js exports api(path,{method,body,signal,token}) and apiEnvelope with the same options. Paths are relative to /api/v1.
 - features/material/index.js exports GarmentPreview({spec,modelId,lighting="day",interactive=true}); texture.js exports browser-only renderTexture(spec,{size=512}).
 - features/scent-ai/index.js exports DorotaPanel. features/vision/index.js exports MirrorPanel, LabelDecoderPanel and ChromaticExtractionPanel.

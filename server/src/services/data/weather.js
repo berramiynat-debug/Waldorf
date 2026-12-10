@@ -92,7 +92,8 @@ export function createWeatherService({ env = process.env, fetcher = fetch, clock
           _id: key,
           $and: [{ $or: [{ freshUntil: null }, { freshUntil: { $lte: asOf } }, { expiresAt: { $lte: asOf } }] },
             { $or: [{ leaseUntil: null }, { leaseUntil: { $lte: asOf } }] }],
-        }, { $set: { leaseOwner: owner, leaseUntil, kind }, $max: { expiresAt: leaseUntil } }, { upsert: true, new: true }).lean()
+        }, { $set: { leaseOwner: owner, leaseUntil, kind }, $max: { expiresAt: leaseUntil } },
+        { upsert: true, returnDocument: 'after' }).lean()
       } catch (error) {
         if (error.code !== 11000) throw error
       }

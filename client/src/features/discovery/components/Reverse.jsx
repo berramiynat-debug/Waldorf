@@ -1,12 +1,12 @@
 import { useId, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Composition, FabricSpec, PatternKind, Structures } from '@waldorf/contracts'
+import { CatalogOrigin, FabricSpec, PatternKind, Structures } from '@waldorf/contracts'
 import { useWorkspace } from '../../../app/WorkspaceProvider.jsx'
 import { Button, ErrorState, Field, SourceBadge } from '../../../ui/index.jsx'
 
-export function Reverse({ product }) {
-  const shell = product.garmentParts.filter(part => part.part === 'shell')
-  const verified = shell.length === 1 ? Composition.safeParse(shell[0].composition).data ?? null : null
+export function Reverse({ product, catalogOrigin }) {
+  const origin = CatalogOrigin.safeParse(catalogOrigin).data
+  const verified = origin?.productId === product.id ? origin.composition : null
   const pattern = PatternKind.safeParse(product.pattern).data
   const structure = Structures.safeParse(product.structure).data
   const [choices, setChoices] = useState({
@@ -25,7 +25,7 @@ export function Reverse({ product }) {
       composition: verified, structure: choices.structure,
       pattern: { kind: choices.pattern, colors: [choices.color], scale: 1, angleDeg: 0, repeat: 1 },
       weave: { rows: 2, cols: 2, cells: [0, 1, 1, 0], warpColor: choices.color, weftColor: '#354C41' },
-      modelId: choices.modelId, use: null, targetGsm: null, sources: [product.source],
+      modelId: choices.modelId, use: null, targetGsm: null, sources: [product.source], catalogOrigin: origin,
     })
     if (!spec.success) { setError('The draft failed contract validation. Please check your selections.'); return }
     setDraft('fabric', spec.data)
@@ -71,6 +71,6 @@ export function Reverse({ product }) {
         <Button type="submit" variant="quiet" disabled={!approved}>Transfer to Fabric Studio</Button>
       </div>
       {error && <ErrorState error={error} />}
-    </form> : <p>Transfer is unavailable because the source does not specify a complete shell composition.</p>}
+    </form> : <p>Transfer requires a complete, verified shell composition from a published source.</p>}
   </div>
 }

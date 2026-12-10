@@ -22,8 +22,8 @@ export function libraryAliases(library) {
 export const fiberAlias = libraryAliases(snapshot)
 export const librarySnapshot = () => structuredClone(snapshot)
 
-export async function getLibrary() {
-  const stored = await LibraryModel.findById('verified-v1').select('content').lean()
+export async function getLibrary(session = null) {
+  const stored = await LibraryModel.findById('verified-v1').select('content').session(session).lean()
   if (!stored) throw new ApiError(503, 'LIBRARY_UNSEEDED', 'Textile Library data has not been imported yet.')
   return Library.parse(stored.content)
 }

@@ -20,7 +20,9 @@ Import from `server/src/services/data/index.js`.
 | Service | Contract |
 | --- | --- |
 | `readProducts(query,ctx)`, `getProduct(id)` | Existing Product DTOs, paginated lists, published and rights-permitted rows only |
+| `readCatalogMarkets()`, `getProductDetails(id)` | Populated fashion markets and product-detail metadata with verifiable original shell evidence |
 | `readLibrary(query,ctx)` | Existing Library DTO from MongoDB; startup inserts the verified snapshot only on an unseeded database |
+| `readPublicTechnicalSamples(query)` | Bounded page of Mendeley knitting samples with measured g/m², workbook-confirmed percentages or null, and CC BY 4.0 attribution |
 | `importCatalog(body,ctx,options)` | Administrator-only JSON dry-run, staging and approved publication, plus explicitly enabled live pilot refresh |
 | `readPerfumes(query,ctx)`, `readNotes(query,ctx)`, `readPerfume(id)` | Active Scento source version only, stable normalized IDs, null layer distinct from known empty layer, source and attribution |
 | `readPermittedCatalogue(kind,ctx)` | Async iterator over all rows in one active fragrance version for matching and graph tools |
@@ -60,7 +62,9 @@ MongoDB TTL cleanup is asynchronous. Reads check expiration explicitly. Admins c
 
 - POST /catalog/import still supports the existing `{market,brand,limit}` administrator refresh interface. It accepts file phases `dryRun`, `stage` or `approval` alongside the existing file body. Reviewed canonical identities require a staged job and the same normalized file and source policy for publication. Publishing batches and the final job checkpoint share one transaction.
 - GET /catalog/imports (pagination), GET /catalog/status, GET /catalog/storage and POST /catalog/products/:id/withdraw are admin-only. Withdrawal hides the row and leaves pinned look references intact.
-- POST /matches/material accepts optional integer page/limit and emits page metadata only when requested. Rank order and result fields are unchanged. Reliable results precede lower-coverage results. The unpaginated form remains available to existing consumers.
+- GET /products/markets returns populated fashion markets. GET /products/:id returns the same Product DTO plus meta.catalogOrigin when its published shell passes the evidence checks.
+- GET /library/technical-samples paginates the licensed knitting archive and supports construction, fiber ID and mass filters. Attribution is returned with page metadata. See the [publisher record](https://data.mendeley.com/datasets/vs2vjzkw5h/1).
+- POST /matches/material accepts optional integer page/limit and emits page metadata only when requested. Only complete, verified shell compositions can be scored. Browsable records without sufficient evidence remain in lowCoverage with null scores. The unpaginated form remains available to existing consumers. Supply up to 20 productIds to score only pinned look items.
 - GET /catalog/release records actual eligibility and diversity from MongoDB. The canonical key is brand plus reviewed retail group ID, unique per market for public archive records and counted once across markets in release evidence. Legacy records retain their IDs. Reconcile legacy conflicts explicitly before treating them as verified canonical records.
 - Owner feature routes for climate, Dorota and fragrance remain the owners’ entry points. The shared service contracts are ready for those modules.
 
@@ -72,7 +76,7 @@ MongoDB TTL cleanup is asynchronous. Reads check expiration explicitly. Admins c
 | Scento | Use only the open dataset at an approved commit with CC BY 4.0 attribution. Pin the source data hash and version. The adapter accepts the normalized local export and never requests bulk REST data. |
 | Wikidata / The Met | Only verified CC0 records and approved technical metadata. Preserve stable IDs and label unknown scientific measurements as null. Sample and fiber sources remain visible. |
 | Open-Meteo | Confirm non-commercial policy. Default fresh forecast is 3600 seconds, with separate geocoding and bounded retention. Fresh hits are served from Mongo even with outbound disabled. Expired forecasts require a fresh provider result or a typed error. Quota is enforced at every upstream attempt. Attribute Open-Meteo and indicate the original time. |
-| Gemini | Configure the approved model and backend credential, enabled live and paid flags, account quotas and token budgets. Count tokens before synthesis, reserve generation capacity and record observed usage. 429/503 carries a labeled manual-editor action. Sensitive images require consent and are never cached. Optional plain structured output cache needs explicit rights, pinned model revision, owner isolation, prompt version, expiry and repeat validation. Tool calls are output only and never cached or executed by this service. |
+| Gemini | Enable outbound and live AI only after the account owner confirms billing is disabled and the model has sufficient free allowance. Match GEMINI_FREE_TIER_MODEL to GEMINI_MODEL. Keep PROVIDER_PAID_ENABLED disabled and configure quotas and token budgets. Count tokens before synthesis, reserve generation capacity and record observed usage. 429/503 carries a labeled manual-editor action. Sensitive images require consent and are never cached. Optional plain structured output cache needs explicit rights, pinned model revision, owner isolation, prompt version, expiry and repeat validation. Tool calls are output only and never cached or executed by this service. |
 
 All external calls have bounded payloads and deadlines, exact HTTPS destination hosts, redirect rejection and sanitized errors. Non-billable GETs can retry transient failures once. Manual catalogue operations remain independent of all outbound settings.
 

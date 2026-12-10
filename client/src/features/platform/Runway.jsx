@@ -39,9 +39,14 @@ function usePackets(slots) {
 export default function Runway() {
   const [query, navigate] = useSearchParams()
   const collectionId = query.get('collectionId')
-  const lookId = query.get('lookId')
+  const lookId = collectionId ? null : query.get('lookId')
+  const designId = collectionId || lookId ? null : query.get('designId')
   const collections = useApiResource('/collections?limit=100', { all: true })
   const looks = useApiResource('/looks?limit=100', { all: true })
+  const designs = useApiResource('/designs?kind=fabric&limit=100', { all: true })
+  const design = useApiResource(designId ? '/designs/' + encodeURIComponent(designId) : null)
+  const fabricDesign = design.data?.kind === 'fabric' ? design.data : null
+  const revision = useApiResource(fabricDesign ? '/revisions/' + fabricDesign.revisionId : null)
   const collection = useApiResource(collectionId ? '/collections/' + encodeURIComponent(collectionId) : null)
   const [carousel, setCarousel] = useState({ key: '', index: null })
   const [camera, setCamera] = useState('portrait')
@@ -54,6 +59,9 @@ export default function Runway() {
     ids[index] ? [{ slot: 0, lookId: ids[index], light: 'day' }] : []) :
     lookId ? [{ slot: 0, lookId, light: 'day' }] : []
   const loaded = usePackets(slots)
+  const entries = revision.data ? [{
+    name: revision.data.snapshot.name, fabric: revision.data, products: [],
+  }] : loaded.entries ?? []
   useEffect(() => {
     if (curtain !== 'opening') return
     const timer = setTimeout(() => setCurtain('open'), 900)
@@ -65,18 +73,26 @@ export default function Runway() {
     try {
       const { downloadWaldorfPdf } = await import('../../ui/pdf.js')
       const withMatches = await Promise.all(entries.map(async entry => {
-        const market = entry.products.find(product => product.market)?.market
-        if (!market) return entry
-        const result = await api('/matches/material', { method: 'POST', body: { spec: entry.fabric.snapshot.spec, market, filters: {} } })
-          .catch(() => null)
-        return { ...entry, matches: result ? [...result.matches, ...result.lowCoverage] : [] }
+        const markets = new Map()
+        for (const product of entry.products) {
+          if (!product.market) continue
+          if (!markets.has(product.market)) markets.set(product.market, [])
+          markets.get(product.market).push(product)
+        }
+        const results = await Promise.all([...markets].map(async ([market, products]) => {
+          const result = await api('/matches/material', { method: 'POST',
+            body: { spec: entry.fabric.snapshot.spec, market, productIds: products.map(product => product.id) } })
+            .catch(() => null)
+          return result ? [...result.matches, ...result.lowCoverage] : []
+        }))
+        return { ...entry, matches: results.flat() }
       }))
       await downloadWaldorfPdf(title, withMatches)
       setExport({})
     } catch (error) { setExport({ error }) }
   }
 
-  return <PageShell><RoomHeader title="The Runway" description="Showcase the saved fabric and fragrance revisions pinned to your looks." />
+  return <PageShell><RoomHeader title="The Runway" description="Showcase saved fabric designs and the revisions pinned to your looks." />
     <div className="stack">
       <Panel>
         <div className="columns">
@@ -88,8 +104,13 @@ export default function Runway() {
             onChange={event => navigate(event.target.value ? { lookId: event.target.value } : {})}>
             <option value="">Choose a look</option>{looks.data?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select></Field>
+          <Field label="Saved fabric design" id="runway-design"><select id="runway-design" value={designId ?? ''}
+            onChange={event => navigate(event.target.value ? { designId: event.target.value } : {})}>
+            <option value="">Choose a fabric design</option>
+            {designs.data?.map(item => <option key={item.id} value={item.id}>{item.name} · v{item.version}</option>)}
+          </select></Field>
         </div>
-        {[collections, looks, collection].map((result, i) => result.error &&
+        {[collections, looks, designs, collection, design, revision].map((result, i) => result.error &&
           <ErrorState key={i} error={result.error} onRetry={result.reload} />)}
         {collection.data && <div className="actions">
           <Button variant="quiet" aria-pressed={index === null} onClick={() => setCarousel({ key: collectionId, index: null })}>Show slots</Button>
@@ -110,13 +131,16 @@ export default function Runway() {
           </select></Field>
         </div>
       </Panel>
-      {collection.loading || loaded.loading ? <LoadingState>Loading pinned revisions…</LoadingState> : null}
+      {collection.loading || loaded.loading || design.loading || revision.loading ?
+        <LoadingState>Loading saved revisions…</LoadingState> : null}
       {loaded.error && <ErrorState error={loaded.error} onRetry={loaded.retry} />}
-      {!slots.length && !collection.loading && !collection.error && <EmptyState>
-        <p>{collectionId ? 'This collection has no mannequin slots. Choose Next look to browse its run order.' : 'Select a saved look or collection.'}</p>
+      {design.data && !fabricDesign && <EmptyState>Select a fabric design to show it on a mannequin.</EmptyState>}
+      {!designId && !slots.length && !collection.loading && !collection.error && <EmptyState>
+        <p>{collectionId ? 'This collection has no mannequin slots. Choose Next look to browse its run order.' :
+          'Select a saved fabric design, look or collection.'}</p>
         <Link to="/wardrobe">Manage wardrobe</Link>
       </EmptyState>}
-      {!!loaded.entries?.length && <>
+      {!!entries.length && <>
         {curtain !== 'open' && <Panel className={'curtain curtain-' + curtain}>
           <h2>Runway curtain</h2>
           <div className="actions">
@@ -127,11 +151,12 @@ export default function Runway() {
         </Panel>}
         {curtain === 'open' && <>
           <div className="actions"><Button variant="quiet" disabled={exporting.pending}
-            onClick={() => download('Waldorf Lookbook', loaded.entries)}>Download lookbook</Button></div>
-          <div className="cards">{loaded.entries.map((entry, i) => <Panel key={slots[i].slot}>
+            onClick={() => download('Waldorf Lookbook', entries)}>Download lookbook</Button></div>
+          <div className="cards">{entries.map((entry, i) => <Panel key={slots[i]?.slot ?? entry.fabric.id}>
             <h2>{entry.name}</h2>
-            <Mannequin key={entry.look.id} spec={entry.fabric.snapshot.spec} modelId={entry.look.modelId}
-              lighting={override || slots[i].light} camera={camera} />
+            <Mannequin key={entry.look?.id ?? entry.fabric.id} spec={entry.fabric.snapshot.spec}
+              modelId={entry.look?.modelId ?? entry.fabric.snapshot.spec.modelId}
+              lighting={override || slots[i]?.light || 'day'} camera={camera} />
             <p>Fabric revision {entry.fabric.version} · {summarizeSpec('fabric', entry.fabric.snapshot.spec)}</p>
             {entry.fragrance && <p>Fragrance revision {entry.fragrance.version} · {summarizeSpec('fragrance', entry.fragrance.snapshot.spec)}</p>}
             {entry.products.map(product => product.url ?

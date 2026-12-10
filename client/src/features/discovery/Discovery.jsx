@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { defaultWeights, dimensions, MatchInput, PatternKind } from '@waldorf/contracts'
 import { useWorkspace } from '../../app/WorkspaceProvider.jsx'
 import { api } from '../../services/apiClient.js'
-import { useApiResource, useDebouncedPath } from '../../services/useApiResource.js'
+import { useApiResource, useCatalogMarket, useDebouncedPath } from '../../services/useApiResource.js'
 import { Button, Dialog, EmptyState, ErrorState, Field, LoadingState, PageShell, Panel, RoomHeader, SourceBadge } from '../../ui/index.jsx'
 import { DesignForm, summarizeSpec } from '../platform/components/DesignForm.jsx'
 import { Reverse } from './components/Reverse.jsx'
@@ -101,7 +101,7 @@ function MaterialMatches({ spec, market, filters, library, onOpen }) {
 }
 
 export default function Discovery() {
-  const [market, setMarket] = useState('TR')
+  const { market, setMarket, markets, loading: loadingMarkets } = useCatalogMarket()
   const [scope, setScope] = useState('fashion')
   const [colorHex, setColorHex] = useState('')
   const [values, change] = useState({ maxPrice: '', currency: '', pattern: '', exclude: [] })
@@ -130,7 +130,7 @@ export default function Discovery() {
     if (value !== undefined) params.set(key, String(value))
   }
   if (search.trim()) params.set('q', search.trim())
-  const path = validQuery ? '/products?' + params : null
+  const path = validQuery && !loadingMarkets ? '/products?' + params : null
   const debounced = useDebouncedPath(path)
   const listing = useApiResource(debounced)
   const total = listing.meta?.total ?? 0
@@ -149,7 +149,9 @@ export default function Discovery() {
       <div className="cards">
         <Field label="Market code" id="catalog-market" error={!validMarket ? 'Enter a two-letter market code.' : undefined}>
           <input id="catalog-market" aria-invalid={!validMarket} aria-describedby={!validMarket ? 'catalog-market-error' : undefined}
-            value={market} maxLength={2} onChange={event => { setMarket(event.target.value.toUpperCase()); setPage(1) }} />
+            value={market} list="catalog-markets" maxLength={2}
+            onChange={event => { setMarket(event.target.value.toUpperCase()); setPage(1) }} />
+          <datalist id="catalog-markets">{markets.map(code => <option key={code} value={code} />)}</datalist>
         </Field>
         <Field label="Search products or paste an indexed URL" id="catalog-query"><input type="search" id="catalog-query"
           value={search} maxLength={1000} onChange={e => { setSearch(e.target.value); transition(() => setPage(1)) }} /></Field>
@@ -187,7 +189,7 @@ export default function Discovery() {
         <option key={item.value} value={item.value} label={item.count + ' archived products'} />)}</datalist>
       <datalist id="catalog-categories">{listing.meta?.categories.filter(item => item.value).map(item =>
         <option key={item.value} value={item.value} label={item.count + ' archived products'} />)}</datalist>
-      {!validQuery ? null : (pending || path !== debounced || listing.loading) ? <LoadingState /> : listing.error ?
+      {!validQuery ? null : (loadingMarkets || pending || path !== debounced || listing.loading) ? <LoadingState /> : listing.error ?
         <ErrorState error={listing.error} onRetry={listing.reload} /> : <>
         <p role="status">{total} {total === 1 ? 'result' : 'results'} · {listing.meta?.archiveTotal ?? 0} in the {scope} archive</p>
         {listing.meta?.dataVersions?.length > 0 && <p>Data versions {listing.meta.dataVersions.join(', ')}{listing.meta.moreVersions ? ' and more' : ''}</p>}
@@ -198,8 +200,9 @@ export default function Discovery() {
             <ul aria-label="Category counts">{listing.meta.categories.map(({ value, count }) =>
               <li key={value ?? 'unknown'}>{value ?? 'Unreported'} · {count}</li>)}</ul>
           </div></details>}
-        {!listing.data?.length && <EmptyState>{search || brand || category || colorHex || values.maxPrice || values.currency || values.pattern || values.exclude.length ?
-          'No licensed catalog records match these filters.' : 'No licensed catalog records are available. Live catalog access is gated until an approved import.'}</EmptyState>}
+        {!listing.data?.length && <EmptyState>{listing.meta?.archiveTotal ?
+          'No licensed catalog records match these filters.' :
+          `No licensed catalog records are available in ${market} for this archive.`}</EmptyState>}
         <div className="cards">{listing.data?.map(item => <article key={item.id} className="match-row stack">
           <h3>{item.name}</h3><p>{item.brand} · {item.category || 'Unreported category'}</p>
           <p>{item.price === null || !item.currency ? 'Price unavailable' : 'Recorded price · ' + item.price + ' ' + item.currency}</p>
@@ -214,14 +217,14 @@ export default function Discovery() {
         <Button variant="quiet" disabled={page * listing.meta.limit >= listing.meta.total} onClick={() => setPage(value => value + 1)}>Next page</Button>
       </div>}
     </Panel>
-    {validQuery && <MaterialMatches key={JSON.stringify([market, matchFilters])} spec={fabricDraft}
+    {validQuery && !loadingMarkets && <MaterialMatches key={JSON.stringify([market, matchFilters])} spec={fabricDraft}
       market={market} filters={matchFilters} library={library} onOpen={open} />}
     <Panel><h2>Vision tools</h2><div className="actions">{Object.keys(vision).map(name =>
       <Button variant="quiet" key={name} onClick={() => setPanel(name)}>{name}</Button>)}</div></Panel></div>
     <Dialog open={Boolean(productId)} title={product.data?.name || 'Product details'} onClose={() => open(null)}>
       {product.loading && <LoadingState />}
       {product.error && <ErrorState error={product.error} onRetry={product.reload} />}
-      {product.data && <Reverse key={product.data.id} product={product.data} />}
+      {product.data && <Reverse key={product.data.id} product={product.data} catalogOrigin={product.meta?.catalogOrigin} />}
     </Dialog>
     <Dialog open={Boolean(panel)} title={panel ?? 'Vision tool'} onClose={() => setPanel(null)}>
       {Vision && <Suspense fallback={<LoadingState />}><Vision /></Suspense>}

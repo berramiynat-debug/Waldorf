@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import { z } from 'zod'
 import { connectDb } from '../../config/db.js'
 import { startReplicaSet } from '../../../../tests/support/repl.js'
-import { fabric, productData } from '../../../../tests/support/specs.js'
+import { fabric, productData, productEvidence } from '../../../../tests/support/specs.js'
 import { matchMaterial } from '../../modules/discovery/services/match.js'
 import { ProductModel, ProductSnapshotModel } from '../../modules/discovery/models/product.js'
 import { DesignModel } from '../../modules/platform/models/archive.js'
@@ -12,7 +12,7 @@ import { createWeatherService } from './weather.js'
 import { createAIService } from './ai.js'
 import { measureProviderRequests } from './http.js'
 import { catalogueReleaseReport, importCatalog, importFragranceDataset, importTextileDataset, initializeGateway,
-  readLibrary, readNotes, readPerfume, readPerfumes, readProducts, getProduct, reserveBudget,
+  readLibrary, readNotes, readPerfume, readPerfumes, readProducts, getProduct, getProductDetails, reserveBudget,
   storageUsage, withdrawProduct } from './index.js'
 
 const userId = '000000000000000000000001'
@@ -79,8 +79,7 @@ test('rights gate, read-only preview and idempotent persistence across concurren
     expect((await readProducts({ market: 'TR', q: 'Rev03 archive', currency: 'EUR', maxPrice: 2000 })).data).toHaveLength(0)
     await expect(readProducts({ maxPrice: 2000 })).rejects.toBeInstanceOf(z.ZodError)
     const match = await matchMaterial({ spec: { ...fabric, use: 'formal' }, market: 'TR' })
-    expect(match.matches.find(value => value.id === String(installed._id)).breakdown.find(part => part.key === 'use').score).toBe(100)
-    expect(match.lowCoverage.some(item => item.score === null)).toBe(true)
+    expect(match.lowCoverage.find(value => value.id === String(installed._id)).score).toBeNull()
     const page = await matchMaterial({ spec: { ...fabric, use: 'formal' }, market: 'TR', page: 1, limit: 1 })
     expect(page.totalCandidates).toBe(match.totalCandidates)
     expect(page.matches).toEqual(match.matches.slice(0, 1))
@@ -177,8 +176,8 @@ test('catalogue ranks every candidate beyond the old 5,000-row limit with provid
   const rows = Array.from({ length: 5002 }, (_, index) => {
     const externalId = 'scale-fixture-' + index
     const fullMatch = index === 5001
-    return { ...example, market: 'GB', externalId, name: fullMatch ? 'Highest similarity fixture' : 'Scale fixture',
-      source: { ...example.source, externalId, mode: fullMatch ? 'live' : 'snapshot' },
+    return { ...example, ...productEvidence(externalId), market: 'GB', externalId,
+      name: fullMatch ? 'Highest similarity fixture' : 'Scale fixture', source: { ...example.source, externalId },
       colorHex: fullMatch ? '#000000' : '#FFFFFF', structure: 'plain',
       garmentParts: [{ part: 'shell', composition: fullMatch ? fabric.composition : [{ fiberId: 'silk', pct: 100 }] }] }
   })
@@ -206,29 +205,39 @@ test('catalogue ranks every candidate beyond the old 5,000-row limit with provid
   } finally { counter.mockRestore() }
 }, 30000)
 
-test('paged score groups preserve ranking, source modes and coverage across page boundaries', async () => {
+test('paged ranking separates verified, unverified and incomplete shells and preserves the legacy envelope', async () => {
   const example = productData()
-  const products = ['first', 'second', 'missing', 'withdrawn'].map((externalId, index) => ({
-    ...example, market: 'NL', externalId, structure: 'plain',
-    source: { ...example.source, externalId, mode: index === 1 ? 'live' : 'snapshot' },
-    garmentParts: index === 2 ? [{ part: 'shell', composition: null }] : example.garmentParts,
-    status: index === 3 ? 'withdrawn' : 'published',
+  const products = ['first', 'second', 'missing', 'unverified', 'withdrawn'].map(externalId => ({
+    ...example, ...productEvidence(externalId), market: 'NL', externalId, structure: 'plain',
+    source: { ...example.source, externalId }, shellVerified: externalId !== 'unverified',
+    garmentParts: externalId === 'missing' ? [{ part: 'shell', composition: null }] : example.garmentParts,
+    status: externalId === 'withdrawn' ? 'withdrawn' : 'published',
   }))
-  await ProductModel.insertMany(products)
+  const [verified, , missing, unverified] = await ProductModel.insertMany(products)
   const input = { spec: fabric, market: 'NL', filters: { brand: 'zara', maxPrice: 1200, currency: 'TRY' } }
   const full = await matchMaterial(input)
   expect(full.matches).toHaveLength(2)
-  expect(full.lowCoverage).toHaveLength(1)
+  expect(full.lowCoverage).toHaveLength(2)
+  expect(full.lowCoverage.every(row => row.score === null)).toBe(true)
   expect(await matchMaterial({ ...input, page: 1, limit: 1 })).toEqual({
-    matches: full.matches.slice(0, 1), lowCoverage: [], totalCandidates: 3,
+    matches: full.matches.slice(0, 1), lowCoverage: [], totalCandidates: 4,
   })
-  expect(await matchMaterial({ ...input, page: 1, limit: 3 })).toEqual(full)
+  expect(await matchMaterial({ ...input, page: 1, limit: 4 })).toEqual(full)
   expect(await matchMaterial({ ...input, page: 2, limit: 2 })).toEqual({
-    matches: [], lowCoverage: full.lowCoverage, totalCandidates: 3,
+    matches: [], lowCoverage: full.lowCoverage, totalCandidates: 4,
   })
   expect(await matchMaterial({ ...input, filters: { excludeFibers: ['cotton'] }, page: 1, limit: 2 })).toEqual({
     matches: [], lowCoverage: [], totalCandidates: 0,
   })
+  expect(await matchMaterial({ ...input, productIds: [String(verified._id)] })).toEqual({
+    matches: full.matches.filter(row => row.id === String(verified._id)), lowCoverage: [], totalCandidates: 1,
+  })
+  expect((await getProductDetails(String(verified._id))).meta.catalogOrigin).toMatchObject({
+    productId: String(verified._id), dataVersion: 'fixture-v1', composition: example.garmentParts[0].composition,
+  })
+  for (const row of [missing, unverified]) expect((await getProductDetails(String(row._id))).meta.catalogOrigin).toBeNull()
+  await expect(matchMaterial({ ...input, spec: { ...fabric, composition: [{ fiberId: 'unknown-fiber', pct: 100 }] } }))
+    .rejects.toMatchObject({ status: 400, code: 'INVALID_INPUT' })
 })
 
 const tomorrow = at => new Date(at + 86400000).toISOString().slice(0, 10)
@@ -284,7 +293,8 @@ test('weather bounds retries and preserves unknown city results', async () => {
 })
 
 test('AI private turns never cache, optional structured cache isolates owners, and tool suggestions cannot replay', async () => {
-  const env = { AI_ENABLED: 'true', EXTERNAL_REQUESTS_ENABLED: 'true', PROVIDER_PAID_ENABLED: 'true',
+  const env = { AI_ENABLED: 'true', EXTERNAL_REQUESTS_ENABLED: 'true', PROVIDER_PAID_ENABLED: 'false',
+    GEMINI_FREE_TIER_MODEL: 'test-model',
     GEMINI_MODEL: 'test-model', GEMINI_MODEL_REVISION: 'test-model-v1', GEMINI_API_KEY: 'fixture-only-value', AI_CACHE_ENABLED: 'true', AI_CACHE_RIGHTS_CONFIRMED: 'true',
     AI_DAILY_TOKENS: '500000', AI_MONTHLY_TOKENS: '500000', AI_USER_DAILY_TOKENS: '200000' }
   const fetcher = vi.fn(async (url, init) => {
@@ -306,6 +316,11 @@ test('AI private turns never cache, optional structured cache isolates owners, a
   expect(await AICache.countDocuments()).toBe(2)
   const proposal = { purpose: 'dorota', input: 'Private text', cacheEligible: true, callId: 'tool-turn',
     tools: [{ name: 'saveDesign', description: 'Suggest a design', parametersJsonSchema: { type: 'object' } }] }
+  for (const settings of [{ GEMINI_FREE_TIER_MODEL: 'other-model' }, { PROVIDER_PAID_ENABLED: 'true' }]) {
+    const blocked = createAIService({ env: { ...env, ...settings }, fetcher })
+    await expect(blocked.runAI(proposal, { userId })).rejects.toMatchObject({ code: 'AI_FREE_TIER_REQUIRED' })
+  }
+  expect(fetcher).toHaveBeenCalledTimes(4)
   const before = await DesignModel.countDocuments()
   expect(await runAI(proposal, { userId })).toMatchObject({
     toolCalls: [{ name: 'saveDesign' }], replayable: false, cacheHit: false,

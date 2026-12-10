@@ -4,6 +4,52 @@ import { useApiResource } from '../../../services/useApiResource.js'
 import { Button, ErrorState, LoadingState, Dialog } from '../../../ui/index.jsx'
 import { summarizeSpec } from './DesignForm.jsx'
 
+function fields({ name, favorite, kind, spec }) {
+  const common = {
+    Name: name,
+    Favorite: favorite ? 'Yes' : 'No',
+    Sources: spec.sources.map(source => [source.provider, source.externalId, source.fetchedAt, source.license, source.url]
+      .filter(Boolean).join(' · ')).join('\n'),
+  }
+  if (kind === 'fabric') return {
+    ...common,
+    Composition: summarizeSpec(kind, spec),
+    Structure: spec.structure,
+    Pattern: [spec.pattern.kind, spec.pattern.colors.join(', '), 'Scale ' + spec.pattern.scale,
+      spec.pattern.angleDeg + '°', 'Repeat ' + spec.pattern.repeat].join(' · '),
+    Weave: [spec.weave.rows + ' × ' + spec.weave.cols, spec.weave.warpColor, spec.weave.weftColor,
+      spec.weave.cells.join('')].join(' · '),
+    'Target mass': spec.targetGsm === null ? '' : spec.targetGsm + ' g/m²',
+    'Intended use': spec.use,
+    Mannequin: spec.modelId,
+    'Catalog origin': spec.catalogOrigin && [spec.catalogOrigin.productId, spec.catalogOrigin.dataVersion].join(' · '),
+  }
+  return {
+    ...common,
+    'Top notes': spec.top.map(note => note.noteId + ' (' + note.intensity + '/5)').join(', '),
+    'Heart notes': spec.heart.map(note => note.noteId + ' (' + note.intensity + '/5)').join(', '),
+    'Base notes': spec.base.map(note => note.noteId + ' (' + note.intensity + '/5)').join(', '),
+    Bottle: spec.bottleStyle,
+  }
+}
+
+function RevisionComparison({ selected, design }) {
+  const previous = fields(selected.snapshot)
+  const current = fields(design)
+  const changes = Object.keys(current).filter(key => current[key] !== previous[key])
+  if (!changes.length) return <p>This revision has the same fields as the current design.</p>
+  return <div className="table-scroll">
+    <table><caption>Changes between the selected revision and the current design</caption>
+      <thead><tr><th scope="col">Field</th><th scope="col">Selected v{selected.version}</th>
+        <th scope="col">Current v{design.version}</th></tr></thead>
+      <tbody>{changes.map(key => <tr key={key}>
+        <th scope="row">{key}</th><td className="whitespace-pre-wrap break-all">{previous[key] || 'Unreported'}</td>
+        <td className="whitespace-pre-wrap break-all">{current[key] || 'Unreported'}</td>
+      </tr>)}</tbody>
+    </table>
+  </div>
+}
+
 export function History({ design, onClose, onChange }) {
   const list = useApiResource('/designs/' + design.id + '/revisions?limit=100', { all: true })
   const revisions = list.data ?? []
@@ -44,6 +90,7 @@ export function History({ design, onClose, onChange }) {
         </option>)}
       </select>
       <h3>{selected.snapshot.name}</h3><p>{summarizeSpec(selected.snapshot.kind, selected.snapshot.spec)}</p>
+      {selected.version !== design.version && <RevisionComparison selected={selected} design={design} />}
       <div className="actions">
         <Button variant="quiet" disabled={revisions.length < 2} onClick={() => {
           if (!playing && index === revisions.length - 1) setIndex(0)

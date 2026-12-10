@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { Product } from '@waldorf/contracts'
 
-test('manual discovery and reverse drafts work without Fabric Studio', async ({ page, request }) => {
+test('manual discovery and reverse drafts work without Fabric Studio', async ({ page, request }, info) => {
   await page.goto('/register')
   await page.getByLabel('Email').fill('reverse-browser@example.test')
   await page.getByLabel('Password').fill('test-only-password')
@@ -41,15 +41,29 @@ test('manual discovery and reverse drafts work without Fabric Studio', async ({ 
   await dialog.getByLabel('wool percentage').fill('35')
   const saved = page.waitForResponse(response => response.url().endsWith('/api/v1/designs') && response.status() === 201)
   await dialog.getByRole('button', { name: 'Save design' }).click()
-  expect((await (await saved).json()).data.spec.sources).toEqual([original.source])
+  const savedSpec = (await (await saved).json()).data.spec
+  expect(savedSpec.sources).toEqual([original.source])
+  expect(savedSpec.catalogOrigin).toMatchObject({
+    productId: original.id, composition: original.garmentParts.find(part => part.part === 'shell').composition,
+  })
   await expect(page).toHaveURL(/\/wardrobe$/)
   await page.reload()
   const design = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Tersine Dokuma' }) })
   await expect(design).toContainText('60% cotton, 35% wool, 5% elastane')
   await expect(design.getByRole('link', { name: 'Open in studio' })).toHaveAttribute('href', /^\/fabric\?designId=[0-9a-f]{24}$/)
+  const passport = page.waitForEvent('download')
+  await design.getByRole('button', { name: 'Design passport' }).click()
+  await (await passport).saveAs(info.outputPath('reverse-passport.pdf'))
   expect((await (await request.get('/api/v1/products/' + original.id)).json()).data).toEqual(original)
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('waldorf.draft.v2.')))).toEqual([])
+  await page.goto('/register')
+  await page.getByLabel('Email').fill('second-workspace@example.test')
+  await page.getByLabel('Password').fill('test-only-password')
+  await page.getByRole('button', { name: 'Create an account' }).click()
+  await expect(page.getByRole('heading', { name: 'The Wardrobe' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save fabric draft' })).toHaveCount(0)
 })
 
 test('archive, immutable pins, collection slots, reduced motion and Turkish PDF', async ({ page }, info) => {
@@ -84,7 +98,11 @@ test('archive, immutable pins, collection slots, reduced motion and Turkish PDF'
     await dialog.getByLabel('Look name').fill(name)
     await dialog.getByLabel('Fabric revision').selectOption({ label: 'İpek Şal · v1' })
     await dialog.getByLabel('Fragrance revision').selectOption({ label: 'Gül Akşamı · v1' })
-    if (name === 'Çiçekli Görünüm') await dialog.getByLabel('Test-only jacket').check()
+    if (name === 'Çiçekli Görünüm') {
+      await dialog.getByLabel('Test-only jacket', { exact: true }).check()
+      await dialog.getByLabel('Product market').fill('GB')
+      await dialog.getByLabel('Test-only UK jacket', { exact: true }).check()
+    }
     await dialog.getByRole('button', { name: 'Save look' }).click()
     await expect(page.getByRole('heading', { name })).toBeVisible()
   }
@@ -120,12 +138,18 @@ test('archive, immutable pins, collection slots, reduced motion and Turkish PDF'
   const edited = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Yeni İpek Şal', exact: true }) })
   await edited.getByRole('button', { name: 'Time Machine' }).click()
   await dialog.getByLabel('Revision timeline').selectOption('2')
+  await expect(dialog.getByRole('row', { name: /^Name / }))
+    .toContainText('Yeni İpek Şal')
   await dialog.getByRole('button', { name: 'Restore this revision' }).click()
   await dialog.getByRole('button', { name: 'Confirm restore' }).click()
   await expect(textile).toContainText('v4')
   await page.getByLabel('Search designs').fill('gül')
   await expect(textile).toHaveCount(0)
   await page.getByLabel('Search designs').fill('')
+  await textile.getByRole('link', { name: 'View fabric on Runway' }).click()
+  await page.getByRole('button', { name: 'Skip curtain' }).click()
+  await expect(page.getByText('Fabric revision 4 · 100% cotton')).toBeVisible()
+  await page.getByRole('link', { name: 'Wardrobe', exact: true }).click()
   await textile.getByRole('button', { name: 'Delete design' }).click()
   await expect(dialog).toContainText('Pinned looks keep their revisions')
   await dialog.getByLabel('Confirm removal').check()
@@ -144,8 +168,14 @@ test('archive, immutable pins, collection slots, reduced motion and Turkish PDF'
     await page.screenshot({ path: info.outputPath('runway-' + width + '.png'), fullPage: width === 1440 })
   }
   const lookbook = page.waitForEvent('download')
+  const reportQueries = []
+  page.on('request', request => {
+    if (request.url().endsWith('/api/v1/matches/material')) reportQueries.push(request.postDataJSON())
+  })
   await page.getByRole('button', { name: 'Download lookbook' }).click()
   await (await lookbook).saveAs(info.outputPath('waldorf-lookbook.pdf'))
+  expect(reportQueries.map(query => query.market).sort()).toEqual(['GB', 'TR'])
+  expect(reportQueries.every(query => query.productIds?.length === 1)).toBe(true)
   const passport = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download passport' }).first().click()
   await (await passport).saveAs(info.outputPath('digital-passport.pdf'))
@@ -169,13 +199,19 @@ test('open-access library exposes sources and works at three viewport widths', a
   await page.getByRole('searchbox', { name: 'Search library' }).fill('pamuk')
   await expect(page.getByRole('heading', { name: 'Cotton', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Wool', exact: true })).toHaveCount(0)
+  const measured = page.getByRole('table', { name: 'Measured knitting records' })
+  await expect(measured.getByRole('row', { name: /Mesh/ })).toContainText('Unreported')
+  await page.getByLabel('Knitting construction').selectOption('rib')
+  await page.getByLabel('Maximum mass (g/m²)').fill('200')
+  await expect(measured.getByRole('row', { name: /Rib/ })).toContainText('100% cotton')
+  await expect(measured.getByRole('row', { name: /Mesh/ })).toHaveCount(0)
 })
 
 test('fixture reverse transfer, explicit consent, source immutability and persistence', async ({ page, request }, info) => {
   await page.goto('/discovery')
   const market = page.getByLabel('Market code')
   await market.fill('DE')
-  await expect(page.getByText('No licensed catalog records are available.', { exact: false })).toBeVisible()
+  await expect(page.getByText('No licensed catalog records are available in DE for this archive.')).toBeVisible()
   await market.fill('TR')
   await expect(page.getByText('1 result · 1 in the fashion archive')).toBeVisible()
   await page.getByText('Archive counts by brand and category').click()
@@ -202,7 +238,7 @@ test('fixture reverse transfer, explicit consent, source immutability and persis
   await detail.getByRole('button', { name: 'Transfer to Fabric Studio' }).click()
   await expect(page).toHaveURL(/\/fabric$/)
   await page.reload()
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('waldorf.draft.v1.fabric')).composition)).toEqual(
+  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('waldorf.draft.v2.guest.fabric')).composition)).toEqual(
     before.garmentParts.find(item => item.part === 'shell').composition,
   )
   const after = await request.get('/api/v1/products/' + before.id)
@@ -215,6 +251,13 @@ test('fixture reverse transfer, explicit consent, source immutability and persis
   await expect(page.getByRole('dialog', { name: 'Label Decoder' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Label Decoder' })).toBeFocused()
+
+  await page.goto('/register')
+  await page.getByLabel('Email').fill('promoted-workspace@example.test')
+  await page.getByLabel('Password').fill('test-only-password')
+  await page.getByRole('button', { name: 'Create an account' }).click()
+  await expect(page.getByRole('button', { name: 'Save fabric draft', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => sessionStorage.getItem('waldorf.draft.v2.guest.fabric'))).toBeNull()
 })
 
 test('catalog import enforces authentication and administrator role', async ({ request }) => {
@@ -226,4 +269,20 @@ test('catalog import enforces authentication and administrator role', async ({ r
   expect(forbidden.status()).toBe(403)
   expect((await request.get('/api/v1/catalog/release')).status()).toBe(401)
   expect((await request.get('/api/v1/catalog/release', { headers: { Authorization: 'Bearer ' + token } })).status()).toBe(403)
+})
+
+test('discovery defaults to an available market when Turkey has no archive', async ({ page }) => {
+  await page.route('**/api/v1/products/markets', async route => {
+    const response = await route.fetch()
+    const { data } = await response.json()
+    await route.fulfill({ response, json: { data: data.filter(market => market !== 'TR') } })
+  })
+  await page.route(/\/api\/v1\/products\?market=TR(?:&|$)/, route => route.fulfill({
+    json: { data: [], meta: { page: 1, limit: 20, total: 0, archiveTotal: 0, brands: [], categories: [] } },
+  }))
+  await page.goto('/discovery')
+  await expect(page.getByLabel('Market code')).toHaveValue('GB')
+  await expect(page.getByRole('heading', { name: 'Test-only UK jacket' })).toBeVisible()
+  await page.getByLabel('Market code').fill('TR')
+  await expect(page.getByText('No licensed catalog records are available in TR for this archive.')).toBeVisible()
 })

@@ -1,17 +1,28 @@
 import { Router } from 'express'
+import { requireDatabase } from '../../config/db.js'
 import { capped } from '../../middleware/rates.js'
 import { requireAdmin, requireAuth } from '../../middleware/session.js'
 import { ok } from '../../utils/http.js'
-import { catalogueReleaseReport, catalogueStatus, getProduct, importCatalog, importHistory, readLibrary, readProducts, storageUsage, withdrawProduct } from '../../services/data/index.js'
+import { catalogueReleaseReport, catalogueStatus, getProductDetails, importCatalog, importHistory,
+  readCatalogMarkets, readLibrary, readProducts, readPublicTechnicalSamples, storageUsage, withdrawProduct } from '../../services/data/index.js'
 import { matchMaterial } from './services/match.js'
 
 const router = Router()
+router.use(['/library', '/products', '/matches/material'], requireDatabase)
 router.get('/library', async (req, res) => ok(res, await readLibrary(req.query, req.context)))
+router.get('/library/technical-samples', async (req, res) => {
+  const { data, meta } = await readPublicTechnicalSamples(req.query)
+  ok(res, data, 200, meta)
+})
 router.get('/products', async (req, res) => {
   const { data, meta } = await readProducts(req.query, req.context)
   ok(res, data, 200, meta)
 })
-router.get('/products/:id', async (req, res) => ok(res, await getProduct(req.params.id)))
+router.get('/products/markets', async (_req, res) => ok(res, await readCatalogMarkets()))
+router.get('/products/:id', async (req, res) => {
+  const { data, meta } = await getProductDetails(req.params.id)
+  ok(res, data, 200, meta)
+})
 router.post('/matches/material', capped(45), async (req, res) => {
   const result = await matchMaterial(req.body, req.context)
   const { page, limit } = req.body

@@ -20,7 +20,7 @@ try {
   const api = createApp()
   app.use((req, res, next) => {
     if (!req.path.startsWith('/api/v1/')) return next()
-    if (req.method !== 'GET' || !/^\/api\/v1\/(?:health|library|products(?:\/[a-f0-9]{24})?)$/.test(req.path)) return res.sendStatus(403)
+    if (req.method !== 'GET' || !/^\/api\/v1\/(?:health|library|products(?:\/(?:markets|[a-f0-9]{24}))?)$/.test(req.path)) return res.sendStatus(403)
     return api(req, res, next)
   })
   const dist = fileURLToPath(new URL('../../client/dist/', import.meta.url))

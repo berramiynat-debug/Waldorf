@@ -129,8 +129,11 @@ export function createAIService({ env = process.env, fetcher = fetch } = {}) {
         }
       }
 
-      allowOutbound(env, true)
+      allowOutbound(env, false)
       if (!enabled(env, 'AI_ENABLED')) throw new ApiError(503, 'AI_DISABLED', 'Live AI is disabled.')
+      if (env.GEMINI_FREE_TIER_MODEL !== model || enabled(env, 'PROVIDER_PAID_ENABLED')) {
+        throw new ApiError(503, 'AI_FREE_TIER_REQUIRED', 'Live AI requires an approved free-tier project and model.')
+      }
       const runId = digest(JSON.stringify([userId, input.purpose, input.callId ?? ctx.requestId ?? randomUUID(), input.limits.turn]))
       try {
         await AIRun.create({ _id: runId, ownerId: userId, purpose: input.purpose, model, status: 'started',

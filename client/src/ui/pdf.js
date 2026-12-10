@@ -48,10 +48,23 @@ export async function downloadWaldorfPdf(title, entries) {
   function revision(label, rev) {
     if (!rev) return
     line(label + ': ' + rev.snapshot.name + ' · v' + rev.version + ' · ' + rev.createdAt)
+    if (rev.designId) line('Design ID ' + rev.designId)
+    if (rev.id) line('Revision ID ' + rev.id)
     const spec = rev.snapshot.spec
     if (rev.snapshot.kind === 'fabric') {
-      line('Composition: ' + spec.composition.map(row => row.pct + '% ' + row.fiberId).join(', '))
-      line('Structure: ' + spec.structure + ' · Pattern: ' + spec.pattern.kind + ' · Palette: ' + spec.pattern.colors.join(', '))
+      const composition = parts => parts.map(row => row.pct + '% ' + row.fiberId).join(', ')
+      line('Design composition · ' + composition(spec.composition))
+      line('Design specification · ' + spec.structure + ' · ' + spec.pattern.kind + ' · ' + spec.pattern.colors.join(', '))
+      line('User-specified target mass · ' + (spec.targetGsm === null ? 'Unreported' : spec.targetGsm + ' g/m²'))
+      line('Measured mass · Unreported')
+      line('Intended use · ' + (spec.use ?? 'Unreported'))
+      if (spec.catalogOrigin) {
+        const { productId, dataVersion, source, composition: observed } = spec.catalogOrigin
+        line('Archived product ID ' + productId + ' · Source version ' + dataVersion)
+        line('Verified source shell · ' + composition(observed))
+        line('Shell provenance · ' + source.provider + ' · ' + source.fetchedAt + ' · ' + source.license)
+        if (source.url && !spec.sources.some(item => item.url === source.url)) line(source.url)
+      }
     } else {
       for (const layer of ['top', 'heart', 'base']) {
         line(layer + ': ' + (spec[layer].map(note => note.noteId + ' (' + note.intensity + '/5)').join(', ') || 'None'))
@@ -69,16 +82,21 @@ export async function downloadWaldorfPdf(title, entries) {
   for (const entry of entries) {
     y += 4
     line(entry.name, 15)
+    if (entry.look?.id) line('Look ID ' + entry.look.id)
     revision('Fabric revision', entry.fabric)
     revision('Fragrance revision', entry.fragrance)
     for (const product of entry.products ?? []) {
       if (!product.source) { line('Linked product unavailable · ' + product.id); continue }
-      line(product.name + ' · ' + product.source.provider + ' · ' + product.source.mode + ' · ' + product.source.fetchedAt)
+      line(product.name + ' · ' + product.source.provider + ' · ' + product.source.mode + ' · ' +
+        product.source.fetchedAt + ' · ' + product.source.license)
+      line('Linked product ID ' + product.id)
       line(product.url)
       const match = entry.matches?.find(result => result.id === product.id)
       if (match) line('Material DNA: ' + (match.score === null ? 'unavailable' : match.score.toFixed(2)) +
         ' · Coverage: ' + (match.coverage * 100).toFixed(0) + '%')
+      else line('Material DNA · Unavailable for this linked product')
     }
+    line('External inspection, cutting and climate analyses · Unavailable')
   }
   y += 4
   line('Garment displays are design simulations. Fit, drape, garment quality and fragrance performance are unverified.')

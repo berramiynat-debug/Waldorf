@@ -1,9 +1,11 @@
+import { isDeepStrictEqual } from 'node:util'
 import mongoose from 'mongoose'
 import { z } from 'zod'
 import { CreateDesign, Id, Kind, PageQuery, RestoreDesign, Snapshot, UpdateDesign, parseSpec } from '@waldorf/contracts'
 import { requireOwner } from '../../../middleware/session.js'
 import { ApiError, notFound } from '../../../utils/http.js'
 import { findPage, literalSearch } from '../../../utils/paged.js'
+import { getProductDetails } from '../../../services/data/index.js'
 import { DesignModel, RevisionModel } from '../models/archive.js'
 import { designDto, revisionDto } from './dto.js'
 
@@ -35,6 +37,13 @@ export function createDesign(input, ctx) {
   const ownerId = requireOwner(ctx)
   const payload = CreateDesign.parse(input)
   return mongoose.connection.transaction(async session => {
+    const origin = payload.kind === 'fabric' && payload.spec.catalogOrigin
+    if (origin) {
+      const { meta } = await getProductDetails(origin.productId, session)
+      if (!isDeepStrictEqual(meta.catalogOrigin, origin)) {
+        throw new ApiError(409, 'CATALOG_ORIGIN_CHANGED', 'Reopen the catalog product to verify the shell evidence.')
+      }
+    }
     const designId = new mongoose.Types.ObjectId()
     const snapshot = Snapshot.parse({ ...payload, favorite: payload.favorite ?? false })
     const [revision] = await RevisionModel.create([{ ownerId, designId, parentId: null, version: 1, snapshot }], { session })
@@ -55,7 +64,7 @@ async function revise(id, expectedVersion, ctx, getSnapshot) {
     const next = new mongoose.Types.ObjectId()
     const version = expectedVersion + 1
     const updated = await DesignModel.findOneAndUpdate({ ...filter, version: expectedVersion },
-      { $set: { ...snapshot, version, revisionId: next } }, { session, new: true }).lean()
+      { $set: { ...snapshot, version, revisionId: next } }, { session, returnDocument: 'after' }).lean()
     if (!updated) throw versionConflict()
     await RevisionModel.create([{
       _id: next, ownerId: current.ownerId, designId: current._id, parentId: current.revisionId, version, snapshot,
@@ -66,10 +75,16 @@ async function revise(id, expectedVersion, ctx, getSnapshot) {
 
 export function updateDesign(id, input, ctx) {
   const patch = UpdateDesign.parse(input)
-  return revise(id, patch.expectedVersion, ctx, current => ({
-    kind: current.kind, name: patch.name ?? current.name, favorite: patch.favorite ?? current.favorite,
-    spec: patch.spec === undefined ? current.spec : parseSpec(current.kind, patch.spec),
-  }))
+  return revise(id, patch.expectedVersion, ctx, current => {
+    const spec = patch.spec === undefined ? current.spec : parseSpec(current.kind, patch.spec)
+    if (current.kind === 'fabric') {
+      if (spec.catalogOrigin && !isDeepStrictEqual(spec.catalogOrigin, current.spec.catalogOrigin)) {
+        throw new ApiError(409, 'CATALOG_ORIGIN_CHANGED', 'A saved design keeps its original catalog evidence.')
+      }
+      if (current.spec.catalogOrigin) spec.catalogOrigin = current.spec.catalogOrigin
+    }
+    return { kind: current.kind, name: patch.name ?? current.name, favorite: patch.favorite ?? current.favorite, spec }
+  })
 }
 
 export function restoreDesign(id, input, ctx) {

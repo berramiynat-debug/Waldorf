@@ -10,6 +10,11 @@ export const nowSource = () => ({
   provider: 'test-fixture', externalId: '987654321', url: 'https://www.zara.com/tr/test-p0987654321.html',
   fetchedAt: new Date().toISOString(), mode: 'snapshot', license: 'Fixture only', rights: 'allowed',
 })
+export const productEvidence = externalId => ({
+  status: 'published', catalogKind: 'fashion', canonicalKey: 'fixture-' + externalId,
+  dataVersion: 'fixture-v1', shellVerified: true, shellEvidence: 'Synthetic test vector',
+  identityEvidence: 'Synthetic test identifier',
+})
 export const productData = () => ({
   provider: 'test-fixture', externalId: '987654321', brand: 'zara', market: 'TR', name: 'Test-only jacket',
   category: 'jackets', url: 'https://www.zara.com/tr/test-p0987654321.html', pattern: 'solid', structure: null,

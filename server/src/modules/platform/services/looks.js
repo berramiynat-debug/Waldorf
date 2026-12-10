@@ -69,7 +69,7 @@ function archiveService(Model, inputSchema, dto, validate, beforeDelete) {
           key, Object.hasOwn(patch, key) ? patch[key] : old[key],
         ])))
         await validate(values, ownerId, session, old.productRefs)
-        const updated = await Model.findOneAndUpdate(filter, { $set: values }, { session, new: true }).lean()
+        const updated = await Model.findOneAndUpdate(filter, { $set: values }, { session, returnDocument: 'after' }).lean()
         return dto(updated)
       })
     },

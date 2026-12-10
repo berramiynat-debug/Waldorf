@@ -135,6 +135,20 @@ paths:
       responses:
         '200': { description: Successful data envelope }
         default: { $ref: '#/components/responses/Error' }
+  /library/technical-samples:
+    get:
+      security: []
+      description: Paginated CC BY 4.0 knitting samples from MongoDB with source attribution in meta. Mass is reported in g/m². Unverified composition percentages are null.
+      parameters:
+        - { name: construction, in: query, schema: { type: string } }
+        - { name: fiberId, in: query, schema: { type: string } }
+        - { name: minGsm, in: query, schema: { type: number, exclusiveMinimum: 0 } }
+        - { name: maxGsm, in: query, schema: { type: number, exclusiveMinimum: 0 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: Measured technical samples and source metadata }
+        default: { $ref: '#/components/responses/Error' }
   /products:
     get:
       security: []
@@ -155,18 +169,26 @@ paths:
       responses:
         '200': { description: Successful data envelope }
         default: { $ref: '#/components/responses/Error' }
+  /products/markets:
+    get:
+      security: []
+      description: Sorted two-letter markets with visible fashion archive records.
+      responses:
+        '200': { description: Successful envelope containing market codes }
+        default: { $ref: '#/components/responses/Error' }
   /products/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
     get:
       security: []
+      description: Product data with meta.catalogOrigin set to verified shell evidence or null.
       responses:
         '200': { description: Successful data envelope }
         default: { $ref: '#/components/responses/Error' }
   /matches/material:
     post:
       security: []
-      description: Scores published MongoDB products; optional page and limit in the request body provide ranked pagination and response meta.
+      description: Scores verified shells of published MongoDB products. Optional page and limit provide ranked pagination and response meta. Optional productIds narrows scoring to 1–20 linked product IDs within the requested market and filters.
       responses:
         '200': { description: Successful data envelope }
         default: { $ref: '#/components/responses/Error' }

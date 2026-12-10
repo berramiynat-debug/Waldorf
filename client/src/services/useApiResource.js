@@ -10,6 +10,14 @@ export function useDebouncedPath(path) {
   return value
 }
 
+export function useCatalogMarket() {
+  const [selection, setMarket] = useState(null)
+  const available = useApiResource('/products/markets')
+  const markets = available.data ?? []
+  const preferred = ['TR', 'GB'].find(code => markets.includes(code)) ?? markets[0] ?? 'TR'
+  return { market: selection ?? preferred, setMarket, markets, loading: selection === null && available.loading }
+}
+
 export function useApiResource(path, { all = false } = {}) {
   const [request, refresh] = useState(0)
   const [result, setResult] = useState(null)

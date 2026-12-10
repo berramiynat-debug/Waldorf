@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { LookInput } from '@waldorf/contracts'
-import { useApiResource, useDebouncedPath } from '../../../services/useApiResource.js'
+import { useApiResource, useCatalogMarket, useDebouncedPath } from '../../../services/useApiResource.js'
 import { Button, ErrorState, Field, LoadingState } from '../../../ui/index.jsx'
 
 export function LookForm({ look, designs, onSave }) {
@@ -10,16 +10,16 @@ export function LookForm({ look, designs, onSave }) {
   ) : { name: '', fabricRevisionId: '', fragranceRevisionId: null, modelId: 'dress', productRefs: [] })
   const [status, setStatus] = useState({})
   const [search, setSearch] = useState('')
-  const [market, setMarket] = useState('TR')
+  const { market, setMarket, markets, loading: loadingMarkets } = useCatalogMarket()
   const [page, setPage] = useState(1)
   const [names, setNames] = useState({})
   const validMarket = /^[A-Z]{2}$/.test(market)
   const query = new URLSearchParams({ market, scope: 'fashion', page })
   if (search.trim()) query.set('q', search.trim())
-  const path = validMarket ? '/products?' + query : null
+  const path = validMarket && !loadingMarkets ? '/products?' + query : null
   const debounced = useDebouncedPath(path)
   const products = useApiResource(debounced)
-  const pendingProducts = validMarket && (path !== debounced || products.loading)
+  const pendingProducts = validMarket && (loadingMarkets || path !== debounced || products.loading)
   const results = validMarket && !pendingProducts ? products.data ?? [] : []
   const choicesById = new Map([...values.productRefs.map(key => ({ id: key, name: names[key] ?? 'Linked product · ' + key })),
     ...results].map(product => [product.id, product]))
@@ -61,9 +61,10 @@ export function LookForm({ look, designs, onSave }) {
       <legend>Catalog products</legend>
       <div className="cards">
         <Field label="Product market" id={id + 'market'} error={validMarket ? undefined : 'Enter a two-letter market code.'}>
-          <input id={id + 'market'} value={market} maxLength={2} onChange={event => {
+          <input id={id + 'market'} value={market} list={id + 'markets'} maxLength={2} onChange={event => {
             setMarket(event.target.value.toUpperCase()); setPage(1)
           }} />
+          <datalist id={id + 'markets'}>{markets.map(code => <option key={code} value={code} />)}</datalist>
         </Field>
         <Field label="Search catalog products" id={id + 'products'}>
           <input type="search" id={id + 'products'} value={search} maxLength={120} onChange={event => {
@@ -73,7 +74,8 @@ export function LookForm({ look, designs, onSave }) {
       </div>
       {pendingProducts && <LoadingState />}
       {validMarket && !pendingProducts && (products.error ? <ErrorState error={products.error} onRetry={products.reload} /> :
-        <p role="status">{products.meta?.total ? products.meta.total + ' products found' : 'No licensed products match this search.'}</p>)}
+        <p role="status">{products.meta?.total ? products.meta.total + ' products found' :
+          products.meta?.archiveTotal ? 'No licensed products match this search.' : `No licensed products are available in ${market}.`}</p>)}
       {[...choicesById.values()].map(product =>
         <label className="actions" key={product.id}><input type="checkbox" checked={values.productRefs.includes(product.id)}
           onChange={event => {

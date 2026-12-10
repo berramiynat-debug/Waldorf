@@ -8,7 +8,7 @@ import { archiveModels, RevisionModel } from '../models/archive.js'
 import { ProductModel, saveCatalog } from '../../discovery/models/product.js'
 import { getLibrary, seedLibrary } from '../../discovery/services/library.js'
 import { startReplicaSet } from '../../../../../tests/support/repl.js'
-import { fabric, fragrance, productData } from '../../../../../tests/support/specs.js'
+import { fabric, fragrance, productData, productEvidence } from '../../../../../tests/support/specs.js'
 
 let repl, owner, other
 const http = request(createApp())
@@ -17,6 +17,7 @@ beforeAll(async () => {
   repl = await startReplicaSet()
   await connectDb(repl.getUri('waldorf_archive_test'))
   await Promise.all([UserModel, SessionModel, ProductModel, ...archiveModels].map(model => model.init()))
+  await seedLibrary()
   owner = (await http.post('/api/v1/auth/register').send({ email: 'owner@example.test', password: 'test-password' })).body.data.token
   other = (await http.post('/api/v1/auth/register').send({ email: 'other@example.test', password: 'test-password' })).body.data.token
 })
@@ -86,8 +87,27 @@ test('only licensed, unexpired catalog data is listed and import rejects missing
   const list = (await http.get('/api/v1/products?market=TR').expect(200)).body
   expect(list.meta.total).toBe(1)
   expect(list.data[0].id).toMatch(/^[a-f0-9]{24}$/)
-  const { data } = (await http.post('/api/v1/matches/material').send({ spec: fabric, market: 'TR' }).expect(200)).body
+  const endpoint = '/api/v1/matches/material'
+  const input = { spec: fabric, market: 'TR' }
+  const unverified = (await http.post(endpoint).send(input).expect(200)).body.data
+  expect(unverified.matches).toEqual([])
+  expect(unverified.lowCoverage[0].score).toBeNull()
+  await ProductModel.updateOne({ externalId: product.externalId }, productEvidence(product.externalId))
+  const { data } = (await http.post(endpoint).send(input).expect(200)).body
   expect(data.matches[0].score.toFixed(2)).toBe('93.53')
+  const { meta: { catalogOrigin } } = (await http.get('/api/v1/products/' + list.data[0].id).expect(200)).body
+  const created = (await route('post', '/designs').send({ name: 'Verified source', kind: 'fabric',
+    spec: { ...fabric, catalogOrigin } }).expect(201)).body.data
+  await route('patch', '/designs/' + created.id).send({ expectedVersion: 1,
+    spec: { ...fabric, catalogOrigin: { ...catalogOrigin, dataVersion: 'forged' } } }).expect(409)
+  const revised = (await route('patch', '/designs/' + created.id).send({ expectedVersion: 1, spec: {
+    ...fabric, composition: [{ fiberId: 'cotton', pct: 100 }],
+  } }).expect(200)).body.data
+  expect(revised.spec.catalogOrigin).toEqual(catalogOrigin)
+  const restored = (await route('post', '/designs/' + created.id + '/restore').send({
+    expectedVersion: 2, revisionId: created.revisionId,
+  }).expect(200)).body.data
+  expect(restored.spec).toEqual(created.spec)
   await ProductModel.updateOne({ externalId: product.externalId }, { expiresAt: new Date(Date.now() - 1) })
   await http.get('/api/v1/products/' + list.data[0].id).expect(404)
   await route('post', '/catalog/import').send({}).expect(403)
@@ -99,4 +119,19 @@ test('the real library seed is idempotent and does not fill unreported measureme
   expect(await seedLibrary()).toEqual(await seedLibrary())
   expect((await getLibrary()).samples.every(sample => sample.measuredGsm === null)).toBe(true)
   await http.get('/api/v1/library').expect(200)
+})
+
+test('catalogue and health fail with a typed response when disconnected and recover', async () => {
+  const uri = repl.getUri('waldorf_archive_test')
+  await mongoose.disconnect()
+  try {
+    for (const path of ['/health', '/products/markets', '/products?market=TR', '/library/technical-samples']) {
+      const reply = await http.get('/api/v1' + path).timeout(3000).expect(503)
+      expect(reply.body.error.code).toBe('DB_UNAVAILABLE')
+    }
+  } finally {
+    await connectDb(uri)
+  }
+  await http.get('/api/v1/health').expect(200)
+  await http.get('/api/v1/products/markets').expect(200)
 })

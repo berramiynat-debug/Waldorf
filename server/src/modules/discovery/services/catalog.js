@@ -1,6 +1,8 @@
-import { Id, ProductQuery } from '@waldorf/contracts'
-import { ProductModel, productDto, publicCatalog } from '../models/product.js'
+import { CatalogOrigin, Id, ProductQuery } from '@waldorf/contracts'
+import { ProductData, ProductModel, productDto, publicCatalog } from '../models/product.js'
 import { canonicalBrand } from './identity.js'
+import { storedShellEvidence, verifiedComposition } from './eligibility.js'
+import { getLibrary } from './library.js'
 import { findPage, literalSearch } from '../../../utils/paged.js'
 import { notFound } from '../../../utils/http.js'
 
@@ -59,8 +61,27 @@ export async function readProducts(input) {
 
 export const listProducts = readProducts
 
+export async function readCatalogMarkets() {
+  const markets = await ProductModel.distinct('market', archiveFilter({ scope: 'fashion' }))
+  return markets.filter(value => /^[A-Z]{2}$/.test(value)).sort()
+}
+
 export async function getProduct(id) {
   const doc = await ProductModel.findOne({ ...publicCatalog(), _id: Id.parse(id) }).lean()
   if (!doc) throw notFound()
   return productDto(doc)
+}
+
+const productProjection = Object.fromEntries(Object.keys(ProductData.shape).map(field => [field, 1]))
+export async function getProductDetails(id, session = null) {
+  const doc = await ProductModel.findOne({ ...publicCatalog(), _id: Id.parse(id) })
+    .select({ ...productProjection, dataVersion: 1, verifiedShell: storedShellEvidence }).session(session).lean()
+  if (!doc) throw notFound()
+  const data = productDto(doc)
+  const library = doc.verifiedShell ? await getLibrary(session) : null
+  const composition = library && verifiedComposition(doc, new Set(library.fibers.map(fiber => fiber.id)))
+  const catalogOrigin = composition && CatalogOrigin.safeParse({
+    productId: data.id, dataVersion: doc.dataVersion, composition, source: data.source,
+  }).data
+  return { data, meta: { catalogOrigin: catalogOrigin || null } }
 }

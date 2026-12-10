@@ -2,6 +2,7 @@ services:
   - type: web
     name: waldorf-api
     runtime: node
+    plan: free
     autoDeployTrigger: 'off'
     buildCommand: npm ci --omit=dev
     startCommand: npm start --workspace @waldorf/server

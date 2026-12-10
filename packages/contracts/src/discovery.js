@@ -32,6 +32,17 @@ const LibraryTerm = z.strictObject({ id: Slug, name: Name })
 export const Library = z.strictObject({
   fibers: z.array(Fiber), structures: z.array(LibraryTerm), patterns: z.array(LibraryTerm), samples: z.array(Sample),
 })
+export const TechnicalSampleQuery = PageQuery.extend({
+  construction: Slug.optional(),
+  fiberId: Slug.optional(),
+  minGsm: z.coerce.number().positive().optional(),
+  maxGsm: z.coerce.number().positive().optional(),
+}).refine(input => !input.minGsm || !input.maxGsm || input.minGsm <= input.maxGsm, { path: ['maxGsm'] })
+export const TechnicalSample = z.strictObject({
+  id: z.string().regex(/^knitting-sample-v1:[a-f0-9]{64}$/),
+  construction: Slug, constructionLabel: Name, fiberIds: z.array(Slug),
+  gsm: z.number().positive().nullable(), compositionPercentages: Composition.nullable(),
+})
 export const dimensions = ['composition', 'pattern', 'color', 'structure', 'use']
 export const defaultWeights = Object.freeze({ composition: 50, pattern: 20, color: 15, structure: 10, use: 5 })
 const MatchWeights = z.strictObject(Object.fromEntries(dimensions.map(key => [key, z.number().min(0).max(1e6)])))
@@ -44,6 +55,7 @@ export const MatchFilters = z.strictObject({
 export const MatchInput = z.strictObject({
   spec: FabricSpec, market: Market.default('TR'), filters: MatchFilters.default({}), weights: MatchWeights.optional(),
   page: z.int().min(1).max(10000).optional(), limit: z.int().min(1).max(100).optional(),
+  productIds: z.array(Id).min(1).max(20).optional(),
 })
 const Score = z.number().min(0).max(100).nullable()
 export const Match = z.strictObject({
