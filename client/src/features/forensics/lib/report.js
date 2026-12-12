@@ -1,6 +1,6 @@
 // LOOMTRACE quality report PDF. Built in the browser with jsPDF; the photo never leaves the device.
 // Turkish glyphs need an embedded Unicode font: the shared licensed Noto Sans TTF served at /fonts (OFL, Platform-owned).
-import { DEMO_PROFILE, defectRows, pieceSize } from './geometry.js'
+import { cutMetrics, defectRows, pieceSize, STRIP_POLICY } from './geometry.js'
 
 const FONT_URL = '/fonts/NotoSans-Regular.ttf'
 let fontData
@@ -8,8 +8,13 @@ let fontData
 async function loadFont() {
   if (fontData) return fontData
   const response = await fetch(FONT_URL)
-  if (!response.ok) throw new Error('The licensed PDF font is unavailable, so Turkish characters cannot be embedded.')
-  const bytes = new Uint8Array(await response.arrayBuffer())
+  const bytes = new Uint8Array(response.ok ? await response.arrayBuffer() : new ArrayBuffer(0))
+  // A dev server may answer a missing file with index.html, so check the TrueType/OpenType signature.
+  const signature = bytes.length > 4 ? String.fromCharCode(...bytes.subarray(0, 4)) : ''
+  if (!['\u0000\u0001\u0000\u0000', 'true', 'OTTO'].includes(signature)) {
+    throw new Error('The PDF report is unavailable: the shared Unicode font ' + FONT_URL + ' is not installed in this build ' +
+      '(provided by the Platform branch). Turkish characters cannot be embedded without it.')
+  }
   let binary = ''
   for (let index = 0; index < bytes.length; index += 8192) binary += String.fromCharCode(...bytes.subarray(index, index + 8192))
   fontData = btoa(binary)
@@ -38,8 +43,9 @@ export function evidenceCrop(photo, boxPx, size = 160) {
  * Builds the report document. `inspection` is the server DTO (scored), `operator` is typed by the user,
  * `photo` is optional (evidence crops only when the original image is loaded locally), `plan` is optional.
  */
-export async function buildQualityReport({ inspection, operator, photo, plan, pieces, generatedAt = new Date() }) {
+export async function buildQualityReport({ inspection, profile, operator, photo, photoSha256, plan, pieces, generatedAt = new Date() }) {
   if (!inspection?.result) throw new Error('Score the saved inspection before exporting the report.')
+  if (!profile || profile.id !== inspection.profileVersion) throw new Error('The scoring profile of this inspection is not loaded.')
   const { jsPDF } = await import('jspdf')
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
   pdf.addFileToVFS('NotoSans-Regular.ttf', await loadFont())
@@ -83,16 +89,18 @@ export async function buildQualityReport({ inspection, operator, photo, plan, pi
   line('Rulo / Roll: ' + inspection.rollId + ' · Inspection ID ' + inspection.id)
   line(`Segment: start ${fixed(segment.startMm, 1)} mm · width ${fixed(segment.widthMm, 1)} mm · length ${fixed(segment.lengthMm, 1)} mm`)
   line(`Ölçek / Scale: ${fixed(pixelsPerMm, 4)} px/mm · Image ${inspection.imageSize.w} × ${inspection.imageSize.h} px`)
-  line('ROI: ' + rect(roi) + ' · Reference: ' + rect(reference))
+  line('ROI: ' + rect(roi) + ' · Reference: ' + rect(reference) + ' · coordinates are original image pixels')
+  line('Result revision: inspection updated ' + inspection.updatedAt + (photoSha256 ? ' · source image SHA-256 ' + photoSha256 : ''))
 
   heading('Sonuç / Result')
   line(`Ham puan / raw points ${result.rawPoints} · Sınırlı / capped points ${result.cappedPoints}`)
-  line(`Alan / area ${fixed(result.areaYd2, 3)} yd² · ${fixed(result.score100, 2)} points per 100 yd² · Grade ${result.grade}`)
-  line('Profile ' + inspection.profileVersion + ' · ' + DEMO_PROFILE.source)
-  line(DEMO_PROFILE.purchaserRules)
+  line(`Alan / area ${fixed(result.areaYd2, 3)} yd² · ${fixed(result.score100, 2)} points per ${profile.reportAreaYd2} yd² · ${result.grade} (review threshold ${profile.reviewThreshold})`)
+  line('Profile ' + profile.id + ' · ' + profile.sourceUrl)
+  line(`Length breakpoints ${profile.lengthBreakpointsMm.join(' / ')} mm → ${profile.lengthPoints.join(' / ')} points · holes ≤ ${profile.holeBreakpointMm} mm ${profile.holePoints[0]}, larger ${profile.holePoints[1]} · cap ${profile.capPerLinearYard} per ${profile.linearYardMm} mm`)
+  line(profile.context + ' ' + STRIP_POLICY)
 
   heading('Onaylı kusurlar / Approved defects')
-  const rows = defectRows(inspection)
+  const rows = defectRows(inspection, profile)
   if (!rows.length) line('No approved defects in this segment.')
   for (const row of rows) {
     ensure(photo ? 30 : 6)
@@ -110,7 +118,9 @@ export async function buildQualityReport({ inspection, operator, photo, plan, pi
 
   if (plan) {
     heading('Ghost Cut')
-    line(`${plan.algorithmVersion} · margin ${plan.marginMm} mm · utilization ${fixed(plan.utilization * 100, 1)}% · ` +
+    const metrics = cutMetrics(plan, pieces ?? plan.pieces, segment)
+    line(`Full sheet: utilization ${fixed(metrics.fullSheet.utilizationPct, 1)}%, waste ${fixed(metrics.fullSheet.wastePct, 1)}% · used length ${fixed(metrics.usedLengthMm, 0)} mm: utilization ${fixed(metrics.usedLength.utilizationPct, 1)}%`)
+    line(`${plan.algorithmVersion} · margin ${plan.marginMm} mm · ` +
       `placed ${plan.positions.length}/${plan.pieces.length}` + (plan.unplaced.length ? ' · unplaced ' + plan.unplaced.join(', ') : ''))
     const scale = Math.min(182 / segment.widthMm, 90 / segment.lengthMm)
     ensure(segment.lengthMm * scale + 4)
@@ -132,9 +142,15 @@ export async function buildQualityReport({ inspection, operator, photo, plan, pi
   }
 
   heading('Sınırlamalar / Disclaimer')
-  line(DEMO_PROFILE.disclaimer)
+  line('Educational profile; not an ASTM or other official certification, and not a whole-roll grade unless the full roll was inspected.')
   line('Candidates come from rule-based pixel analysis and were approved by the operator. The detector does not find every ' +
     'defect; lighting, perspective and pattern phase affect the result. This report covers the scored segment only.')
+  const total = pdf.getNumberOfPages()
+  for (let number = 1; number <= total; number++) {
+    pdf.setPage(number)
+    pdf.setFontSize(9)
+    pdf.text(`${number} / ${total}`, 196, 290, { align: 'right' })
+  }
   return pdf
 }
 

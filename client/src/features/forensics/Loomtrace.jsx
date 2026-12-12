@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider.jsx'
 import { api, apiEnvelope } from '../../services/apiClient.js'
@@ -8,7 +8,7 @@ import ImageStage from './ImageStage.jsx'
 import GhostCut from './GhostCut.jsx'
 import QualityTable from './QualityTable.jsx'
 import { useScan } from './useScan.js'
-import { calibratePixelsPerMm, checkPerspective, DEFECT_TYPES, DEMO_PROFILE, reviewComplete, segmentCoverage } from './lib/geometry.js'
+import { calibratePixelsPerMm, checkPerspective, DEFAULT_PROFILE_ID, DEFECT_TYPES, reviewComplete, segmentCoverage } from './lib/geometry.js'
 import { downloadQualityReport } from './lib/report.js'
 import './forensics.css'
 
@@ -74,8 +74,23 @@ function SavedInspections({ refresh, onOpen }) {
   </table></div>
 }
 
+/** Loads the source-defined scoring profile; without it detection works but formal scoring is blocked. */
+function useInspectionProfile() {
+  const [state, setState] = useState({ profile: null, error: null })
+  useEffect(() => {
+    const controller = new AbortController()
+    api('/inspection-profiles/' + DEFAULT_PROFILE_ID, { signal: controller.signal })
+      .then(profile => setState({ profile, error: null }))
+      .catch(error => { if (!controller.signal.aborted) setState({ profile: null, error }) })
+    return () => controller.abort()
+  }, [])
+  return state
+}
+
 export default function Loomtrace() {
   const id = useId()
+  const { profile, error: profileError } = useInspectionProfile()
+  const fileRun = useRef(0)
   const { user } = useAuth()
   const scan = useScan()
   const [photo, setPhoto] = useState(null)
@@ -133,9 +148,11 @@ export default function Loomtrace() {
 
   async function chooseFile(file) {
     setFileError('')
+    const current = ++fileRun.current
     if (!file) return
     try {
       const image = await openImage(file)
+      if (current !== fileRun.current) return
       if (image.canvas.width < 32 || image.canvas.height < 32) throw new RangeError('Choose a photo of at least 32 × 32 pixels.')
       const size = { w: image.originalWidth, h: image.originalHeight }
       setPhoto(image)
@@ -300,9 +317,9 @@ export default function Loomtrace() {
     setBusy('score')
     setProblem(null)
     try {
-      const result = await api('/inspections/' + saved.id + '/score', { method: 'POST', body: { profileVersion: DEMO_PROFILE.version } })
+      const result = await api('/inspections/' + saved.id + '/score', { method: 'POST', body: { profileVersion: profile.id } })
       setSaved(result)
-      setStatus(`Server score: ${round(result.result.score100)} points per 100 yd², grade ${result.result.grade} (demo profile).`)
+      setStatus(`Server score: ${round(result.result.score100)} points per 100 yd², ${result.result.grade} (profile ${profile.id}, threshold ${profile.reviewThreshold}).`)
     } catch (error) {
       report(error)
     } finally {
@@ -315,7 +332,8 @@ export default function Loomtrace() {
     setProblem(null)
     try {
       const matching = photo && photo.originalWidth === saved.imageSize.w && photo.originalHeight === saved.imageSize.h
-      await downloadQualityReport({ inspection: saved, operator, photo: matching ? photo : null, plan })
+      await downloadQualityReport({ inspection: saved, profile, operator, photo: matching ? photo : null,
+        photoSha256: matching ? photo.sha256 : null, plan })
       setStatus('Quality report PDF created on this device.')
     } catch (error) {
       report(error)
@@ -358,7 +376,7 @@ export default function Loomtrace() {
         <div className="section-heading"><h2 id={id + 'capture'}>1 · Controlled capture</h2>
           {(saved || photo) && <Button variant="quiet" onClick={newInspection}>New inspection</Button>}</div>
         <p>Use uniform light, a flat camera directly above the fabric and a ruler on the same plane. Shadows, folds and perspective imitate defects.</p>
-        <Field label="Fabric photo (PNG, JPEG or WebP up to 12 MB)" id={id + 'file'} error={fileError}>
+        <Field label="Fabric photo (PNG, JPEG or WebP up to 10 MB and 16 MP)" id={id + 'file'} error={fileError}>
           <input id={id + 'file'} type="file" accept="image/png,image/jpeg,image/webp" aria-describedby={fileError ? id + 'file-error' : undefined}
             onChange={event => chooseFile(event.target.files[0])} />
         </Field>
@@ -478,8 +496,10 @@ export default function Loomtrace() {
         {!user && <p>Analysis runs locally without an account. <Link to="/login" state={{ from: '/forensics' }}>Sign in</Link> to save, score and plan cuts.</p>}
         <div className="actions">
           <Button onClick={save} disabled={!canSave}>{busy === 'save' ? 'Saving…' : saved ? 'Save changes' : 'Save inspection'}</Button>
-          <Button onClick={score} disabled={!canScore}>{busy === 'score' ? 'Scoring…' : 'Score on server'}</Button>
+          <Button onClick={score} disabled={!canScore || !profile}>{busy === 'score' ? 'Scoring…' : 'Score on server'}</Button>
         </div>
+        {profileError && <p className="lt-warning">Formal scoring is blocked: the source inspection profile {DEFAULT_PROFILE_ID} is unavailable ({profileError.code ?? profileError.message}). Detection and review still work.</p>}
+        {profile && <p className="lt-note">Scoring profile <a href={profile.sourceUrl} target="_blank" rel="noreferrer">{profile.id}</a> · review threshold {profile.reviewThreshold} points per {profile.reportAreaYd2} yd². {profile.context}</p>}
         {saved && dirty && <p className="lt-mono">Unsaved changes. Saving invalidates the stored score.</p>}
         {pending > 0 && saved && <p className="lt-mono">Decide every pending box before scoring.</p>}
         {problem && <ErrorState error={problem.code === 'PARTIAL_SEGMENT' ? problem.message + ' Partial area only.' : problem} />}
@@ -488,7 +508,7 @@ export default function Loomtrace() {
 
       {saved?.result && !dirty && <Panel aria-labelledby={id + 'result'} className="lt-wide">
         <h2 id={id + 'result'}>6 · Quality report</h2>
-        <QualityTable inspection={saved} />
+        <QualityTable inspection={saved} profile={profile} />
         <div className="lt-grid2">
           <Field label="Operator name for the report" id={id + 'operator'}><input id={id + 'operator'} maxLength={80} value={operator}
             onChange={event => setOperator(event.target.value)} /></Field>

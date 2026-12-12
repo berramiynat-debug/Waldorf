@@ -4,6 +4,7 @@ import { requireAuth } from '../../middleware/session.js'
 import { capped } from '../../middleware/rates.js'
 import { ok } from '../../utils/http.js'
 import * as service from './services/inspections.js'
+import { loadInspectionProfile } from './services/profile.js'
 
 const router = Router()
 router.use(['/inspections', '/cut-plans'], requireAuth)
@@ -15,6 +16,9 @@ const list = load => async (req, res) => {
   const { data, meta } = await load(req.query, req.context)
   ok(res, data, 200, meta)
 }
+
+// Public provenance: the scoring profile contains no private data. Detection works without it.
+router.get('/inspection-profiles/:id', async (req, res) => ok(res, await loadInspectionProfile(req.params.id)))
 
 router.get('/inspections', list(service.listInspections))
 router.post('/inspections', async (req, res) => ok(res, await service.createInspection(req.body, req.context), 201))

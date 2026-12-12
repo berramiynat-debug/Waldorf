@@ -1,7 +1,6 @@
-// Browser copy of the server's pure LOOMTRACE geometry (server/src/modules/forensics/services).
-// Browser code must not import server modules; tests/parity.test.js keeps both copies identical in behavior.
+// Browser copy of the server's pure LOOMTRACE geometry (server/src/modules/forensics/services/scoring.js and
+// cutting.js). Browser code must not import server modules; tests/parity.test.js keeps both copies identical.
 // The server always recomputes scores and cut plans; this copy drives previews and manual validation only.
-
 export const MM_PER_INCH = 25.4
 export const MM_PER_YARD = 914.4
 // The ROI must match the declared full-width segment within this relative tolerance.
@@ -9,22 +8,12 @@ export const SEGMENT_TOLERANCE = 0.03
 
 export const DEFECT_TYPES = Object.freeze(['stain', 'yarn-anomaly', 'hole', 'other'])
 
-export const DEMO_PROFILE = Object.freeze({
-  version: 'waldorf-demo-v1',
-  source: 'WALDORF Rev.04 handbook p.28 and WALDORF 6.0 proposal p.25 (example business profile)',
-  purchaserRules: 'Demo only: each defect at most 4 points, each linear-yard strip at most 4 points, ' +
-    'a defect is assigned to the strip in which it starts. Long-defect and strip rules must be confirmed by the customer.',
-  regularBreakpointsIn: Object.freeze([3, 6, 9]),
-  holeBreakpointIn: 1,
-  holePoints: Object.freeze({ small: 2, large: 4 }),
-  capPerYard: 4,
-  gradeA: 20,
-  gradeB: 40,
-  disclaimer: 'Demonstration profile. Not an ASTM or other official certification, and not a whole-roll grade ' +
-    'unless the full roll was inspected.',
-})
-
-export const PROFILES = Object.freeze({ [DEMO_PROFILE.version]: DEMO_PROFILE })
+// Berra's sourceManifests.inspectionProfile (docs/database/SOURCE_MANIFEST.json on feat/berra-platform).
+export const DEFAULT_PROFILE_ID = 'four-point-ignou-v1'
+// Strip policy for a defect that crosses a linear-yard boundary: the source table does not define it, so the
+// defect is counted once, in the strip that contains its start (top edge). Recorded in every report.
+export const STRIP_POLICY = 'A defect is counted once, in the linear-yard strip that contains its start.'
+export const GRADES = Object.freeze({ within: 'within-review-threshold', above: 'above-review-threshold' })
 
 export class ScoringError extends RangeError {
   constructor(code, message, details) {
@@ -74,10 +63,39 @@ export function defectLengthMm(boxPx, pixelsPerMm) {
   return Math.max(boxPx.w, boxPx.h) / pixelsPerMm
 }
 
-export function defectPoints(type, lengthMm, profile = DEMO_PROFILE) {
-  const lengthIn = lengthMm / MM_PER_INCH
-  if (type === 'hole') return lengthIn <= profile.holeBreakpointIn ? profile.holePoints.small : profile.holePoints.large
-  return 1 + profile.regularBreakpointsIn.filter(limit => lengthIn > limit).length
+const ascending = values => values.every((value, index) => index === 0 || value > values[index - 1])
+
+/**
+ * Validates a stored inspection profile and returns a frozen copy. Units are mm; lengthPoints has one entry
+ * more than lengthBreakpointsMm; an upper breakpoint is inclusive (76.2 mm -> 1 point, 76.3 mm -> 2 points).
+ */
+export function normalizeProfile(raw) {
+  const fail = () => { throw new ScoringError('INVALID_PROFILE', 'The stored inspection profile is invalid.') }
+  if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !raw.id.trim()) fail()
+  const { lengthBreakpointsMm: breaks, lengthPoints: points, holePoints } = raw
+  const numbers = list => Array.isArray(list) && list.length > 0 && list.every(positive)
+  if (!numbers(breaks) || !numbers(points) || !numbers(holePoints) || holePoints.length !== 2
+    || points.length !== breaks.length + 1 || !ascending(breaks) || !ascending(points) || !ascending(holePoints)
+    || ![raw.holeBreakpointMm, raw.linearYardMm, raw.capPerLinearYard, raw.reportAreaYd2, raw.reviewThreshold].every(positive)
+    || !/^https:\/\//.test(raw.sourceUrl ?? '') || typeof raw.context !== 'string') fail()
+  return Object.freeze({
+    id: raw.id, sourceUrl: raw.sourceUrl, context: raw.context,
+    lengthBreakpointsMm: Object.freeze([...breaks]), lengthPoints: Object.freeze([...points]),
+    holeBreakpointMm: raw.holeBreakpointMm, holePoints: Object.freeze([...holePoints]),
+    linearYardMm: raw.linearYardMm, capPerLinearYard: raw.capPerLinearYard,
+    reportAreaYd2: raw.reportAreaYd2, reviewThreshold: raw.reviewThreshold,
+  })
+}
+
+export function defectPoints(type, lengthMm, profile) {
+  if (!positive(lengthMm)) throw new ScoringError('INVALID_GEOMETRY', 'Defect length must be positive.')
+  if (type === 'hole') return lengthMm <= profile.holeBreakpointMm ? profile.holePoints[0] : profile.holePoints[1]
+  return profile.lengthPoints[profile.lengthBreakpointsMm.filter(limit => lengthMm > limit).length]
+}
+
+/** Linear-yard strip index of a confirmed box, counted from the roll start. */
+export function stripIndex(boxPx, { roi, pixelsPerMm, segment }, profile) {
+  return Math.floor((segment.startMm + (boxPx.y - roi.y) / pixelsPerMm) / profile.linearYardMm)
 }
 
 /**
@@ -103,12 +121,14 @@ export function reviewComplete({ candidates, confirmed }) {
 
 /**
  * scoreInspection(input, profile) -> {rawPoints, cappedPoints, areaYd2, score100, grade} | null
+ * score100 = cappedPoints / areaYd2 * profile.reportAreaYd2, areaYd2 = widthMm * lengthMm / 914.4².
+ * The profile defines a review threshold, not A/B bands, so grade is within/above that threshold only.
  * Returns null when the inspection is uncalibrated or covers only part of the declared segment.
- * Throws ScoringError for invalid geometry, unknown profile or incomplete operator review.
+ * Throws ScoringError for invalid geometry, a missing profile or incomplete operator review.
  */
-export function scoreInspection(input, profile = DEMO_PROFILE) {
+export function scoreInspection(input, profile) {
   const { roi, pixelsPerMm, segment, confirmed, candidates = [], profileVersion } = input
-  if (!profile || profileVersion !== profile.version) {
+  if (!profile || profileVersion !== profile.id) {
     throw new ScoringError('UNKNOWN_PROFILE', 'Unknown scoring profile version.')
   }
   if (!roi || !positive(roi.w) || !positive(roi.h) || !Array.isArray(confirmed)) {
@@ -125,24 +145,25 @@ export function scoreInspection(input, profile = DEMO_PROFILE) {
   if (!coverage.calibrated || !coverage.full) return null
 
   const areaYd2 = (widthMm / MM_PER_YARD) * (lengthMm / MM_PER_YARD)
+  if (!positive(areaYd2)) throw new ScoringError('INVALID_SEGMENT', 'The inspected area must be positive.')
   const strips = new Map()
   let rawPoints = 0
   for (const defect of confirmed) {
     if (defect.status !== 'approved') continue
     validateBox(defect.boxPx, roi)
-    // The image y axis runs along the roll length; the ROI top edge is the segment start.
-    const startAlongSegment = (defect.boxPx.y - roi.y) / pixelsPerMm
     const points = defectPoints(defect.type, defectLengthMm(defect.boxPx, pixelsPerMm), profile)
-    // Demo policy: a long defect is attributed to the strip where it starts.
-    const strip = Math.floor((startMm + startAlongSegment) / MM_PER_YARD)
+    const strip = stripIndex(defect.boxPx, { roi, pixelsPerMm, segment }, profile)
     rawPoints += points
     strips.set(strip, (strips.get(strip) ?? 0) + points)
   }
-  const cappedPoints = [...strips.values()].reduce((sum, points) => sum + Math.min(points, profile.capPerYard), 0)
-  const score100 = 100 * cappedPoints / areaYd2
-  const grade = score100 <= profile.gradeA ? 'A' : score100 <= profile.gradeB ? 'B' : 'reject'
+  const cappedPoints = [...strips.values()].reduce((sum, points) => sum + Math.min(points, profile.capPerLinearYard), 0)
+  const score100 = cappedPoints / areaYd2 * profile.reportAreaYd2
+  const grade = score100 <= profile.reviewThreshold ? GRADES.within : GRADES.above
   return { rawPoints, cappedPoints, areaYd2, score100, grade }
 }
+
+// Ghost Cut (Rev.04 K03, WALDORF 6.0 p.26): deterministic first-fit placement of rectangular pieces
+// around approved, calibrated defect boxes. Not optimal nesting and no savings guarantee.
 
 export const ALGORITHM_VERSION = 'ghost-cut-first-fit-v1'
 export const GRAINS = Object.freeze(['any', 'lengthwise', 'crosswise'])
@@ -256,13 +277,35 @@ export function planCut(inspection, { pieces, marginMm }) {
 }
 
 /** Per-defect evidence rows for the report table: length, profile points and roll strip of each approved defect. */
-export function defectRows({ roi, pixelsPerMm, segment, confirmed }, profile = DEMO_PROFILE) {
+export function defectRows({ roi, pixelsPerMm, segment, confirmed }, profile) {
   return confirmed.filter(defect => defect.status === 'approved').map(defect => {
     const lengthMm = pixelsPerMm > 0 ? defectLengthMm(defect.boxPx, pixelsPerMm) : null
+    const scored = lengthMm !== null && profile
     return {
       ...defect, lengthMm,
-      points: lengthMm === null ? null : defectPoints(defect.type, lengthMm, profile),
-      strip: lengthMm === null ? null : Math.floor((segment.startMm + (defect.boxPx.y - roi.y) / pixelsPerMm) / MM_PER_YARD),
+      points: scored ? defectPoints(defect.type, lengthMm, profile) : null,
+      strip: scored ? stripIndex(defect.boxPx, { roi, pixelsPerMm, segment }, profile) : null,
     }
   }).sort((a, b) => (a.strip ?? 0) - (b.strip ?? 0) || a.boxPx.y - b.boxPx.y)
+}
+
+/**
+ * Layout metrics for display and reports. Pieces are rectangles, so actual cut area = w × h.
+ * Full-sheet utilization uses the whole segment; used-length utilization uses the fabric length up to the
+ * farthest placed piece edge. waste = 100 − utilization (percent).
+ */
+export function cutMetrics(plan, pieces, segment) {
+  const byId = new Map(pieces.map(piece => [piece.id, piece]))
+  let area = 0
+  let usedLengthMm = 0
+  for (const position of plan.positions) {
+    const size = pieceSize(byId.get(position.pieceId), position.rotationDeg)
+    area += size.w * size.h
+    usedLengthMm = Math.max(usedLengthMm, position.yMm + size.h)
+  }
+  const sheet = segment.widthMm * segment.lengthMm
+  const fullPct = 100 * area / sheet
+  const usedPct = usedLengthMm ? 100 * area / (segment.widthMm * usedLengthMm) : 0
+  return { placedAreaMm2: area, usedLengthMm, fullSheet: { utilizationPct: fullPct, wastePct: 100 - fullPct },
+    usedLength: { utilizationPct: usedPct, wastePct: usedLengthMm ? 100 - usedPct : 0 } }
 }

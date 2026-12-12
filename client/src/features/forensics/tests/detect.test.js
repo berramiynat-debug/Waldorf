@@ -79,3 +79,55 @@ describe('evaluation metrics', () => {
     expect(evaluateDetections([], [])).toMatchObject({ precision: null, recall: null, meanIoU: null })
   })
 })
+
+describe('LOOMTRACE edge cases (spec V3)', () => {
+  test('uniform noise without defects yields no candidates at z = 3', () => {
+    const { candidates, warnings } = detectDefects({ ...base(), rgba: fabric(width, height, [], 99) })
+    expect(candidates).toEqual([])
+    expect(warnings).toEqual([])
+  })
+  test('a defect touching the ROI edge is clipped to the ROI', () => {
+    const edge = fabric(width, height, [{ x: 175, y: 60, w: 30, h: 10, value: 30 }])
+    const { candidates } = detectDefects({ ...base(), rgba: edge })
+    expect(candidates).toHaveLength(1)
+    const box = candidates[0].boxPx
+    expect(box.x + box.w).toBeLessThanOrEqual(190)
+    expect(box.x).toBeGreaterThanOrEqual(173)
+  })
+  test('two touching defects form one 8-connected region; separated ones stay apart', () => {
+    const touching = fabric(width, height, [{ x: 60, y: 60, w: 10, h: 10, value: 30 }, { x: 70, y: 70, w: 10, h: 10, value: 30 }])
+    expect(detectDefects({ ...base(), rgba: touching }).candidates).toHaveLength(1)
+    const apart = fabric(width, height, [{ x: 60, y: 60, w: 10, h: 10, value: 30 }, { x: 100, y: 100, w: 10, h: 10, value: 30 }])
+    expect(detectDefects({ ...base(), rgba: apart }).candidates).toHaveLength(2)
+  })
+  test('3 × 3 opening then closing removes thin mask noise but keeps the solid stain', () => {
+    const count = mask => mask.reduce((sum, value) => sum + value, 0)
+    const raw = detectDefects({ ...base(), threshold: 1.5, cleanMask: false, minArea: 1 })
+    const clean = detectDefects({ ...base(), threshold: 1.5, minArea: 1 })
+    expect(count(clean.mask)).toBeLessThan(count(raw.mask))
+    expect(clean.candidates.length).toBeLessThan(raw.candidates.length)
+    expect(clean.candidates.some(c => iou(c.boxPx, truth[0]) > 0.5)).toBe(true)
+  })
+})
+
+describe('worker scan cancellation', () => {
+  test('aborting terminates the worker and rejects; a pre-aborted signal never starts one', async () => {
+    const { scanImage } = await import('../lib/scan.js')
+    const workers = []
+    globalThis.Worker = class {
+      constructor() { this.terminated = false; workers.push(this) }
+      postMessage() { this.onmessage({ data: { progress: 0.3 } }) }
+      terminate() { this.terminated = true }
+    }
+    const controller = new AbortController()
+    const progress = []
+    const running = scanImage({ rgba: new Uint8ClampedArray(4) }, { signal: controller.signal, onProgress: value => progress.push(value) })
+    controller.abort(new DOMException('Scan cancelled.', 'AbortError'))
+    await expect(running).rejects.toMatchObject({ name: 'AbortError' })
+    expect(workers[0].terminated).toBe(true)
+    expect(progress).toEqual([0.3])
+    await expect(scanImage({ rgba: new Uint8ClampedArray(4) }, { signal: controller.signal })).rejects.toMatchObject({ name: 'AbortError' })
+    expect(workers).toHaveLength(1)
+    delete globalThis.Worker
+  })
+})

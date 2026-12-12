@@ -8,7 +8,8 @@ import { findPage } from '../../../utils/paged.js'
 import { CutPlanModel, InspectionModel, RollLockModel } from '../models/inspection.js'
 import { cutPlanDto, inspectionDto } from './dto.js'
 import { planCut } from './cutting.js'
-import { DEFECT_TYPES, inside, PROFILES, reviewComplete, scoreInspection, ScoringError, segmentCoverage } from './scoring.js'
+import { loadInspectionProfile } from './profile.js'
+import { DEFECT_TYPES, inside, reviewComplete, scoreInspection, ScoringError, segmentCoverage } from './scoring.js'
 
 export const LIMITS = Object.freeze({ candidates: 500, confirmed: 500, imageSide: 20_000 })
 const ScoreInput = z.strictObject({ profileVersion: z.string().trim().min(1).max(120) })
@@ -132,8 +133,7 @@ export async function deleteInspection(id, ctx) {
 export async function scoreStoredInspection(id, input, ctx) {
   const filter = owned(id, ctx)
   const { profileVersion } = ScoreInput.parse(input)
-  const profile = PROFILES[profileVersion]
-  if (!profile) throw domain('Unknown scoring profile version.', 'UNKNOWN_PROFILE')
+  const profile = await loadInspectionProfile(profileVersion)
   const doc = await InspectionModel.findOne(filter).lean()
   if (!doc) throw notFound()
   const current = inspectionDto(doc)

@@ -6,6 +6,7 @@ import { connectDb } from '../../../config/db.js'
 import { SessionModel, UserModel } from '../../platform/models/auth.js'
 import { forensicsModels, InspectionModel } from '../models/inspection.js'
 import { startReplicaSet } from '../../../../../tests/support/repl.js'
+import { IGNOU_PROFILE } from './profile.fixture.js'
 
 let repl, owner, other
 const http = request(createApp())
@@ -25,6 +26,8 @@ beforeAll(async () => {
   repl = await startReplicaSet()
   await connectDb(repl.getUri('waldorf_forensics_test'))
   await Promise.all([UserModel, SessionModel, ...forensicsModels].map(model => model.init()))
+  // Test-only manifest in the disposable database, shaped like Berra's sourceManifests document.
+  await mongoose.connection.db.collection('sourceManifests').insertOne({ _id: 'test-manifest', inspectionProfile: IGNOU_PROFILE })
   owner = (await http.post('/api/v1/auth/register').send({ email: 'qc@example.test', password: 'test-password' })).body.data.token
   other = (await http.post('/api/v1/auth/register').send({ email: 'other@example.test', password: 'test-password' })).body.data.token
 })
@@ -52,20 +55,33 @@ test('inspection CRUD is owner-scoped and stores geometry only', async () => {
 test('the server computes the score, PATCH invalidates it and partial segments get no grade', async () => {
   const { id } = (await route('post', '/inspections').send(inspection({ rollId: 'TEST-ROLL-2' })).expect(201)).body.data
   await route('post', '/inspections/' + id + '/score').send({ profileVersion: 'invented' }).expect(422)
-  await route('post', '/inspections/' + id + '/score').send({ profileVersion: 'waldorf-demo-v1', result: { score100: 0 } }).expect(400)
-  const scored = (await route('post', '/inspections/' + id + '/score').send({ profileVersion: 'waldorf-demo-v1' }).expect(200)).body.data
-  // 20 mm hole = 0.79 in -> 2 points over 2.39 yd² = 83.6 per 100 yd², above the demo B limit of 40.
-  expect(scored.result).toMatchObject({ rawPoints: 2, cappedPoints: 2, grade: 'reject' })
+  await route('post', '/inspections/' + id + '/score').send({ profileVersion: 'four-point-ignou-v1', result: { score100: 0 } }).expect(400)
+  const scored = (await route('post', '/inspections/' + id + '/score').send({ profileVersion: 'four-point-ignou-v1' }).expect(200)).body.data
+  // 20 mm hole <= 25.4 mm -> 2 points over 2.39 yd² = 83.6 per 100 yd², above the review threshold 40.
+  expect(scored).toMatchObject({ profileVersion: 'four-point-ignou-v1' })
+  expect(scored.result).toMatchObject({ rawPoints: 2, cappedPoints: 2, grade: 'above-review-threshold' })
   expect(scored.result.score100).toBeCloseTo(200 / ((1000 / 914.4) * (2000 / 914.4)), 8)
   const patched = (await route('patch', '/inspections/' + id).send({
     confirmed: [{ id: 'c1', boxPx: { x: 500, y: 250, w: 40, h: 40 }, type: 'stain', status: 'rejected' }],
   }).expect(200)).body.data
   expect(patched).toMatchObject({ result: null, profileVersion: null })
   await route('patch', '/inspections/' + id).send({ segment: { widthMm: 3000, lengthMm: 2000, startMm: 5000 } }).expect(200)
-  const partial = await route('post', '/inspections/' + id + '/score').send({ profileVersion: 'waldorf-demo-v1' }).expect(422)
+  const partial = await route('post', '/inspections/' + id + '/score').send({ profileVersion: 'four-point-ignou-v1' }).expect(422)
   expect(partial.body.error.code).toBe('PARTIAL_SEGMENT')
   await route('patch', '/inspections/' + id).send({ pixelsPerMm: null }).expect(200)
-  expect((await route('post', '/inspections/' + id + '/score').send({ profileVersion: 'waldorf-demo-v1' }).expect(422)).body.error.code).toBe('UNCALIBRATED')
+  expect((await route('post', '/inspections/' + id + '/score').send({ profileVersion: 'four-point-ignou-v1' }).expect(422)).body.error.code).toBe('UNCALIBRATED')
+})
+
+test('the stored profile is served read-only and a missing or invalid one blocks scoring', async () => {
+  expect((await http.get('/api/v1/inspection-profiles/four-point-ignou-v1').expect(200)).body.data).toMatchObject({
+    id: 'four-point-ignou-v1', lengthBreakpointsMm: [76.2, 152.4, 228.6], reviewThreshold: 40 })
+  expect((await http.get('/api/v1/inspection-profiles/unknown-v9').expect(422)).body.error.code).toBe('PROFILE_UNAVAILABLE')
+  await http.get('/api/v1/inspection-profiles/' + encodeURIComponent('{"$gt":""}')).expect(422)
+  const manifests = mongoose.connection.db.collection('sourceManifests')
+  await manifests.insertOne({ _id: 'test-broken', inspectionProfile: { ...IGNOU_PROFILE, id: 'broken-v1', lengthPoints: [1] } })
+  const { id } = (await route('post', '/inspections').send(inspection({ rollId: 'TEST-ROLL-P' })).expect(201)).body.data
+  expect((await route('post', '/inspections/' + id + '/score').send({ profileVersion: 'broken-v1' }).expect(422)).body.error.code).toBe('PROFILE_UNAVAILABLE')
+  expect((await route('get', '/inspections/' + id).expect(200)).body.data.result).toBeNull()
 })
 
 test('invalid geometry, unreviewed candidates and overlapping segments are rejected', async () => {
@@ -81,7 +97,7 @@ test('invalid geometry, unreviewed candidates and overlapping segments are rejec
   await route('post', '/inspections').send(inspection({ ...roll, segment: { widthMm: 1000, lengthMm: 2000, startMm: 2000 } })).expect(201)
   await route('post', '/inspections', other).send(inspection(roll)).expect(201)
   const { id } = (await route('post', '/inspections').send(inspection({ rollId: 'TEST-ROLL-4', confirmed: [] })).expect(201)).body.data
-  expect((await route('post', '/inspections/' + id + '/score').send({ profileVersion: 'waldorf-demo-v1' }).expect(422)).body.error.code).toBe('REVIEW_INCOMPLETE')
+  expect((await route('post', '/inspections/' + id + '/score').send({ profileVersion: 'four-point-ignou-v1' }).expect(422)).body.error.code).toBe('REVIEW_INCOMPLETE')
 })
 
 test('cut plans are recomputed by the server and protect their inspection', async () => {

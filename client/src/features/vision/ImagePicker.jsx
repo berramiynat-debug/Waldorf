@@ -9,26 +9,31 @@ export function useCroppedImage() {
   const [photo, setPhoto] = useState(null)
   const [region, setRegion] = useState(null)
   const [error, setError] = useState('')
+  const run = useRef(0)
   async function load(file) {
     setError('')
+    const current = ++run.current
     if (!file) return
     try {
       const image = await openImage(file, 1024)
+      // A newer selection wins; a slower earlier decode is discarded.
+      if (current !== run.current) return
       setPhoto(image)
       setRegion({ x: 0, y: 0, w: image.canvas.width, h: image.canvas.height })
     } catch (problem) {
+      if (current !== run.current) return
       setPhoto(null)
       setError(problem.message)
     }
   }
-  const crop = (monochrome = false) => {
+  const crop = (monochrome = false, options) => {
     if (!photo || !region || region.w < 1 || region.h < 1) throw new Error('Choose an image and a crop first.')
-    return cropCanvas(photo.canvas, region, monochrome)
+    return cropCanvas(photo.canvas, region, monochrome, options)
   }
   return { photo, region, setRegion, error, load, crop, clear: () => { setPhoto(null); setRegion(null) } }
 }
 
-export default function ImagePicker({ image, label = 'Image (PNG, JPEG or WebP up to 12 MB)' }) {
+export default function ImagePicker({ image, label = 'Image (PNG, JPEG or WebP up to 10 MB and 16 MP)' }) {
   const id = useId()
   const canvas = useRef(null)
   const drag = useRef(null)

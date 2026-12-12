@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from 'react'
 import { api } from '../../services/apiClient.js'
 import { Button, EmptyState, ErrorState, Field, Panel } from '../../ui/index.jsx'
-import { cutConstraints, GRAINS, MAX_PIECES, pieceSize, placementAllowed, planCut, segmentCoverage } from './lib/geometry.js'
+import { cutConstraints, cutMetrics, GRAINS, MAX_PIECES, pieceSize, placementAllowed, planCut, segmentCoverage } from './lib/geometry.js'
 import { cutPlanSvg } from './lib/report.js'
 
 const blank = { id: '', wMm: '', hMm: '', rotate90: true, grain: 'any' }
@@ -53,12 +53,10 @@ export default function GhostCut({ inspection, serverReady, user, plan, onPlan }
 
   function show(result, source) {
     setLayout({ source, positions: result.positions, unplaced: result.unplaced, algorithmVersion: result.algorithmVersion })
-    const placedArea = result.positions.reduce((sum, position) => {
-      const size = pieceSize(pieces.find(piece => piece.id === position.pieceId), position.rotationDeg)
-      return sum + size.w * size.h
-    }, 0)
-    setMessage(`${result.positions.length}/${pieces.length} placed · utilization ${(100 * placedArea /
-      (constraints.widthMm * constraints.lengthMm)).toFixed(1)}%` + (result.unplaced.length ? ' · unplaced: ' + result.unplaced.join(', ') : ''))
+    const metrics = cutMetrics(result, pieces, { widthMm: constraints.widthMm, lengthMm: constraints.lengthMm })
+    setMessage(`${result.positions.length}/${pieces.length} placed · full sheet ${metrics.fullSheet.utilizationPct.toFixed(1)}% used, ` +
+      `${metrics.fullSheet.wastePct.toFixed(1)}% waste · used length ${metrics.usedLengthMm.toFixed(0)} ${space.unit}: ` +
+      `${metrics.usedLength.utilizationPct.toFixed(1)}%` + (result.unplaced.length ? ' · unplaced: ' + result.unplaced.join(', ') : ''))
   }
 
   async function planOnServer() {
