@@ -8,6 +8,8 @@ export class ApiError extends Error {
 export const disabled = () => new ApiError(503, 'FEATURE_UNAVAILABLE', 'This room is not implemented yet.')
 export const notFound = () => new ApiError(404, 'NOT_FOUND', 'Record not found.')
 export const failValidation = message => new ApiError(422, 'INVALID_VALUE', message)
+const unavailableDatabase = new Set(['MongoNotConnectedError', 'MongoTopologyClosedError',
+  'MongoNetworkError', 'MongoNetworkTimeoutError', 'MongoServerSelectionError', 'MongooseServerSelectionError'])
 export const ok = (res, data, status = 200, meta) =>
   res.status(status).json(meta === undefined ? { data } : { data, meta })
 
@@ -21,6 +23,8 @@ export function apiError(error, req, res, next) {
     http = new ApiError(413, 'PAYLOAD_TOO_LARGE', 'The request body exceeds the allowed size.')
   } else if (error.type === 'entity.parse.failed') {
     http = new ApiError(400, 'INVALID_JSON', 'Send a valid JSON document.')
+  } else if (unavailableDatabase.has(error.name)) {
+    http = new ApiError(503, 'DB_UNAVAILABLE', 'The database is not reachable. Try again shortly.')
   } else if (!(error instanceof ApiError)) {
     console.error('Request failed', { requestId: req.context.requestId, name: error.name })
     http = new ApiError(500, 'INTERNAL_ERROR', 'The request could not be completed.')

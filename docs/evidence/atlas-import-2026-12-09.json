@@ -1,0 +1,1267 @@
+{
+  "date": "2026-12-09",
+  "timezone": "Europe/Istanbul",
+  "cluster": "waldorf-cluster",
+  "database": "waldorf",
+  "tier": "Free",
+  "startingGitSha": "f29de8af382771cc713296fdfd1e58257a141b92",
+  "humanReviewedIntegrationSha": null,
+  "before": {
+    "documents": 4565,
+    "logicalBsonBytes": 4220373,
+    "indexBytes": 397312,
+    "collections": {
+      "fabric_samples_knitting_v1": 30,
+      "fashion_products_zara_research_v1": 215,
+      "fashion_products_zenodo_v1": 2240,
+      "fiber_library_observed_v1": 21,
+      "perfume_houses_scento_v1": 160,
+      "perfume_notes_scento_v1": 420,
+      "perfumes_scento_v1": 1479
+    }
+  },
+  "sourceReceipts": {
+    "zenodoApply": {
+      "sourceRows": 47522,
+      "sha256": "099197f5420d1900f967562b7f6f4628ad6bc5cdf5a1dc78c5bc5ea8729d83cb",
+      "publisherMd5": "897e53b6c305065ee1f2ba2e13a2af95",
+      "marketColorKeys": 47410,
+      "sharedKeyExtraRows": 112,
+      "brandStyleKeys": 35860,
+      "brandMarketStyleKeys": 43362,
+      "variantsByBrand": {
+        "uniqlo": 6445,
+        "hm": 41077
+      },
+      "categoryCount": 23,
+      "mode": "apply",
+      "normalizedCollectionSizes": {
+        "garment_variants_zenodo_v1": {
+          "documents": 47522,
+          "bsonBytes": 115179865
+        },
+        "garment_variants_normalized_v1": {
+          "documents": 47410,
+          "bsonBytes": 41586379
+        }
+      },
+      "database": "waldorf",
+      "collections": {
+        "garment_variants_zenodo_v1": {
+          "expected": 47522,
+          "actual": 47522,
+          "inserted": 47522,
+          "indexes": [
+            "_id_",
+            "sourceLine_1"
+          ],
+          "matchingSourceDocuments": 47522
+        },
+        "garment_variants_normalized_v1": {
+          "expected": 47410,
+          "actual": 47410,
+          "inserted": 47410,
+          "indexes": [
+            "_id_",
+            "market_1_brand_1_parentProductId_1"
+          ],
+          "matchingSourceDocuments": 47410
+        }
+      },
+      "logicalStorageBytes": 214909430
+    },
+    "zenodoVerify": {
+      "sourceRows": 47522,
+      "sha256": "099197f5420d1900f967562b7f6f4628ad6bc5cdf5a1dc78c5bc5ea8729d83cb",
+      "publisherMd5": "897e53b6c305065ee1f2ba2e13a2af95",
+      "marketColorKeys": 47410,
+      "sharedKeyExtraRows": 112,
+      "brandStyleKeys": 35860,
+      "brandMarketStyleKeys": 43362,
+      "variantsByBrand": {
+        "uniqlo": 6445,
+        "hm": 41077
+      },
+      "categoryCount": 23,
+      "mode": "verify",
+      "sourceCollectionSizes": {
+        "garment_variants_zenodo_v1": {
+          "documents": 47522,
+          "bsonBytes": 115179865
+        },
+        "garment_variants_normalized_v1": {
+          "documents": 47410,
+          "bsonBytes": 41586379
+        }
+      },
+      "database": "waldorf",
+      "collections": {
+        "garment_variants_zenodo_v1": {
+          "expected": 47522,
+          "actual": 47522,
+          "inserted": 0,
+          "indexes": [
+            "_id_",
+            "sourceLine_1"
+          ],
+          "matchingSourceDocuments": 47522
+        },
+        "garment_variants_normalized_v1": {
+          "expected": 47410,
+          "actual": 47410,
+          "inserted": 0,
+          "indexes": [
+            "_id_",
+            "market_1_brand_1_parentProductId_1"
+          ],
+          "matchingSourceDocuments": 47410
+        }
+      },
+      "logicalStorageBytes": 224215133
+    },
+    "knittingApply": {
+      "sourceRows": 12569,
+      "sourceColumns": 38,
+      "fileSha256": {
+        "knitting_dataset.csv": "6fdf972d3ee4027502d357fa84a8152a77b7b6f02aa3f37982450e860ec7a999",
+        "raw_data_production_reports_20222.xlsx": "52a886f5eb01d5c114d56dcc54fa0698cfb82a73563536bbff2c93ffed9f2f7f"
+      },
+      "normalizedSamples": 12563,
+      "identicalSourceRows": 6,
+      "reportedCompositionPercentages": 0,
+      "unparsedFabricDiameter1": 123,
+      "unparsedFabricDiameter2": 124,
+      "mode": "apply",
+      "normalizedCollectionSizes": {
+        "knitting_rows_mendeley_v1": {
+          "documents": 12569,
+          "bsonBytes": 15962208
+        },
+        "knitting_samples_normalized_v1": {
+          "documents": 12563,
+          "bsonBytes": 8664724
+        }
+      },
+      "database": "waldorf",
+      "collections": {
+        "knitting_rows_mendeley_v1": {
+          "expected": 12569,
+          "actual": 12569,
+          "inserted": 12569,
+          "indexes": [
+            "_id_",
+            "sourceRow_1"
+          ],
+          "matchingSourceDocuments": 12569
+        },
+        "knitting_samples_normalized_v1": {
+          "expected": 12563,
+          "actual": 12563,
+          "inserted": 12563,
+          "indexes": [
+            "_id_",
+            "construction_1_gsm_1",
+            "fiberIds_1_gsm_1"
+          ],
+          "matchingSourceDocuments": 12563
+        }
+      },
+      "logicalStorageBytes": 31927497,
+      "worksheetDeclaredBounds": [
+        {
+          "rowsIncludingHeaders": 1048576,
+          "columns": 21
+        }
+      ]
+    },
+    "knittingRepeat": {
+      "sourceRows": 12569,
+      "sourceColumns": 38,
+      "fileSha256": {
+        "knitting_dataset.csv": "6fdf972d3ee4027502d357fa84a8152a77b7b6f02aa3f37982450e860ec7a999",
+        "raw_data_production_reports_20222.xlsx": "52a886f5eb01d5c114d56dcc54fa0698cfb82a73563536bbff2c93ffed9f2f7f"
+      },
+      "workbookSheets": [
+        {
+          "populatedRowsIncludingHeaders": 12570,
+          "columns": 21
+        }
+      ],
+      "normalizedSamples": 12563,
+      "identicalSourceRows": 6,
+      "reportedCompositionPercentages": 0,
+      "unparsedFabricDiameter1": 123,
+      "unparsedFabricDiameter2": 124,
+      "mode": "apply",
+      "sourceCollectionSizes": {
+        "knitting_rows_mendeley_v1": {
+          "documents": 12569,
+          "bsonBytes": 15962208
+        },
+        "knitting_samples_normalized_v1": {
+          "documents": 12563,
+          "bsonBytes": 8664724
+        }
+      },
+      "database": "waldorf",
+      "collections": {
+        "knitting_rows_mendeley_v1": {
+          "expected": 12569,
+          "actual": 12569,
+          "inserted": 0,
+          "indexes": [
+            "_id_",
+            "sourceRow_1"
+          ],
+          "matchingSourceDocuments": 12569
+        },
+        "knitting_samples_normalized_v1": {
+          "expected": 12563,
+          "actual": 12563,
+          "inserted": 0,
+          "indexes": [
+            "_id_",
+            "construction_1_gsm_1",
+            "fiberIds_1_gsm_1"
+          ],
+          "matchingSourceDocuments": 12563
+        }
+      },
+      "logicalStorageBytes": 156247593
+    },
+    "knittingWorkbookApply": {
+      "workbookDataRows": 12569,
+      "workbookColumns": 21,
+      "sourceFileSha256": "52a886f5eb01d5c114d56dcc54fa0698cfb82a73563536bbff2c93ffed9f2f7f",
+      "csvRowReconciliation": {
+        "verifiedPercentages": 10230,
+        "noUnambiguousCompletePercentages": 2283,
+        "anchorMismatch": 50,
+        "conflictingWorkbookLabels": 6
+      },
+      "normalizedSamplesWithPercentages": 10224,
+      "normalizedSamplesWithoutVerifiedPercentages": 2339,
+      "mode": "apply",
+      "sourceCollectionSizes": {
+        "knitting_workbook_mendeley_v1": {
+          "documents": 12569,
+          "bsonBytes": 11528020
+        },
+        "knitting_compositions_mendeley_v1": {
+          "documents": 10224,
+          "bsonBytes": 2969876
+        }
+      },
+      "database": "waldorf",
+      "collections": {
+        "knitting_workbook_mendeley_v1": {
+          "expected": 12569,
+          "actual": 12569,
+          "inserted": 12569,
+          "indexes": [
+            "_id_",
+            "worksheetRow_1"
+          ],
+          "matchingSourceDocuments": 12569
+        },
+        "knitting_compositions_mendeley_v1": {
+          "expected": 10224,
+          "actual": 10224,
+          "inserted": 10224,
+          "indexes": [
+            "_id_",
+            "compositionPercentages.fiberId_1"
+          ],
+          "matchingSourceDocuments": 10224
+        }
+      },
+      "logicalStorageBytes": 220077887
+    },
+    "knittingWorkbookVerify": {
+      "workbookDataRows": 12569,
+      "workbookColumns": 21,
+      "sourceFileSha256": "52a886f5eb01d5c114d56dcc54fa0698cfb82a73563536bbff2c93ffed9f2f7f",
+      "csvRowReconciliation": {
+        "verifiedPercentages": 10230,
+        "noUnambiguousCompletePercentages": 2283,
+        "anchorMismatch": 50,
+        "conflictingWorkbookLabels": 6
+      },
+      "normalizedSamplesWithPercentages": 10224,
+      "normalizedSamplesWithoutVerifiedPercentages": 2339,
+      "mode": "verify",
+      "sourceCollectionSizes": {
+        "knitting_workbook_mendeley_v1": {
+          "documents": 12569,
+          "bsonBytes": 11528020
+        },
+        "knitting_compositions_mendeley_v1": {
+          "documents": 10224,
+          "bsonBytes": 2969876
+        }
+      },
+      "database": "waldorf",
+      "collections": {
+        "knitting_workbook_mendeley_v1": {
+          "expected": 12569,
+          "actual": 12569,
+          "inserted": 0,
+          "indexes": [
+            "_id_",
+            "worksheetRow_1"
+          ],
+          "matchingSourceDocuments": 12569
+        },
+        "knitting_compositions_mendeley_v1": {
+          "expected": 10224,
+          "actual": 10224,
+          "inserted": 0,
+          "indexes": [
+            "_id_",
+            "compositionPercentages.fiberId_1"
+          ],
+          "matchingSourceDocuments": 10224
+        }
+      },
+      "logicalStorageBytes": 222620929
+    },
+    "zaraApply": {
+      "datasetDescriptionItems": 277,
+      "itemsInPublishedCsv": 276,
+      "compositionRows": 457,
+      "itemsWithExteriorComposition": 236,
+      "publicDisplayAllowed": false,
+      "before": 215,
+      "missingIds": [
+        "zara-research:100001",
+        "zara-research:100005",
+        "zara-research:100008",
+        "zara-research:100010",
+        "zara-research:100012",
+        "zara-research:100013",
+        "zara-research:100016",
+        "zara-research:100020",
+        "zara-research:100023",
+        "zara-research:100025",
+        "zara-research:100042",
+        "zara-research:100043",
+        "zara-research:100049",
+        "zara-research:200006",
+        "zara-research:200025",
+        "zara-research:200033",
+        "zara-research:200034",
+        "zara-research:200036",
+        "zara-research:200038",
+        "zara-research:200039",
+        "zara-research:200052",
+        "zara-research:200054",
+        "zara-research:300005",
+        "zara-research:300006",
+        "zara-research:300007",
+        "zara-research:300008",
+        "zara-research:300009",
+        "zara-research:300011",
+        "zara-research:300018",
+        "zara-research:300019",
+        "zara-research:300020",
+        "zara-research:300031",
+        "zara-research:300033",
+        "zara-research:300041",
+        "zara-research:300042",
+        "zara-research:300043",
+        "zara-research:300044",
+        "zara-research:300055",
+        "zara-research:300056",
+        "zara-research:300058",
+        "zara-research:400003",
+        "zara-research:400004",
+        "zara-research:400017",
+        "zara-research:400018",
+        "zara-research:500002",
+        "zara-research:500004",
+        "zara-research:500005",
+        "zara-research:500007",
+        "zara-research:500008",
+        "zara-research:500009",
+        "zara-research:500010",
+        "zara-research:500011",
+        "zara-research:500013",
+        "zara-research:500014",
+        "zara-research:500015",
+        "zara-research:500017",
+        "zara-research:500018",
+        "zara-research:500019",
+        "zara-research:500020",
+        "zara-research:500022",
+        "zara-research:500028"
+      ],
+      "actual": 276,
+      "stillMissing": 0,
+      "indexes": [
+        "_id_",
+        "sourceDataset_1_productId_1"
+      ]
+    },
+    "zaraVerify": {
+      "datasetDescriptionItems": 277,
+      "itemsInPublishedCsv": 276,
+      "compositionRows": 457,
+      "itemsWithExteriorComposition": 236,
+      "publicDisplayAllowed": false,
+      "before": 276,
+      "missingIds": [],
+      "actual": 276,
+      "stillMissing": 0,
+      "componentMismatchIds": [],
+      "indexes": [
+        "_id_",
+        "sourceDataset_1_productId_1"
+      ]
+    },
+    "scentoExisting": {
+      "sourceRevision": "086769ecf1add770ea6646bd4d88d39f0e7cddeb",
+      "collections": {
+        "perfumes_scento_v1": {
+          "source": 1479,
+          "atlas": 1479,
+          "missingIds": [],
+          "unexpectedIds": [],
+          "duplicates": 0,
+          "withoutCcBy40": 0
+        },
+        "perfume_notes_scento_v1": {
+          "source": 420,
+          "atlas": 420,
+          "missingIds": [],
+          "unexpectedIds": [],
+          "duplicates": 0,
+          "withoutCcBy40": 0
+        },
+        "perfume_houses_scento_v1": {
+          "source": 160,
+          "atlas": 160,
+          "missingIds": [],
+          "unexpectedIds": [],
+          "duplicates": 0,
+          "withoutCcBy40": 0
+        }
+      },
+      "sourceUnknownHouseIds": 0,
+      "atlasUnknownHouseIds": 0,
+      "sourceUnmappedNoteNames": 0,
+      "observedFibers": 21,
+      "observedFibersWithVerifiedProperties": 0
+    },
+    "scentoActivation": {
+      "perfumes": 1479,
+      "notes": 420,
+      "datasetSha256": "695d9e7b5a61bb482ab84e04ae82806ca684bd26fab95b2c8e2931b6d561dfe2",
+      "fileHash": "0428e06bb2797bc29ec0da0170d4532f036537722d1bb1867c348e6317662a3f",
+      "attribution": "Scento — https://www.scento.com/perfume-database",
+      "source": "https://github.com/Scento-com/perfume-dataset",
+      "reconciliation": {
+        "rawPerfumes": 1479,
+        "rawMaterials": 420,
+        "eligiblePerfumes": 1479,
+        "eligibleNotes": 420,
+        "missingPyramid": 91,
+        "rejected": {}
+      },
+      "jobId": "222503b63c47d25640c47490da0060b06edfc83cb2dc96edda5cfe24c271c57a",
+      "reused": false,
+      "actualPerfumes": 1479,
+      "actualNotes": 420,
+      "danglingReferences": 0,
+      "testedPerfumeId": "loewe-001-man",
+      "libraryFibers": 14,
+      "librarySamples": 20
+    },
+    "scentoRepeat": {
+      "perfumes": 1479,
+      "notes": 420,
+      "datasetSha256": "695d9e7b5a61bb482ab84e04ae82806ca684bd26fab95b2c8e2931b6d561dfe2",
+      "fileHash": "0428e06bb2797bc29ec0da0170d4532f036537722d1bb1867c348e6317662a3f",
+      "attribution": "Scento — https://www.scento.com/perfume-database",
+      "source": "https://github.com/Scento-com/perfume-dataset",
+      "reconciliation": {
+        "rawPerfumes": 1479,
+        "rawMaterials": 420,
+        "eligiblePerfumes": 1479,
+        "eligibleNotes": 420,
+        "missingPyramid": 91,
+        "rejected": {}
+      },
+      "jobId": "222503b63c47d25640c47490da0060b06edfc83cb2dc96edda5cfe24c271c57a",
+      "reused": true,
+      "actualPerfumes": 1479,
+      "actualNotes": 420,
+      "danglingReferences": 0,
+      "testedPerfumeId": "loewe-001-man",
+      "libraryFibers": 14,
+      "librarySamples": 20
+    }
+  },
+  "sourceRelationships": {
+    "zenodoVariantArchive": {
+      "sourceRows": 47522,
+      "linkedRows": 47522,
+      "unlinkedRows": 0,
+      "duplicateLinks": 0,
+      "danglingLinks": 0
+    },
+    "knittingCsvArchive": {
+      "sourceRows": 12569,
+      "linkedRows": 12569,
+      "unlinkedRows": 0,
+      "duplicateLinks": 0,
+      "danglingLinks": 0
+    },
+    "knittingWorkbookComposition": {
+      "sourceRows": 12569,
+      "linkedRows": 10230,
+      "unlinkedRows": 2339,
+      "duplicateLinks": 0,
+      "danglingLinks": 0
+    },
+    "knittingSamplesWithoutVerifiedPercentages": 2339,
+    "legacyKnitting": {
+      "legacySamples": 30,
+      "matchingCsvRecordsByOffset": {
+        "-1": 1,
+        "0": 30,
+        "1": 4
+      }
+    }
+  },
+  "gatewayPilot": {
+    "release": {
+      "measuredAt": "2026-12-09T11:45:42.157Z",
+      "thresholdsMet": false,
+      "targets": {
+        "products": 1000,
+        "brands": 3,
+        "categories": 6,
+        "fibers": 8,
+        "libraryFibers": 12,
+        "samples": 20
+      },
+      "counts": {
+        "products": 3000,
+        "brands": 1,
+        "categories": 22,
+        "fibers": 11,
+        "libraryFibers": 14,
+        "samples": 20
+      },
+      "products": {
+        "visible": 3000,
+        "incomplete": 0,
+        "home": 0,
+        "unverified": 0,
+        "duplicateCanonical": 0,
+        "dataVersions": [
+          "10.5281/zenodo.20006389-v1.0.0"
+        ],
+        "canonicalIdsSha256": "e25d1765a221fdb8c67877b42d17f5b875d85f6a9f836fa737f12d745fd65adb",
+        "brands": {
+          "h&m": 3000
+        },
+        "categories": {
+          "bras_lingerie": 58,
+          "dresses": 164,
+          "jeans": 203,
+          "joggers": 179,
+          "jumpsuits_overalls": 31,
+          "leggings": 142,
+          "outerwear_coat": 21,
+          "outerwear_gilet": 19,
+          "outerwear_jacket": 156,
+          "shirt_blouse": 137,
+          "shorts": 136,
+          "skirts": 10,
+          "sleepwear_homewear": 28,
+          "socks_hosiery": 194,
+          "sweater_cardigan": 295,
+          "sweatshirt_hoodie": 193,
+          "swimwear": 49,
+          "tank_camisole_vest": 44,
+          "top_generic": 6,
+          "trousers": 150,
+          "tshirt_polo": 558,
+          "underwear_bottoms": 227
+        },
+        "fibers": {
+          "acrylic": 95,
+          "cotton": 2149,
+          "elastane": 1203,
+          "linen": 30,
+          "lyocell": 2,
+          "modal": 5,
+          "nylon": 368,
+          "polyester": 1260,
+          "silk": 3,
+          "viscose": 175,
+          "wool": 75
+        }
+      },
+      "textiles": {
+        "version": "verified-v1",
+        "attributedFibers": 14,
+        "uniqueSampleSources": 20
+      },
+      "fragrance": {
+        "version": "086769ecf1add770ea6646bd4d88d39f0e7cddeb",
+        "fileHash": "0428e06bb2797bc29ec0da0170d4532f036537722d1bb1867c348e6317662a3f",
+        "sourceHash": "695d9e7b5a61bb482ab84e04ae82806ca684bd26fab95b2c8e2931b6d561dfe2",
+        "license": "CC BY 4.0",
+        "attribution": "Scento — https://www.scento.com/perfume-database",
+        "perfumes": 1479,
+        "notes": 420,
+        "imported": {
+          "perfumes": 1479,
+          "notes": 420
+        },
+        "reconciliation": {
+          "rawPerfumes": 1479,
+          "rawMaterials": 420,
+          "eligiblePerfumes": 1479,
+          "eligibleNotes": 420,
+          "missingPyramid": 91,
+          "rejected": {}
+        },
+        "reconciled": true
+      },
+      "sources": [
+        {
+          "provider": "Zenodo",
+          "version": "10.5281/zenodo.20006389-v1.0.0",
+          "fileHash": "d01f9040ae447b09a9495232c7e498259b027ae6798a3da8989a96955c1cd26c",
+          "importedAt": "2026-12-09T11:45:39.011Z",
+          "rightsReference": "CC BY 4.0 (Li & Walther, doi:10.5281/zenodo.20006389)",
+          "attribution": "Kai Li and Grit Walther (2026), https://zenodo.org/records/20006389, CC BY 4.0. Historical main fabrics normalized and grouped by retailer style and market.",
+          "storage": "persistent"
+        }
+      ],
+      "jobs": [
+        {
+          "_id": {
+            "catalogue": "fragrance",
+            "status": "completed"
+          },
+          "count": 1,
+          "rejected": 0,
+          "duplicateRows": 0,
+          "previouslySeen": 0
+        },
+        {
+          "_id": {
+            "catalogue": "products",
+            "status": "completed"
+          },
+          "count": 12,
+          "rejected": 0,
+          "duplicateRows": 0,
+          "previouslySeen": 0
+        }
+      ]
+    },
+    "matching": {
+      "AU": {
+        "total": 3000,
+        "returned": 1,
+        "milliseconds": 102,
+        "candidates": 3000,
+        "matched": 3,
+        "query": {
+          "nReturned": 20,
+          "executionTimeMillis": 1,
+          "totalKeysExamined": 20,
+          "totalDocsExamined": 20,
+          "stages": [
+            "LIMIT",
+            "FETCH",
+            "IXSCAN"
+          ],
+          "indexes": [
+            "product_archive_market_v4"
+          ]
+        }
+      },
+      "GB": {
+        "total": 0,
+        "returned": 0,
+        "milliseconds": 56,
+        "candidates": 0,
+        "matched": 0,
+        "query": {
+          "nReturned": 0,
+          "executionTimeMillis": 0,
+          "totalKeysExamined": 0,
+          "totalDocsExamined": 0,
+          "stages": [
+            "LIMIT",
+            "FETCH",
+            "IXSCAN"
+          ],
+          "indexes": [
+            "product_archive_market_v4"
+          ]
+        }
+      }
+    },
+    "providerRequests": 0
+  },
+  "localVerification": [
+    {
+      "command": "npm.cmd run check",
+      "passed": true,
+      "unitIntegrationTests": 22,
+      "contractTests": 3,
+      "lint": true,
+      "build": true,
+      "rerunAfterReleaseIndex": true
+    },
+    {
+      "command": "npm.cmd run test:e2e -- --trace off",
+      "passed": true,
+      "edgeScenarios": 6,
+      "isolated": true
+    },
+    {
+      "command": "git diff --check",
+      "passed": true
+    }
+  ],
+  "finalVerificationRecordedAt": "2026-12-09T15:08:27+03:00",
+  "after": {
+    "database": "waldorf",
+    "logicalStorageBytes": 297046577,
+    "freeStorageLimitBytes": 500000000,
+    "freeStorageRemainingBytes": 202953423,
+    "collections": {
+      "aiCache": {
+        "count": 0,
+        "indexes": [
+          "_id_",
+          "expiresAt_1"
+        ]
+      },
+      "aiRuns": {
+        "count": 0,
+        "indexes": [
+          "_id_",
+          "expiresAt_1"
+        ]
+      },
+      "catalogueMetadata": {
+        "count": 2,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "fabric_samples_knitting_v1": {
+        "count": 30,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "fashion_products_zara_research_v1": {
+        "count": 276,
+        "indexes": [
+          "_id_",
+          "sourceDataset_1_productId_1"
+        ]
+      },
+      "fashion_products_zenodo_v1": {
+        "count": 2240,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "fiber_library_observed_v1": {
+        "count": 21,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "fragranceNotes": {
+        "count": 420,
+        "indexes": [
+          "_id_",
+          "datasetVersion_1_row.family_1_row.name_1__id_1",
+          "datasetVersion_1_row.id_1"
+        ]
+      },
+      "garment_variants_normalized_v1": {
+        "count": 47410,
+        "indexes": [
+          "_id_",
+          "market_1_brand_1_parentProductId_1"
+        ]
+      },
+      "garment_variants_zenodo_v1": {
+        "count": 47522,
+        "indexes": [
+          "_id_",
+          "sourceLine_1"
+        ]
+      },
+      "importJobs": {
+        "count": 160,
+        "indexes": [
+          "_id_",
+          "catalogue_1_createdAt_-1",
+          "expiresAt_1"
+        ]
+      },
+      "knitting_compositions_mendeley_v1": {
+        "count": 10224,
+        "indexes": [
+          "_id_",
+          "compositionPercentages.fiberId_1"
+        ]
+      },
+      "knitting_rows_mendeley_v1": {
+        "count": 12569,
+        "indexes": [
+          "_id_",
+          "sourceRow_1"
+        ]
+      },
+      "knitting_samples_normalized_v1": {
+        "count": 12563,
+        "indexes": [
+          "_id_",
+          "construction_1_gsm_1",
+          "fiberIds_1_gsm_1"
+        ]
+      },
+      "knitting_workbook_mendeley_v1": {
+        "count": 12569,
+        "indexes": [
+          "_id_",
+          "worksheetRow_1"
+        ]
+      },
+      "perfume_houses_scento_v1": {
+        "count": 160,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "perfume_notes_scento_v1": {
+        "count": 420,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "perfumes": {
+        "count": 1479,
+        "indexes": [
+          "_id_",
+          "datasetVersion_1_row.house_1_row.name_1__id_1",
+          "datasetVersion_1_row.id_1"
+        ]
+      },
+      "perfumes_scento_v1": {
+        "count": 1479,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "products": {
+        "count": 39666,
+        "indexes": [
+          "_id_",
+          "canonical_product_market_v4",
+          "catalogue_identity_v3",
+          "expiresAt_1",
+          "market_1_brand_1_category_1",
+          "market_1_currency_1_price_1",
+          "market_1_garmentParts.composition.fiberId_1",
+          "market_1_url_1",
+          "product_archive_market_v4",
+          "product_archive_release_v4"
+        ]
+      },
+      "productsnapshots": {
+        "count": 0,
+        "indexes": [
+          "_id_",
+          "expiresAt_1",
+          "productId_1_fetchedAt_-1"
+        ]
+      },
+      "providerUsage": {
+        "count": 0,
+        "indexes": [
+          "_id_",
+          "expiresAt_1"
+        ]
+      },
+      "textilelibraries": {
+        "count": 1,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "weatherCache": {
+        "count": 0,
+        "indexes": [
+          "_id_",
+          "expiresAt_1"
+        ]
+      }
+    },
+    "relationships": {
+      "zenodoVariantArchive": {
+        "sourceRows": 47522,
+        "linkedRows": 47522,
+        "unlinkedRows": 0,
+        "duplicateLinks": 0,
+        "danglingLinks": 0
+      },
+      "knittingCsvArchive": {
+        "sourceRows": 12569,
+        "linkedRows": 12569,
+        "unlinkedRows": 0,
+        "duplicateLinks": 0,
+        "danglingLinks": 0
+      },
+      "knittingWorkbookComposition": {
+        "sourceRows": 12569,
+        "linkedRows": 10230,
+        "unlinkedRows": 2339,
+        "duplicateLinks": 0,
+        "danglingLinks": 0
+      },
+      "knittingSamplesWithoutVerifiedPercentages": 2339,
+      "legacyKnitting": {
+        "legacySamples": 30,
+        "matchingCsvRecordsByOffset": {
+          "-1": 1,
+          "0": 30,
+          "1": 4
+        }
+      }
+    },
+    "zenodoProductFields": {
+      "documents": 39666,
+      "missingRequired": {
+        "brand": 0,
+        "market": 0,
+        "externalId": 0,
+        "name": 0,
+        "category": 0,
+        "url": 0,
+        "garmentParts": 0,
+        "canonicalKey": 0,
+        "identityEvidence": 0,
+        "shellEvidence": 0,
+        "source.license": 0,
+        "source.fetchedAt": 0,
+        "attribution": 0
+      },
+      "unknownOptional": {
+        "price": 39666,
+        "currency": 39666,
+        "stock": 39666,
+        "imageUrl": 39666,
+        "pattern": 39666,
+        "structure": 39666,
+        "colorHex": 39666,
+        "intendedUse": 39666
+      }
+    },
+    "documents": 189211,
+    "collectionCount": 24
+  },
+  "gatewayFinal": {
+    "release": {
+      "measuredAt": "2026-12-09T12:05:45.903Z",
+      "thresholdsMet": false,
+      "targets": {
+        "products": 1000,
+        "brands": 3,
+        "categories": 6,
+        "fibers": 8,
+        "libraryFibers": 12,
+        "samples": 20
+      },
+      "counts": {
+        "products": 32800,
+        "brands": 2,
+        "categories": 22,
+        "fibers": 12,
+        "libraryFibers": 14,
+        "samples": 20
+      },
+      "products": {
+        "visible": 39666,
+        "incomplete": 0,
+        "home": 0,
+        "unverified": 0,
+        "duplicateCanonical": 6866,
+        "dataVersions": [
+          "10.5281/zenodo.20006389-v1.0.0"
+        ],
+        "canonicalIdsSha256": "a87a017ce32342cec1caa90c5fdd0e5871f83c093c1ad4a22e549526650ae7f4",
+        "brands": {
+          "h&m": 31282,
+          "uniqlo": 1518
+        },
+        "categories": {
+          "bras_lingerie": 469,
+          "dresses": 3576,
+          "jeans": 1746,
+          "joggers": 829,
+          "jumpsuits_overalls": 295,
+          "leggings": 742,
+          "outerwear_coat": 345,
+          "outerwear_gilet": 376,
+          "outerwear_jacket": 2193,
+          "shirt_blouse": 2999,
+          "shorts": 1268,
+          "skirts": 1274,
+          "sleepwear_homewear": 910,
+          "socks_hosiery": 901,
+          "sweater_cardigan": 2938,
+          "sweatshirt_hoodie": 1470,
+          "swimwear": 1065,
+          "tank_camisole_vest": 709,
+          "top_generic": 717,
+          "trousers": 2893,
+          "tshirt_polo": 3905,
+          "underwear_bottoms": 1180
+        },
+        "fibers": {
+          "acrylic": 1490,
+          "cotton": 18080,
+          "elastane": 11570,
+          "linen": 1243,
+          "lyocell": 748,
+          "modal": 167,
+          "nylon": 4904,
+          "polyester": 14252,
+          "ramie": 8,
+          "silk": 85,
+          "viscose": 4945,
+          "wool": 2029
+        }
+      },
+      "textiles": {
+        "version": "verified-v1",
+        "attributedFibers": 14,
+        "uniqueSampleSources": 20
+      },
+      "fragrance": {
+        "version": "086769ecf1add770ea6646bd4d88d39f0e7cddeb",
+        "fileHash": "0428e06bb2797bc29ec0da0170d4532f036537722d1bb1867c348e6317662a3f",
+        "sourceHash": "695d9e7b5a61bb482ab84e04ae82806ca684bd26fab95b2c8e2931b6d561dfe2",
+        "license": "CC BY 4.0",
+        "attribution": "Scento — https://www.scento.com/perfume-database",
+        "perfumes": 1479,
+        "notes": 420,
+        "imported": {
+          "perfumes": 1479,
+          "notes": 420
+        },
+        "reconciliation": {
+          "rawPerfumes": 1479,
+          "rawMaterials": 420,
+          "eligiblePerfumes": 1479,
+          "eligibleNotes": 420,
+          "missingPyramid": 91,
+          "rejected": {}
+        },
+        "reconciled": true
+      },
+      "sources": [
+        {
+          "provider": "Zenodo",
+          "version": "10.5281/zenodo.20006389-v1.0.0",
+          "fileHash": "33b83d5c67db89a1a793290980e3df3d1882b5d5b186ee2882ba1c84b1aa61c8",
+          "importedAt": "2026-12-09T12:02:40.963Z",
+          "rightsReference": "CC BY 4.0 (Li & Walther, doi:10.5281/zenodo.20006389)",
+          "attribution": "Kai Li and Grit Walther (2026), https://zenodo.org/records/20006389, CC BY 4.0. Historical main fabrics normalized and grouped by retailer style and market.",
+          "storage": "persistent"
+        }
+      ],
+      "jobs": [
+        {
+          "_id": {
+            "catalogue": "fragrance",
+            "status": "completed"
+          },
+          "count": 1,
+          "rejected": 0,
+          "duplicateRows": 0,
+          "previouslySeen": 0
+        },
+        {
+          "_id": {
+            "catalogue": "products",
+            "status": "completed"
+          },
+          "count": 159,
+          "rejected": 0,
+          "duplicateRows": 0,
+          "previouslySeen": 0
+        }
+      ]
+    },
+    "matching": {
+      "AU": {
+        "total": 14000,
+        "returned": 1,
+        "milliseconds": 184,
+        "candidates": 14000,
+        "matched": 3,
+        "query": {
+          "nReturned": 20,
+          "executionTimeMillis": 1,
+          "totalKeysExamined": 20,
+          "totalDocsExamined": 20,
+          "stages": [
+            "LIMIT",
+            "FETCH",
+            "IXSCAN"
+          ],
+          "indexes": [
+            "product_archive_market_v4"
+          ]
+        }
+      },
+      "GB": {
+        "total": 25666,
+        "returned": 1,
+        "milliseconds": 265,
+        "candidates": 25666,
+        "matched": 3,
+        "query": {
+          "nReturned": 20,
+          "executionTimeMillis": 1,
+          "totalKeysExamined": 20,
+          "totalDocsExamined": 20,
+          "stages": [
+            "LIMIT",
+            "FETCH",
+            "IXSCAN"
+          ],
+          "indexes": [
+            "product_archive_market_v4"
+          ]
+        }
+      }
+    },
+    "providerRequests": 0
+  },
+  "fashionBatches": {
+    "completed": 159,
+    "reconciledProductDocuments": 39666,
+    "range55To107": {
+      "archiveCount": 47522,
+      "normalizedCount": 47410,
+      "receivedStyles": 43362,
+      "eligibleMarketStyles": 39666,
+      "excluded": {
+        "missingOrUnverifiedMainFabric": 2468,
+        "garmentSet": 1182,
+        "variantCompositionConflict": 45,
+        "variantCategoryConflict": 1
+      },
+      "excludedByGateway": 0,
+      "staged": 53,
+      "batches": 159,
+      "skippedBatches": 106,
+      "appliedBatches": 53,
+      "reusedBatches": 0,
+      "actualZenodoProducts": 39666
+    },
+    "range108To159": {
+      "archiveCount": 47522,
+      "normalizedCount": 47410,
+      "receivedStyles": 43362,
+      "eligibleMarketStyles": 39666,
+      "excluded": {
+        "missingOrUnverifiedMainFabric": 2468,
+        "garmentSet": 1182,
+        "variantCompositionConflict": 45,
+        "variantCategoryConflict": 1
+      },
+      "excludedByGateway": 0,
+      "staged": 52,
+      "batches": 159,
+      "skippedBatches": 107,
+      "appliedBatches": 52,
+      "reusedBatches": 0,
+      "actualZenodoProducts": 38416
+    },
+    "firstBatchReplay": {
+      "archiveCount": 47522,
+      "normalizedCount": 47410,
+      "receivedStyles": 43362,
+      "eligibleMarketStyles": 39666,
+      "excluded": {
+        "missingOrUnverifiedMainFabric": 2468,
+        "garmentSet": 1182,
+        "variantCompositionConflict": 45,
+        "variantCategoryConflict": 1
+      },
+      "excludedByGateway": 0,
+      "staged": 1,
+      "batches": 159,
+      "skippedBatches": 158,
+      "appliedBatches": 0,
+      "reusedBatches": 1,
+      "actualZenodoProducts": 14500
+    },
+    "fullOperatorRun": {
+      "archiveCount": 47522,
+      "normalizedCount": 47410,
+      "receivedStyles": 43362,
+      "eligibleMarketStyles": 39666,
+      "excluded": {
+        "missingOrUnverifiedMainFabric": 2468,
+        "garmentSet": 1182,
+        "variantCompositionConflict": 45,
+        "variantCategoryConflict": 1
+      },
+      "excludedByGateway": 0,
+      "staged": 159,
+      "batches": 159,
+      "appliedBatches": 54,
+      "reusedBatches": 105,
+      "actualZenodoProducts": 39666
+    }
+  },
+  "releaseSortIndex": {
+    "name": "product_archive_release_v4",
+    "keys": {
+      "source.fetchedAt": -1,
+      "_id": 1
+    },
+    "previousAtlasErrorCode": 292,
+    "winningPlan": {
+      "stages": [
+        "FETCH",
+        "IXSCAN",
+        "PROJECTION_SIMPLE"
+      ],
+      "indexes": [
+        "product_archive_release_v4"
+      ]
+    }
+  },
+  "productionAcceptance": {
+    "passed": false,
+    "missingDataGate": "A third eligible brand"
+  },
+  "localSourceSha256": {
+    "scripts/seed/import-atlas.py": "48771077a82cac567b97d8c819fc7afad6f79a488dc7e56434e3ed3e4665b2bd",
+    "scripts/seed/activate-atlas-catalogue.js": "154e3f17447ee2c0129fbc126053235586409a02e2bc089636189cae16c5de83",
+    "scripts/seed/fetch-atlas-sources.ps1": "d54cc6de944bca83fb6f6d7f2f852bb0e076a6fb05fccbf1ddb54b458ee9592d",
+    "scripts/seed/requirements-atlas.txt": "ba6d067202cd99654ac680a4b833d1c361fd4c74893ae1dd38f58786516101cd",
+    "server/src/modules/discovery/models/product.js": "9eb23eb6a749ad606523ccd51288b34e80d0f197ffa947d08cb1b471bfb72bc5"
+  }
+}

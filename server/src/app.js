@@ -45,7 +45,7 @@ export function createApp(settings = config()) {
     }
     next()
   })
-  app.use('/api/v1/dorota', express.json({ limit: '3mb' }))
+  app.use(['/api/v1/dorota', '/api/v1/catalog/import'], express.json({ limit: '3mb' }))
   app.use('/api/v1', express.json({ limit: '256kb' }))
   app.get('/api/v1/health', async (_req, res) => {
     try {

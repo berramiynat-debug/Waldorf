@@ -21,7 +21,11 @@
     "build": "npm run build -w @waldorf/client",
     "check": "npm run lint && npm test && npm run build && npm run test:contracts",
     "test:e2e": "playwright test",
-    "smoke:live": "node --env-file-if-exists=server/.env scripts/smoke/live.js"
+    "smoke:live": "node --env-file-if-exists=server/.env scripts/smoke/live.js",
+    "smoke:catalogue": "node --env-file-if-exists=server/.env scripts/smoke/catalogue.js",
+    "import:catalog": "node --env-file-if-exists=server/.env scripts/seed/catalog.js",
+    "migrate:data": "node --env-file-if-exists=server/.env scripts/seed/migrate-data.js",
+    "db:complete": "node --env-file-if-exists=server/.env scripts/seed/complete-atlas.js"
   },
   "devDependencies": {
     "@eslint/js": "9.39.1",

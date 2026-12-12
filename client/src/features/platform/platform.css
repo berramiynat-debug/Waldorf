@@ -1,0 +1,12 @@
+.wardrobe-item { border: 1px solid #681f3566; background: #d5b3bd; color: var(--ink); padding: 1rem; border-top: 3px double var(--bordeaux); }
+.wardrobe-item .actions { gap: .5rem; }
+.slot-control { display: grid; gap: .5rem; padding: .7rem; border: 1px solid var(--bordeaux); }
+.curtain { background: repeating-linear-gradient(90deg, #681F35, #7D3249 8%, #681F35 16%); color: var(--light); padding-block: 3rem; }
+.curtain-opening { opacity: .15; transition: opacity var(--motion-ceremony) var(--ease-waldorf); }
+.mannequin { display: grid; gap: .5rem; justify-items: center; padding: .5rem; border: 1px solid var(--border); }
+.mannequin[data-light="day"] { background: var(--champagne); color: var(--ink); }
+.mannequin[data-light="evening"] { background: var(--navy); color: var(--light); }
+.silhouette { height: 12rem; }
+.mannequin[data-camera="wide"] .silhouette { height: 9rem; }
+.mannequin[data-camera="detail"] .silhouette { height: 15rem; }
+.wardrobe-mark { width: 4.5rem; height: 2.8rem; color: var(--bordeaux); }

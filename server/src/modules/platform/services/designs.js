@@ -1,5 +1,118 @@
-import { disabled } from '../../../utils/http.js'
+import { isDeepStrictEqual } from 'node:util'
+import mongoose from 'mongoose'
+import { z } from 'zod'
+import { CreateDesign, Id, Kind, PageQuery, RestoreDesign, Snapshot, UpdateDesign, parseSpec } from '@waldorf/contracts'
+import { requireOwner } from '../../../middleware/session.js'
+import { ApiError, notFound } from '../../../utils/http.js'
+import { findPage, literalSearch } from '../../../utils/paged.js'
+import { getProductDetails } from '../../../services/data/index.js'
+import { DesignModel, RevisionModel } from '../models/archive.js'
+import { designDto, revisionDto } from './dto.js'
 
-export async function createDesign(_input, _ctx) { throw disabled() }
-export async function updateDesign(_id, _input, _ctx) { throw disabled() }
-export async function getRevision(_id, _ctx) { throw disabled() }
+const designQuery = PageQuery.extend({
+  q: z.string().trim().min(1).max(120).optional(), kind: Kind.optional(),
+  favorite: z.enum(['true', 'false']).optional(), sort: z.enum(['recent', 'oldest', 'name']).default('recent'),
+})
+const sorts = { recent: { updatedAt: -1, _id: 1 }, oldest: { createdAt: 1, _id: 1 }, name: { name: 1, _id: 1 } }
+const versionConflict = () => new ApiError(409, 'VERSION_CONFLICT', 'This design changed. Reload it and try again.')
+const ownedDesign = (id, ctx) => ({ _id: Id.parse(id), ownerId: requireOwner(ctx), deletedAt: null })
+
+export async function listDesigns(input, ctx) {
+  const options = designQuery.parse(input)
+  const filter = { ownerId: requireOwner(ctx), deletedAt: null }
+  if (options.kind) filter.kind = options.kind
+  if (options.q) filter.name = literalSearch(options.q)
+  if (options.favorite) filter.favorite = options.favorite === 'true'
+  const { items, meta } = await findPage(DesignModel, filter, options, sorts[options.sort])
+  return { data: items.map(designDto), meta }
+}
+
+export async function getDesign(id, ctx) {
+  const doc = await DesignModel.findOne(ownedDesign(id, ctx)).lean()
+  if (!doc) throw notFound()
+  return designDto(doc)
+}
+
+export function createDesign(input, ctx) {
+  const ownerId = requireOwner(ctx)
+  const payload = CreateDesign.parse(input)
+  return mongoose.connection.transaction(async session => {
+    const origin = payload.kind === 'fabric' && payload.spec.catalogOrigin
+    if (origin) {
+      const { meta } = await getProductDetails(origin.productId, session)
+      if (!isDeepStrictEqual(meta.catalogOrigin, origin)) {
+        throw new ApiError(409, 'CATALOG_ORIGIN_CHANGED', 'Reopen the catalog product to verify the shell evidence.')
+      }
+    }
+    const designId = new mongoose.Types.ObjectId()
+    const snapshot = Snapshot.parse({ ...payload, favorite: payload.favorite ?? false })
+    const [revision] = await RevisionModel.create([{ ownerId, designId, parentId: null, version: 1, snapshot }], { session })
+    const [design] = await DesignModel.create([{
+      _id: designId, ownerId, ...snapshot, revisionId: revision._id, version: 1,
+    }], { session })
+    return designDto(design)
+  })
+}
+
+async function revise(id, expectedVersion, ctx, getSnapshot) {
+  const filter = ownedDesign(id, ctx)
+  return mongoose.connection.transaction(async session => {
+    const current = await DesignModel.findOne(filter).session(session).lean()
+    if (!current) throw notFound()
+    if (current.version !== expectedVersion) throw versionConflict()
+    const snapshot = Snapshot.parse(await getSnapshot(current, session))
+    const next = new mongoose.Types.ObjectId()
+    const version = expectedVersion + 1
+    const updated = await DesignModel.findOneAndUpdate({ ...filter, version: expectedVersion },
+      { $set: { ...snapshot, version, revisionId: next } }, { session, returnDocument: 'after' }).lean()
+    if (!updated) throw versionConflict()
+    await RevisionModel.create([{
+      _id: next, ownerId: current.ownerId, designId: current._id, parentId: current.revisionId, version, snapshot,
+    }], { session })
+    return designDto(updated)
+  })
+}
+
+export function updateDesign(id, input, ctx) {
+  const patch = UpdateDesign.parse(input)
+  return revise(id, patch.expectedVersion, ctx, current => {
+    const spec = patch.spec === undefined ? current.spec : parseSpec(current.kind, patch.spec)
+    if (current.kind === 'fabric') {
+      if (spec.catalogOrigin && !isDeepStrictEqual(spec.catalogOrigin, current.spec.catalogOrigin)) {
+        throw new ApiError(409, 'CATALOG_ORIGIN_CHANGED', 'A saved design keeps its original catalog evidence.')
+      }
+      if (current.spec.catalogOrigin) spec.catalogOrigin = current.spec.catalogOrigin
+    }
+    return { kind: current.kind, name: patch.name ?? current.name, favorite: patch.favorite ?? current.favorite, spec }
+  })
+}
+
+export function restoreDesign(id, input, ctx) {
+  const body = RestoreDesign.parse(input)
+  return revise(id, body.expectedVersion, ctx, async (current, session) => {
+    const old = await RevisionModel.findOne({ _id: body.revisionId, designId: current._id, ownerId: current.ownerId }).session(session).lean()
+    if (!old) throw notFound()
+    return old.snapshot
+  })
+}
+
+export async function deleteDesign(id, expectedVersion, ctx) {
+  const filter = ownedDesign(id, ctx)
+  const result = await DesignModel.updateOne({ ...filter, version: expectedVersion }, { $set: { deletedAt: new Date() } })
+  if (result.matchedCount) return
+  if (await DesignModel.exists(filter)) throw versionConflict()
+  throw notFound()
+}
+
+export async function getRevision(id, ctx) {
+  const rev = await RevisionModel.findOne({ _id: Id.parse(id), ownerId: requireOwner(ctx) }).lean()
+  if (!rev) throw notFound()
+  return revisionDto(rev)
+}
+
+export async function listRevisions(id, input, ctx) {
+  await getDesign(id, ctx)
+  const { items, meta } = await findPage(RevisionModel,
+    { designId: id, ownerId: requireOwner(ctx) }, PageQuery.parse(input), { version: -1 })
+  return { data: items.map(revisionDto), meta }
+}

@@ -26,16 +26,24 @@ export async function apiEnvelope(path, { method = 'GET', body, signal, token = 
   const headers = { accept: 'application/json' }
   if (token) headers.authorization = 'Bearer ' + token
   if (body !== undefined) headers['content-type'] = 'application/json'
-  let response
+  const deadline = AbortSignal.timeout(15_000)
+  const combined = signal ? AbortSignal.any([signal, deadline]) : deadline
   try {
-    response = await fetch(base + path, { method, headers, signal, body: body === undefined ? undefined : JSON.stringify(body) })
+    const response = await fetch(base + path, {
+      method, headers, signal: combined, body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    const payload = response.status === 204 ? {} : await response.json().catch(error => {
+      if (combined.aborted) throw error
+      return null
+    })
+    if (!response.ok || !payload) throw new ApiError(response.status, payload?.error)
+    return payload
   } catch (error) {
-    if (error.name === 'AbortError') throw error
+    if (signal?.aborted) throw error
+    if (deadline.aborted) throw new ApiError(408, { code: 'REQUEST_TIMEOUT', message: 'The request timed out. Please try again.' })
+    if (error instanceof ApiError) throw error
     throw new ApiError(0)
   }
-  const payload = response.status === 204 ? {} : await response.json().catch(() => null)
-  if (!response.ok || !payload) throw new ApiError(response.status, payload?.error)
-  return payload
 }
 
 export async function api(path, options) {

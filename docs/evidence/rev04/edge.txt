@@ -1,0 +1,12 @@
+
+> test:e2e
+> playwright test --trace off
+
+
+Running 6 tests using 1 worker
+(node:17644) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:17644) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+······
+  6 passed (1.4m)

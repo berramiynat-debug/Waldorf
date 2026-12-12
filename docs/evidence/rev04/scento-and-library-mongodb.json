@@ -1,0 +1,163 @@
+{
+  "preview": {
+    "perfumes": 1479,
+    "notes": 420,
+    "datasetSha256": "695d9e7b5a61bb482ab84e04ae82806ca684bd26fab95b2c8e2931b6d561dfe2",
+    "fileHash": "0428e06bb2797bc29ec0da0170d4532f036537722d1bb1867c348e6317662a3f",
+    "attribution": "Scento — https://www.scento.com/perfume-database",
+    "source": "https://github.com/Scento-com/perfume-dataset",
+    "reconciliation": {
+      "rawPerfumes": 1479,
+      "rawMaterials": 420,
+      "eligiblePerfumes": 1479,
+      "eligibleNotes": 420,
+      "missingPyramid": 91,
+      "rejected": {}
+    },
+    "dryRun": true
+  },
+  "imported": {
+    "perfumes": 1479,
+    "notes": 420,
+    "datasetSha256": "695d9e7b5a61bb482ab84e04ae82806ca684bd26fab95b2c8e2931b6d561dfe2",
+    "fileHash": "0428e06bb2797bc29ec0da0170d4532f036537722d1bb1867c348e6317662a3f",
+    "attribution": "Scento — https://www.scento.com/perfume-database",
+    "source": "https://github.com/Scento-com/perfume-dataset",
+    "reconciliation": {
+      "rawPerfumes": 1479,
+      "rawMaterials": 420,
+      "eligiblePerfumes": 1479,
+      "eligibleNotes": 420,
+      "missingPyramid": 91,
+      "rejected": {}
+    },
+    "jobId": "222503b63c47d25640c47490da0060b06edfc83cb2dc96edda5cfe24c271c57a",
+    "reused": false
+  },
+  "repeated": {
+    "perfumes": 1479,
+    "notes": 420,
+    "datasetSha256": "695d9e7b5a61bb482ab84e04ae82806ca684bd26fab95b2c8e2931b6d561dfe2",
+    "fileHash": "0428e06bb2797bc29ec0da0170d4532f036537722d1bb1867c348e6317662a3f",
+    "attribution": "Scento — https://www.scento.com/perfume-database",
+    "source": "https://github.com/Scento-com/perfume-dataset",
+    "reconciliation": {
+      "rawPerfumes": 1479,
+      "rawMaterials": 420,
+      "eligiblePerfumes": 1479,
+      "eligibleNotes": 420,
+      "missingPyramid": 91,
+      "rejected": {}
+    },
+    "jobId": "222503b63c47d25640c47490da0060b06edfc83cb2dc96edda5cfe24c271c57a",
+    "reused": true
+  },
+  "fullIteratorCount": 1479,
+  "measured": {
+    "environment": "isolated-test",
+    "measuredAt": "2026-12-06T16:55:53.760Z",
+    "thresholdsMet": false,
+    "targets": {
+      "products": 1000,
+      "brands": 3,
+      "categories": 6,
+      "fibers": 8,
+      "libraryFibers": 12,
+      "samples": 20
+    },
+    "counts": {
+      "products": 0,
+      "brands": 0,
+      "categories": 0,
+      "fibers": 0,
+      "libraryFibers": 14,
+      "samples": 20
+    },
+    "products": {
+      "visible": 0,
+      "incomplete": 0,
+      "home": 0,
+      "unverified": 0,
+      "duplicateCanonical": 0,
+      "dataVersions": [],
+      "canonicalIdsSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "brands": {},
+      "categories": {},
+      "fibers": {}
+    },
+    "textiles": {
+      "version": "verified-v1",
+      "attributedFibers": 14,
+      "uniqueSampleSources": 20
+    },
+    "fragrance": {
+      "version": "086769ecf1add770ea6646bd4d88d39f0e7cddeb",
+      "fileHash": "0428e06bb2797bc29ec0da0170d4532f036537722d1bb1867c348e6317662a3f",
+      "sourceHash": "695d9e7b5a61bb482ab84e04ae82806ca684bd26fab95b2c8e2931b6d561dfe2",
+      "license": "CC BY 4.0",
+      "attribution": "Scento — https://www.scento.com/perfume-database",
+      "perfumes": 1479,
+      "notes": 420,
+      "imported": {
+        "perfumes": 1479,
+        "notes": 420
+      },
+      "reconciliation": {
+        "rawPerfumes": 1479,
+        "rawMaterials": 420,
+        "eligiblePerfumes": 1479,
+        "eligibleNotes": 420,
+        "missingPyramid": 91,
+        "rejected": {}
+      },
+      "reconciled": true
+    },
+    "sources": [],
+    "jobs": [
+      {
+        "_id": {
+          "catalogue": "fragrance",
+          "status": "completed"
+        },
+        "count": 1,
+        "rejected": 0,
+        "duplicateRows": 0,
+        "previouslySeen": 0
+      }
+    ],
+    "probe": {
+      "market": "TR",
+      "iterations": 20,
+      "p95Milliseconds": {
+        "products": 22.43,
+        "matches": null
+      },
+      "total": 0,
+      "lastPage": 1,
+      "firstPageRows": 0,
+      "lastPageRows": 0,
+      "selectedProductId": null,
+      "emptySearch": 0,
+      "brandFilter": null,
+      "matches": null,
+      "perfumes": 1479,
+      "notes": 420,
+      "queryPlan": {
+        "nReturned": 0,
+        "executionTimeMillis": 5,
+        "totalKeysExamined": 0,
+        "totalDocsExamined": 0,
+        "stages": [
+          "LIMIT",
+          "FETCH",
+          "IXSCAN"
+        ],
+        "indexes": [
+          "product_archive_market_v4"
+        ]
+      }
+    },
+    "providerRequests": 0,
+    "providerHosts": {}
+  }
+}

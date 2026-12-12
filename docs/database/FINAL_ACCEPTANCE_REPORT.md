@@ -1,0 +1,27 @@
+# Final database acceptance
+
+**BLOCKED** overall. The mandatory catalogue data thresholds now pass on Atlas. Full-scale latency, owner-module persistence and live tool approval acceptance remain open.
+
+| Requirement | Required | Actual | Status | Evidence |
+| --- | --- | --- | --- | --- |
+| Atlas connectivity and preservation | Existing replica set and records preserved | Master start 189,211 documents and 24 collections. Final count 189,221 and 32. Existing archive links and legacy counts reconciled. | PASS | [Initial audit](INITIAL_AUDIT.md) · [Atlas queries](MASTER_ATLAS_VERIFICATION.json) |
+| Publisher archive | 47,522 Zenodo observations | 47,522 complete observations and 47,410 normalized variants | PASS | [Source receipts](../evidence/atlas-import-2026-12-09.json) |
+| Published fashion | 1,000 unique eligible styles | 32,801 across 39,667 market/style rows. Main composition and source eligibility checked by the release service. | PASS | [Atlas quantities](MASTER_ATLAS_VERIFICATION.json) |
+| Fashion expansion | 5,000 unique eligible styles | 32,801 | PASS | [Atlas quantities](MASTER_ATLAS_VERIFICATION.json) |
+| Fashion diversity | 3 brands, 6 categories, 8 fibers | H&M, Uniqlo and The Drop. 23 categories and 12 fibers. The Drop is model 023 in the approved GB export. | PASS | [Manifest](SOURCE_MANIFEST.json) |
+| Textile Library | 12 verified fibers and 20 traceable samples | 14 fibers and 20 curated samples. 12,563 additional measured samples, of which 10,224 have source-linked percentages. | PASS | [Technical read proof](MASTER_ATLAS_VERIFICATION.json) |
+| Full licensed fragrance release | Entire allowed source, valid relationships | 1,479 perfumes, 420 notes, 160 houses and 11,270 observed co-occurrences. Active version pinned and reference replay matched. | PASS | [Graph proof](MASTER_ATLAS_VERIFICATION.json) |
+| Import quality and restart | Pinned sources, repeat safety, invalid-data rejection | Dry run and publish approved ABO file. Replay reused the prior job with no count change. Archive replay and source links verified. Invalid checksum and composition rejected. | PASS | [Validation report](VALIDATION_REPORT.md) |
+| Provider-off product search and Reverse Alchemy | Live catalogue, filtering, pagination and a real approved transfer | Full database reads passed. Read-only Edge run transferred The Drop's 95% modal and 5% elastane shell after confirmation. | PASS | [Browser and query receipts](MASTER_ATLAS_VERIFICATION.json) |
+| Full-scale latency | p95 at or below two seconds under deployment conditions | After optimization, two live GB match samples were 8.491 and 8.932 seconds. No compliant p95 measured. | FAIL | [Latency evidence](VALIDATION_REPORT.md) |
+| Platform user and archive models | Indexed owner data, immutable revision and pinned look checks | Auth, session, design, revision, look and collection indexes created. Owner and pinned revision regression tests passed against isolated data. | PASS | [Applied indexes](MASTER_ATLAS_VERIFICATION.json) |
+| Forensics test provenance and scoring profile | Real licensed images and reproducible profile | Three original labelled test photographs, original annotations and sourced four-point profile registered. | PASS | [Test manifest](FORENSICS_TEST_MANIFEST.json) · [Profile](SOURCE_MANIFEST.json) |
+| Forensics persistence | Owner-isolated inspection and cut plan stores and routes | Shared DTOs and integration contract ready. The owner's route module remains disabled in this checkout. | BLOCKED | [Integration contract](INTEGRATION_CONTRACT.md) |
+| Weather cache | Live miss/hit, freshness, TTL and quota | One free HTTP 200, then an Atlas cache hit. TTL, expiry and quota covered in isolated tests. | PASS | [Provider receipt](MASTER_ATLAS_VERIFICATION.json) |
+| Travel Capsule | Owner-scoped linked records | Gateway forecaster is verified. Owner module persistence and route remain pending. | BLOCKED | [Team handoff](TEAM_HANDOFF.md) |
+| Fragrance Twin and Scent Constellation route acceptance | Live application matcher and graph routes | All versioned database inputs and graph edges available. Scent AI route handlers remain owner-controlled stubs. | BLOCKED | [Integration contract](INTEGRATION_CONTRACT.md) |
+| Dorota live approval and catalogue lookup | Authenticated owner-bound approval, single use and model/tool smoke | Shared gateway cache and quota tests passed. Owner approval/tool routes and non-billable Gemini account evidence remain pending. | BLOCKED | [Team handoff](TEAM_HANDOFF.md) |
+| Free Atlas, no paid calls, secret handling | Existing free plan and 30% headroom | 298.5 MB logical usage, 201.5 MB free. Free tier confirmed. One no-key forecast and no paid-provider calls. Credential-shaped URI scan passed. | PASS | [Storage and cost](STORAGE_AND_COST_REPORT.md) |
+| Final integration and release authorization | Reviewed integration SHA and required human gates | Current checkout is the draft branch. Human integration and release authorization remain pending. | BLOCKED | [Team handoff](TEAM_HANDOFF.md) |
+
+The master added one approved fashion style, two revisioned source manifests, one fragrance reference, two catalogue bookkeeping records and the weather cache and budget state. The exact before/after counts and receipts separate application data, source archives and operational metadata. The published archive's 3,696 excluded market styles remain traceable in the source evidence. Zara remains an isolated research collection.
