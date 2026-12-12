@@ -76,4 +76,7 @@ Not covered: real OCR, real photos, Passport export (no consumer yet), keyboard-
 
 ## Git
 
-See the final section appended at publication time.
+- Base: `dev/integration` `e87cb51c91c4a6dee922d55b48842d05bc49ce9d`.
+- Branch `feat/caglar-forensics-vision` pushed to `origin` on 2026-12-12 (UTC) with head `51d3016` before this note; this note is the following commit. No force push; no other branch touched.
+- PR: **not opened** — the GitHub CLI is not installed on this machine. Open it from https://github.com/berramiynat-debug/Waldorf/pull/new/feat/caglar-forensics-vision with base `dev/integration`.
+- Merge order unchanged: Berra Foundation → Berra Platform → Cemre → Çağlar → Deniz → Berkan → Berra final.
