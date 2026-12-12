@@ -22,7 +22,7 @@ Course slides and the rubric file are **not present locally** (only the Rev.04 p
 | Environment variables | `VITE_TESSDATA_URL` (optional); no secrets in the module | `docs/api/vision.md` |
 | Responsive / accessible UI | `forensics.css`, `vision.css`; labels, `aria-live`, focusable SVG pieces | 375 px check |
 | PDF generation | `lib/report.js` (jsPDF, Unicode font, page numbers) | trial-merge browser run |
-| OCR | `vision/ocr.js` (Tesseract.js, local worker) | BLOCKED: language data missing |
-| Testing | Vitest unit/API (`*.test.js`), parity test client ↔ server | `npm run check` |
+| OCR | `vision/ocr.js` (Tesseract.js, local worker) | local run passed with downloaded `tur`+`eng` data (evidence file); data files pending in `client/public` |
+| Testing | Vitest unit/API (`*.test.js`), parity test client ↔ server, Playwright flow | `npm run check`, `npm run test:e2e` (Edge) |
 
 Team-level items (five-person approval, full slide coverage) remain pending and are not claimed here.

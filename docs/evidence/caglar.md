@@ -6,7 +6,7 @@ Date 2026-12-13 (UTC run times below). Branch `feat/caglar-forensics-vision`, ba
 
 ## Status lines
 
-- `OWNER_SCOPE_STATUS=PARTIAL` — all owned features work and are tested; open items are external (OCR language data, PDF font merge, polygon/param contract fields, Passport/Dorota links).
+- `OWNER_SCOPE_STATUS=PARTIAL` — all owned features work and are tested, including real local OCR and a Playwright run; open items are external (OCR language files and PDF font in Berra's `client/public`, polygon/param contract fields, Passport/Dorota links) plus a weak real-photo detector result (K-T07 below).
 - `FOUNDATION_STATUS=PASS` — built on published Foundation `e87cb51`; no shared file changed (`scripts/check-ownership.js` passes for this branch).
 - `LIVE_DATA_PROVIDER_STATUS=BLOCKED` — no Atlas access from this machine (no `MONGODB_URI` used). The profile is read from `sourceManifests` in production; locally it was exercised only with a test fixture copied from Berra's `SOURCE_MANIFEST.json`. No Gemini/Dorota live call.
 - `TEAM_INTEGRATION_STATUS=PARTIAL` — local trial merge Berra → Cemre → Çağlar passes `npm run check` and the browser flow; real merges pending review.
@@ -18,9 +18,9 @@ Date 2026-12-13 (UTC run times below). Branch `feat/caglar-forensics-vision`, ba
 | Gate | Status | Proof |
 | --- | --- | --- |
 | V0 safe input / worker | PASS | `vision/image.js` magic bytes, SVG/spoofed MIME rejection, 10 MiB, header dimensions before decode (16 MP), EXIF orientation via `createImageBitmap`, SHA-256, stale-load guard; detector in a Web Worker with progress/cancel (`lib/scan.js`, `useScan.js`). Tests `vision/tests/intake.test.js`, `forensics/tests/detect.test.js` (cancellation). |
-| V1 Mirror + Label Decoder | PARTIAL | Local Mirror measurements (`measure.js`) and consented Dorota option; Label Decoder parsing for TR/EN, both percent orders, trim/lining/filling, spans, conflicts, complete/partial/unknown, per-row confirmation. **OCR live run BLOCKED**: `tur`/`eng` traineddata absent (typed text path works). |
+| V1 Mirror + Label Decoder | PARTIAL | Local Mirror measurements (`measure.js`) and consented Dorota option; Label Decoder parsing for TR/EN, both percent orders, trim/lining/filling, spans, conflicts, complete/partial/unknown, per-row confirmation. Real local OCR verified with downloaded `tur`+`eng` data (see "OCR run"); the files are not committed because `client/public` is Berra's path. Live Dorota call not run. |
 | V2 Chromatic Extraction | PASS | `extractPaletteResult` Lab D65 k-means, K 2–12, ΔE76 merge, stable order, counts, method/version; tests single/two-equal/transparent/large/determinism; hand-off to Cemre verified in browser. |
-| V3 Loomtrace detection | PASS | Reference-based robust z (Y, texture, gradient), 3 × 3 opening/closing, 8-connected components, min area, original coordinates; operator approve/reject/merge/split/add/reclassify; only confirmed defects score. Tests: known regions (IoU), noise, edge clipping, touching vs separate, morphology, scaling, threshold. Mapping to spec's local-window variant: see "Reconciliations". |
+| V3 Loomtrace detection | PARTIAL | Reference-based robust z (Y, texture, gradient), 3 × 3 opening/closing, 8-connected components, min area, original coordinates; operator approve/reject/merge/split/add/reclassify; only confirmed defects score. Tests: known regions (IoU), noise, edge clipping, touching vs separate, morphology, scaling, threshold. Mapping to spec's local-window variant: see "Reconciliations". Real-photo K-T07 result is weak (see below). |
 | V4 calibrated score + PDF | PARTIAL | Source profile `four-point-ignou-v1` from `sourceManifests` (read-only), boundary tests below/at/above, holes, cap, exact yard, empty list, partial segment, missing/invalid profile (422 `PROFILE_UNAVAILABLE`). PDF: 2 pages, page numbers, profile URL/breakpoints, calibration, per-defect table, limitations, embedded Noto Sans — **only with Berra's font** (missing font → explicit error, no broken Turkish). |
 | V5 Ghost Cut | PARTIAL | Deterministic first-fit for rectangles with grain/rotation, clearance, no overlap, unplaced list, server recompute, manual drag/keys with the same validator, full-sheet vs used-length utilization and waste, SVG export. **Polygons and quantities need a contract change** (request filed). |
 | V6 integration / persistence | PARTIAL | Owner-scoped Mongo models via shared connection, strict DTOs, server recomputation, rate limits, 401/404/409/422 tests. Cemre hand-offs (palette, label) verified in the merged browser run. Passport/Wardrobe link and Dorota tool registration pending their owners. |
@@ -35,7 +35,32 @@ Date 2026-12-13 (UTC run times below). Branch `feat/caglar-forensics-vision`, ba
 | 2026-12-12 22:28 | `npm run check` (this branch) | exit 0 — lint clean, 8 files / 67 tests, build OK, contracts 3/3 |
 | 2026-12-12 22:30 | local trial merge `origin/feat/berra-platform` + `origin/feat/cemre-material` + this branch, `npm run check` | exit 0 — 14 files / 101 tests, build OK, contracts 6/6 (trial branch deleted, not pushed) |
 
-Skipped: Playwright E2E (`npm run test:e2e`) was not run; the browser scenario was driven manually in the built-in browser (below). Live Atlas/provider smoke: not run (no access).
+| 2026-12-13 01:5x | `PLAYWRIGHT_CHANNEL=msedge npm run test:e2e` (installed Edge, no browser download) | 2 passed (Foundation specs) |
+| 2026-12-13 01:5x | local Loomtrace Playwright spec (uncommitted: `tests/e2e` is Berra's path; text in `docs/team/requests/caglar.md`) | 1 passed: register → upload synthetic PNG → draw ROI/reference → calibrate 2 px/mm → scan → approve all → save `E2E-ROLL-1` → score `1913.01, above-review-threshold` (4/4 points, 0.209 yd²) → reload shows the saved roll |
+
+Live Atlas/provider smoke: not run (no access).
+
+## OCR run (local, 2026-12-13)
+
+Language data: `@tesseract.js-data/{tur,eng}/4.0.0_best_int` (Apache-2.0) from jsDelivr, SHA-256 tur `384ba0dc…8c04`, eng `45b4cb34…ff91`, served locally from `/tessdata` (untracked). Rendered test labels in the browser, `recognizeLabel` from `vision/ocr.js`:
+
+- "ANA KUMAŞ: %60 PAMUK, %40 POLYESTER / ASTAR: %100 VİSKON / 30°C YIKAYINIZ": confidence 92 (lines 94/89/94), 1.8 s. Shell parsed as cotton 60 + polyester 40. Lining read as "4100 VİSKON" (OCR misread of "%100") → no lining row; the operator review step catches it.
+- Same label photographed sideways: confidence 68, unreadable text. After rotate 270° + threshold 140 (`cropCanvas`): exact text, confidence 94.
+- Cancel 50 ms after start: `AbortError: OCR cancelled.`
+
+## K-T07 real-sample evaluation (FabricSpotDefect, 2026-12-13)
+
+Data: Berra's `scripts/seed/prepare-forensics-fixtures.py` (range download ≤ 12 MB from the publisher, DOI 10.17632/6574nhzm8x.1, CC BY 4.0, Sumaya et al. 2024): the three smallest annotated photos of the original test split, 1 + 6 + 6 = 13 stain boxes. Annotation and image SHA-256 match Berra's `FORENSICS_TEST_MANIFEST.json`. Images are not committed.
+
+Method: `detectDefects` at the app's analysis size (scale 0.954), minArea 10, operator ROI covering the garment and a 120 × 120 px intact reference chosen by viewing each photo; `evaluateDetections` greedy IoU matching.
+
+| Photo | GT | z | Candidates | IoU ≥ 0.5 TP / precision / recall | IoU ≥ 0.1 TP / recall |
+| --- | --- | --- | --- | --- | --- |
+| WA0075 (1600 × 720) | 1 | 3 / 4 / 6 | 154 / 250 / 400 | 0 / 0 / 0 (all z) | 0 / 0 |
+| WA0068 (720 × 1600) | 6 | 3 / 4 / 6 | 251 / 275 / 224 | 1 / 0.004 / 0.17 · 0 · 0 | 2 / 0.33 · 2 / 0.33 · 0 |
+| WA0071 (720 × 1600) | 6 | 3 / 4 / 6 | 556 / 392 / 80 | 1 / 0.002 / 0.17 · 0 · 0 | 2 / 0.33 · 2 / 0.33 · 0 |
+
+Result: **fails on these photos.** They are hand-held garment photos with folds, shading, seams, buttons and background, not controlled flat captures, so folds and shading dominate the deviation map; the detector shows `REFERENCE_MISMATCH` in most runs, as designed. Faint stains are often below the fold contrast. Conclusion kept in the UI and docs: Loomtrace is an operator-assisted tool for controlled capture (flat fabric, even light, ruler); candidates are suggestions, and only operator-approved boxes are scored. No parameter was tuned to these three images (that would overfit 13 boxes). A fair K-T07 needs controlled photos or a larger labelled set.
 
 ## Browser scenario (built-in browser, local test API with in-memory DB)
 
@@ -51,7 +76,7 @@ Server: `tests/support/test-server.js` equivalent plus the TEST-ONLY profile fix
 8. Label Decoder (typed TR text): shell 70 + 20 → `partial` + `UNMAPPED` (poliester not in library synonyms) → operator maps polyester, corrects 20 → 30, confirms rows and review → `complete` → `/fabric` received `{kind:'label', payload:{version:1, reviewed:true, composition:[cotton 70, polyester 30]}}`.
 9. 375 px mobile: no horizontal page overflow; wide tables scroll inside their container.
 
-Not covered: real OCR, real photos, Passport export (no consumer yet), keyboard-only walkthrough of every control (Ghost Cut arrow/R keys tested earlier).
+Not covered: OCR on photographed real labels, Passport export (no consumer yet), keyboard-only walkthrough of every control (Ghost Cut arrow/R keys tested earlier).
 
 ## Reconciliations with the spec
 
@@ -70,13 +95,12 @@ Not covered: real OCR, real photos, Passport export (no consumer yet), keyboard-
 ## Missing access (names only) and owner actions
 
 - `MONGODB_URI` (Berra/Atlas owner): needed only for a live read of `sourceManifests`.
-- Tesseract `tur`/`eng` traineddata in `client/public/tessdata` or `VITE_TESSDATA_URL` (Berra, public assets) — download needs approval.
-- FabricSpotDefect test subset (Berra manifest, CC BY 4.0) for real precision/recall — download needs approval.
+- Tesseract `tur`/`eng` traineddata must be committed by Berra in `client/public/tessdata` (downloaded and verified locally; hashes in the requests file).
 - Dorota `extractStyle` contract confirmation (Deniz).
 
 ## Git
 
 - Base: `dev/integration` `e87cb51c91c4a6dee922d55b48842d05bc49ce9d`.
 - Branch `feat/caglar-forensics-vision` pushed to `origin` on 2026-12-12 (UTC) with head `51d3016` before this note; this note is the following commit. No force push; no other branch touched.
-- PR: **not opened** — the GitHub CLI is not installed on this machine. Open it from https://github.com/berramiynat-debug/Waldorf/pull/new/feat/caglar-forensics-vision with base `dev/integration`.
+- PR: https://github.com/berramiynat-debug/Waldorf/pull/2 (base `dev/integration`), opened with the GitHub CLI in WSL; CI run 49035329878 passed (ownership, audit, check, E2E).
 - Merge order unchanged: Berra Foundation → Berra Platform → Cemre → Çağlar → Deniz → Berkan → Berra final.
