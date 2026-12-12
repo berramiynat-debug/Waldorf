@@ -1,0 +1,106 @@
+import mongoose from 'mongoose'
+import request from 'supertest'
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import { createApp } from '../../../app.js'
+import { connectDb } from '../../../config/db.js'
+import { SessionModel, UserModel } from '../../platform/models/auth.js'
+import { forensicsModels, InspectionModel } from '../models/inspection.js'
+import { startReplicaSet } from '../../../../../tests/support/repl.js'
+
+let repl, owner, other
+const http = request(createApp())
+const route = (verb, path, key = owner) => http[verb]('/api/v1' + path).auth(key, { type: 'bearer' })
+const ppm = 2
+// Synthetic, test-only geometry: a 1000 × 2000 mm segment photographed at 2 px/mm.
+const inspection = (overrides = {}) => ({
+  rollId: 'TEST-ROLL-Ç1', imageSize: { w: 2200, h: 4100 },
+  roi: { x: 100, y: 50, w: 1000 * ppm, h: 2000 * ppm }, reference: { x: 120, y: 60, w: 64, h: 64 },
+  pixelsPerMm: ppm, segment: { widthMm: 1000, lengthMm: 2000, startMm: 0 },
+  candidates: [{ id: 'c1', boxPx: { x: 500, y: 250, w: 40, h: 40 }, areaPx: 900, typeHint: 'stain', deviation: 7.5 }],
+  confirmed: [{ id: 'c1', boxPx: { x: 500, y: 250, w: 40, h: 40 }, type: 'hole', status: 'approved' }],
+  ...overrides,
+})
+
+beforeAll(async () => {
+  repl = await startReplicaSet()
+  await connectDb(repl.getUri('waldorf_forensics_test'))
+  await Promise.all([UserModel, SessionModel, ...forensicsModels].map(model => model.init()))
+  owner = (await http.post('/api/v1/auth/register').send({ email: 'qc@example.test', password: 'test-password' })).body.data.token
+  other = (await http.post('/api/v1/auth/register').send({ email: 'other@example.test', password: 'test-password' })).body.data.token
+})
+afterAll(async () => {
+  await mongoose.disconnect()
+  await repl?.stop()
+})
+
+test('inspection CRUD is owner-scoped and stores geometry only', async () => {
+  await http.get('/api/v1/inspections').expect(401)
+  const created = (await route('post', '/inspections').send(inspection()).expect(201)).body.data
+  expect(created).toMatchObject({ rollId: 'TEST-ROLL-Ç1', result: null, profileVersion: null })
+  const stored = await InspectionModel.findById(created.id).lean()
+  expect(JSON.stringify(stored)).not.toMatch(/base64|data:image|blob:/)
+  expect((await route('get', '/inspections').expect(200)).body.meta).toMatchObject({ page: 1, total: 1 })
+  expect((await route('get', '/inspections', other).expect(200)).body.meta.total).toBe(0)
+  await route('get', '/inspections/' + created.id, other).expect(404)
+  await route('patch', '/inspections/' + created.id, other).send({ rollId: 'x' }).expect(404)
+  await route('delete', '/inspections/' + created.id, other).expect(404)
+  await route('get', '/inspections/not-an-id').expect(400)
+  await route('delete', '/inspections/' + created.id).expect(204)
+  await route('get', '/inspections/' + created.id).expect(404)
+})
+
+test('the server computes the score, PATCH invalidates it and partial segments get no grade', async () => {
+  const { id } = (await route('post', '/inspections').send(inspection({ rollId: 'TEST-ROLL-2' })).expect(201)).body.data
+  await route('post', '/inspections/' + id + '/score').send({ profileVersion: 'invented' }).expect(422)
+  await route('post', '/inspections/' + id + '/score').send({ profileVersion: 'waldorf-demo-v1', result: { score100: 0 } }).expect(400)
+  const scored = (await route('post', '/inspections/' + id + '/score').send({ profileVersion: 'waldorf-demo-v1' }).expect(200)).body.data
+  // 20 mm hole = 0.79 in -> 2 points over 2.39 yd² = 83.6 per 100 yd², above the demo B limit of 40.
+  expect(scored.result).toMatchObject({ rawPoints: 2, cappedPoints: 2, grade: 'reject' })
+  expect(scored.result.score100).toBeCloseTo(200 / ((1000 / 914.4) * (2000 / 914.4)), 8)
+  const patched = (await route('patch', '/inspections/' + id).send({
+    confirmed: [{ id: 'c1', boxPx: { x: 500, y: 250, w: 40, h: 40 }, type: 'stain', status: 'rejected' }],
+  }).expect(200)).body.data
+  expect(patched).toMatchObject({ result: null, profileVersion: null })
+  await route('patch', '/inspections/' + id).send({ segment: { widthMm: 3000, lengthMm: 2000, startMm: 5000 } }).expect(200)
+  const partial = await route('post', '/inspections/' + id + '/score').send({ profileVersion: 'waldorf-demo-v1' }).expect(422)
+  expect(partial.body.error.code).toBe('PARTIAL_SEGMENT')
+  await route('patch', '/inspections/' + id).send({ pixelsPerMm: null }).expect(200)
+  expect((await route('post', '/inspections/' + id + '/score').send({ profileVersion: 'waldorf-demo-v1' }).expect(422)).body.error.code).toBe('UNCALIBRATED')
+})
+
+test('invalid geometry, unreviewed candidates and overlapping segments are rejected', async () => {
+  await route('post', '/inspections').send(inspection({ roi: { x: 0, y: 0, w: 9000, h: 10 } })).expect(422)
+  await route('post', '/inspections').send(inspection({ reference: { x: 0, y: 0, w: 8, h: 8 } })).expect(422)
+  await route('post', '/inspections').send(inspection({ confirmed: [{ id: 'c1', boxPx: { x: 0, y: 0, w: 5, h: 5 }, type: 'hole', status: 'approved' }] })).expect(422)
+  await route('post', '/inspections').send(inspection({ confirmed: [{ id: 'c1', boxPx: { x: 500, y: 250, w: 40, h: 40 }, type: 'burn', status: 'approved' }] })).expect(422)
+  await route('post', '/inspections').send({ ...inspection(), imageBase64: 'abc' }).expect(400)
+  const roll = { rollId: 'TEST-ROLL-3' }
+  await route('post', '/inspections').send(inspection(roll)).expect(201)
+  const clash = await route('post', '/inspections').send(inspection({ ...roll, segment: { widthMm: 1000, lengthMm: 2000, startMm: 1999 } })).expect(409)
+  expect(clash.body.error.code).toBe('SEGMENT_OVERLAP')
+  await route('post', '/inspections').send(inspection({ ...roll, segment: { widthMm: 1000, lengthMm: 2000, startMm: 2000 } })).expect(201)
+  await route('post', '/inspections', other).send(inspection(roll)).expect(201)
+  const { id } = (await route('post', '/inspections').send(inspection({ rollId: 'TEST-ROLL-4', confirmed: [] })).expect(201)).body.data
+  expect((await route('post', '/inspections/' + id + '/score').send({ profileVersion: 'waldorf-demo-v1' }).expect(422)).body.error.code).toBe('REVIEW_INCOMPLETE')
+})
+
+test('cut plans are recomputed by the server and protect their inspection', async () => {
+  const { id: inspectionId } = (await route('post', '/inspections').send(inspection({ rollId: 'TEST-ROLL-5' })).expect(201)).body.data
+  const pieces = [
+    { id: 'front', wMm: 500, hMm: 800, rotate90: false, grain: 'lengthwise' },
+    { id: 'too-wide', wMm: 1200, hMm: 100, rotate90: false, grain: 'any' },
+  ]
+  await route('post', '/cut-plans', other).send({ inspectionId, pieces, marginMm: 10 }).expect(404)
+  await route('post', '/cut-plans').send({ inspectionId, pieces, marginMm: 10, positions: [] }).expect(400)
+  const plan = (await route('post', '/cut-plans').send({ inspectionId, pieces, marginMm: 10 }).expect(201)).body.data
+  expect(plan).toMatchObject({ inspectionId, unplaced: ['too-wide'], algorithmVersion: 'ghost-cut-first-fit-v1' })
+  expect(plan.positions[0]).toMatchObject({ pieceId: 'front', rotationDeg: 0 })
+  expect((await route('get', '/cut-plans').expect(200)).body.data.map(item => item.id)).toContain(plan.id)
+  await route('get', '/cut-plans/' + plan.id, other).expect(404)
+  expect((await route('delete', '/inspections/' + inspectionId).expect(409)).body.error.code).toBe('REFERENCED')
+  await route('patch', '/inspections/' + inspectionId).send({ rollId: 'TEST-ROLL-6' }).expect(409)
+  await route('delete', '/cut-plans/' + plan.id).expect(204)
+  await route('delete', '/inspections/' + inspectionId).expect(204)
+  const { id: loose } = (await route('post', '/inspections').send(inspection({ rollId: 'TEST-ROLL-7', pixelsPerMm: null })).expect(201)).body.data
+  expect((await route('post', '/cut-plans').send({ inspectionId: loose, pieces, marginMm: 0 }).expect(422)).body.error.code).toBe('UNCALIBRATED')
+})
