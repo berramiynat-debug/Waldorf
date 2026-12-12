@@ -1,35 +1,88 @@
-# Forensics API (Loomtrace, scoring, Ghost Cut)
+# Forensics API and handoff (Loomtrace, scoring, Ghost Cut)
 
-Owner: Çağlar. Base path `/api/v1`. Every route needs `Authorization: Bearer <token>`; records are owner-scoped (another user's ID answers 404). Bodies and responses use `InspectionInput`, `Inspection`, `CutPlanInput` and `CutPlan` from `packages/contracts/src/forensics.js`. Envelopes are `{ data, meta }`; errors are `{ error: { code, message, details, requestId } }`.
+Owner: Çağlar · branch `feat/caglar-forensics-vision` · base `dev/integration` e87cb51 · contracts `@waldorf/contracts` (`packages/contracts/src/forensics.js`, unchanged).
 
-Images never reach the server. Detection runs in a browser Web Worker; only geometry (pixel boxes, calibration, segment) and operator decisions are stored.
+This file is also the module handoff (spec §5 `docs/handoffs/CAGLAR.md`; see the path note in `docs/team/requests/caglar.md`).
 
-| Method | Path | Result |
+## Run and test
+
+```text
+npm ci
+npm run check                                   # lint, all tests, build, contracts
+npx vitest run server/src/modules/forensics     # API + scoring + cutting (in-memory replica set)
+npx vitest run client/src/features              # detector, parity, vision
+```
+
+No environment variable is needed by this module. Optional client variable: `VITE_TESSDATA_URL` (Label Decoder language data).
+
+## Routes (`/api/v1`, mounted by Foundation `server/src/app.js`)
+
+Envelopes `{ data, meta }`; errors `{ error: { code, message, details, requestId } }`. All inspection and cut-plan routes need `Authorization: Bearer <token>`; another user's ID answers 404.
+
+| Method | Path | Body → result |
 | --- | --- | --- |
-| GET | `/inspections` | Own inspections, newest first |
-| POST | `/inspections` | 201 `Inspection`, `result: null` |
+| GET | `/inspection-profiles/:id` | public, read-only → `InspectionProfile` (below); 422 `PROFILE_UNAVAILABLE` / `UNKNOWN_PROFILE` |
+| GET | `/inspections?page=&limit=` | own `Inspection[]`, newest first |
+| POST | `/inspections` | `InspectionInput` → 201 `Inspection` (`result: null`) |
 | GET | `/inspections/:id` | `Inspection` |
-| PATCH | `/inspections/:id` | Full `InspectionInput`; clears `result`. 409 `REFERENCED` while cut plans exist |
-| DELETE | `/inspections/:id` | 204. 409 `REFERENCED` while cut plans exist |
-| POST | `/inspections/:id/score` | `Inspection` with server `result` (rate limited, 30/min) |
-| GET | `/cut-plans?inspectionId=` | Own cut plans |
-| POST | `/cut-plans` | 201 `CutPlan`, positions computed on the server (rate limited) |
+| PATCH | `/inspections/:id` | partial `InspectionInput` → `Inspection`, clears `result`/`profileVersion`; 409 `REFERENCED` while cut plans exist |
+| DELETE | `/inspections/:id` | 204; 409 `REFERENCED` while cut plans exist |
+| POST | `/inspections/:id/score` | `{ profileVersion }` → `Inspection` with server `result` (30/min) |
+| GET | `/cut-plans?inspectionId=` | own `CutPlan[]` |
+| POST | `/cut-plans` | `CutPlanInput` → 201 `CutPlan`, recomputed on the server (30/min) |
 | GET / DELETE | `/cut-plans/:id` | `CutPlan` / 204 |
 
-## Validation (422 `VALIDATION_ERROR` unless noted)
+The client never sends scores, owners or positions: unknown keys are 400 (strict schemas), and the server recomputes everything from stored geometry.
 
-- ROI, reference and boxes lie inside the image; candidate and confirmed boxes lie inside the ROI; IDs are unique; types are `stain`, `yarn-anomaly`, `hole`, `other`.
-- Reference smaller than 16 px → 422 `UNSUPPORTED_REFERENCE`.
-- Two inspections of the same `rollId` whose segments `[startMm, startMm+lengthMm)` overlap → 409 `SEGMENT_OVERLAP` (checked inside a transaction with a per-roll lock).
+### Example (synthetic, test-only IDs and values)
 
-## Scoring (`waldorf-demo-v1`)
+```json
+POST /api/v1/inspections
+{ "rollId": "TEST-ROLL-Ç1", "imageSize": { "w": 2200, "h": 4100 },
+  "roi": { "x": 100, "y": 50, "w": 2000, "h": 4000 }, "reference": { "x": 120, "y": 60, "w": 64, "h": 64 },
+  "pixelsPerMm": 2, "segment": { "widthMm": 1000, "lengthMm": 2000, "startMm": 0 },
+  "candidates": [{ "id": "c1", "boxPx": { "x": 500, "y": 250, "w": 40, "h": 40 }, "areaPx": 900, "typeHint": "stain", "deviation": 7.5 }],
+  "confirmed": [{ "id": "c1", "boxPx": { "x": 500, "y": 250, "w": 40, "h": 40 }, "type": "hole", "status": "approved" }] }
 
-Four-point demonstration profile, not an ASTM certification. Defect length = longer box side ÷ `pixelsPerMm`. Points: ≤ 3 in → 1, ≤ 6 in → 2, ≤ 9 in → 3, longer → 4; holes ≤ 1 in → 2, larger → 4. Each defect is counted in the yard strip `floor(startMm + yCentre / 914.4)`; each strip is capped at 4 points. `areaYd2 = widthMm × lengthMm / 914.4²`; `score100 = cappedPoints × 100 / areaYd2`; grade A ≤ 20, B ≤ 40, otherwise `reject`.
+POST /api/v1/inspections/<id>/score   { "profileVersion": "four-point-ignou-v1" }
+→ "result": { "rawPoints": 2, "cappedPoints": 2, "areaYd2": 2.392, "score100": 83.61, "grade": "above-review-threshold" }
+```
 
-Score refusals: 422 `UNKNOWN_PROFILE`, `UNCALIBRATED` (no `pixelsPerMm`), `PARTIAL_SEGMENT` (ROI ≠ declared full width/length within 3 %), `REVIEW_INCOMPLETE` (a candidate without decision). A concurrent PATCH makes the score write fail with 409 `CONFLICT`.
+## Validation and failure states
 
-The pure function is exported as `scoreInspection(input, profile)` from `server/src/modules/forensics/services/scoring.js`.
+- 422 `VALIDATION_ERROR`/`INVALID_VALUE`: ROI/reference outside the image, boxes outside the ROI, duplicate IDs, unknown defect type (`stain`, `yarn-anomaly`, `hole`, `other`), image side > 20 000 px, > 500 candidates.
+- 422 `UNSUPPORTED_REFERENCE`: reference < 16 × 16 px.
+- 409 `SEGMENT_OVERLAP`: same owner and roll, overlapping `[startMm, startMm + lengthMm)` (transaction + per-roll lock).
+- Scoring: 422 `PROFILE_UNAVAILABLE` (no valid stored profile → formal scoring blocked, detection still works), `UNKNOWN_PROFILE`, `UNCALIBRATED`, `PARTIAL_SEGMENT` (ROI ≠ declared width/length within 3 %), `REVIEW_INCOMPLETE`; 409 `CONFLICT` if the inspection changed while scoring.
 
-## Ghost Cut (`ghost-cut-first-fit-v1`)
+## Inspection profile (source-defined, V3/V4)
 
-Requires a calibrated, full-width, fully reviewed inspection. Pieces (≤ 100) are sorted by area descending then ID and placed first-fit on a bounded grid (≤ 60 000 positions per piece). Approved defects, inflated by `marginMm` (0–500), are forbidden; pieces may not overlap or leave the fabric. `grain: lengthwise` keeps 0°, `crosswise` needs `rotate90` and uses 90°, `any` tries 0° then 90° when allowed. `utilization` = placed area ÷ segment area. Unplaced pieces are listed by ID. This is a comparison aid, not optimal nesting.
+Read-only from Berra's `sourceManifests.inspectionProfile` through the shared Mongoose connection (`services/profile.js`), validated by `normalizeProfile`: breakpoints strictly ascending, `lengthPoints.length = breakpoints + 1`, positive units, HTTPS source. Several manifests with the same ID must agree. Current profile:
+
+`four-point-ignou-v1` — IGNOU Unit 18 Table 18.1 (educational). Lengths ≤ 76.2 / 152.4 / 228.6 mm → 1 / 2 / 3 points, longer 4; holes ≤ 25.4 mm → 2, larger 4; cap 4 per 914.4 mm linear yard; normalized to 100 yd²; review threshold 40.
+
+- Upper breakpoints are inclusive (76.2 mm → 1 point, 76.3 mm → 2).
+- `areaYd2 = widthMm × lengthMm / 914.4²`; `score100 = cappedPoints / areaYd2 × reportAreaYd2`.
+- Strip of a defect = `floor((startMm + (box.y − roi.y) / pixelsPerMm) / linearYardMm)`. A defect crossing a strip boundary is counted once, in the strip of its start (the source table does not define this; recorded in reports).
+- The profile defines a review threshold, not A/B bands: `grade` is `within-review-threshold` or `above-review-threshold`. No certification claim.
+- A partial segment (ROI shorter or narrower than declared) gets no normalized score (422 `PARTIAL_SEGMENT`).
+
+## Ghost Cut (`ghost-cut-first-fit-v1`, V5)
+
+Rectangular pieces only (the shared `CutPlanInput` has `wMm`/`hMm`; polygons need a contract change, see requests). Pieces ≤ 100 sorted by area descending, then ID; first-fit row-major scan from the roll start (smallest y, then x) on a bounded grid (≤ 60 000 positions per piece). Approved defects inflated by `marginMm` (0–500) are forbidden; AABB overlap with placed pieces is forbidden; edges may touch. `lengthwise` → 0° only, `crosswise` → 90° only (needs `rotate90`), `any` → 0° then 90° if `rotate90`. Server `utilization` = placed area ÷ segment area (0–1). The client also shows full-sheet waste and used-length utilization (`cutMetrics`). Not optimal nesting; no savings, cost or carbon figures.
+
+## Exported ports (import paths and signatures)
+
+| Port | Signature |
+| --- | --- |
+| `server/src/modules/forensics/services/scoring.js` | `scoreInspection(input, profile) → {rawPoints, cappedPoints, areaYd2, score100, grade} \| null`; `normalizeProfile(raw)`; `defectPoints(type, lengthMm, profile)`; `segmentCoverage(input)`; `calibratePixelsPerMm(px, mm, samePlane)`; `checkPerspective(a, b)` |
+| `server/src/modules/forensics/services/profile.js` | `loadInspectionProfile(id) → Promise<InspectionProfile>` (read-only) |
+| `server/src/modules/forensics/services/cutting.js` | `planCut(inspection, {pieces, marginMm})`, `placementAllowed(position, piece, constraints)`, `cutConstraints(inspection, marginMm)` |
+| `server/src/modules/forensics/services/inspections.js` | owner-scoped `listInspections/getInspection/createInspection/updateInspection/deleteInspection/scoreStoredInspection(…, ctx)` and cut-plan equivalents; `ctx = {userId, role, requestId}` — usable by Dorota tools and Passport |
+| `client/src/features/forensics/lib/geometry.js` | browser copy of scoring + cutting (+ `defectRows`, `cutMetrics`); parity-tested |
+| `client/src/features/forensics/routes.jsx` | `/forensics` route (lazy Loomtrace) |
+
+## Incoming / outgoing dependencies
+
+- In: Berra Foundation (auth, `api()`, `ok`, `ApiError`, rate limits, Mongoose connection), Berra `sourceManifests.inspectionProfile`, Berra `/fonts/NotoSans-Regular.ttf` (PDF; on `feat/berra-platform`), shared UI kit.
+- Out: inspection/cut-plan DTOs and services for Berra Passport/Wardrobe (pending their link field) and Deniz's Dorota registry (pending). Vision hand-offs to Cemre: see `vision.md`.
