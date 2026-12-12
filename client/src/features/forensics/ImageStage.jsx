@@ -9,7 +9,8 @@ function overlayImage(photo, result, layer) {
   const image = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
   for (let i = 0; i < result.mask.length; i++) {
     // X-ray shows the binary anomaly mask; heatmap shows the robust z response.
-    const opacity = layer === 'mask' ? result.mask[i] * 0.7 : Math.min(0.85, result.heat[i] / 12)
+    // Normal texture sits around z ≈ 0–2, so the heatmap starts above that floor.
+    const opacity = layer === 'mask' ? result.mask[i] * 0.7 : Math.min(0.85, Math.max(0, result.heat[i] - 2) / 8)
     image.data[i * 4] = image.data[i * 4] * (1 - opacity) + 240 * opacity
     image.data[i * 4 + 1] *= 1 - opacity
     image.data[i * 4 + 2] = image.data[i * 4 + 2] * (1 - opacity) + 60 * opacity
