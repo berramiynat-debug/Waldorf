@@ -1,0 +1,86 @@
+import { FabricSpec } from '@waldorf/contracts'
+import { blendTotal, checkBlend } from './blend.js'
+import { canonicalPattern, validPattern } from './pattern.js'
+import { wovenRepeat } from './weave.js'
+
+export const draftLimit = 40
+export const defaultPattern = { kind: 'solid', colors: ['#A1AD98', '#354C41'], scale: 1, angleDeg: 0, repeat: 1 }
+export const defaultOffsets = { offsetX: 0, offsetY: 0 }
+export const defaultWeave = { ...wovenRepeat('plain', 2, 2), warpColor: '#A1AD98', weftColor: '#354C41' }
+
+export function newDraft(spec, name = '') {
+  return {
+    name, composition: (spec?.composition ?? []).map(row => ({ fiberId: row.fiberId, pct: String(row.pct), locked: false })),
+    structure: spec?.structure ?? 'plain', pattern: spec?.pattern ?? defaultPattern, weave: spec?.weave ?? defaultWeave,
+    targetGsm: String(spec?.targetGsm ?? ''), use: spec?.use ?? '', modelId: spec?.modelId ?? 'dress',
+    sources: spec?.sources ?? [], catalogOrigin: spec?.catalogOrigin ?? null,
+    widthMm: '', finish: '', density: '', offsets: defaultOffsets,
+  }
+}
+
+export function draftNumber(raw, maximum) {
+  if (raw.trim() === '') return null
+  const value = Number(raw)
+  return /^\d+(?:\.\d+)?$/.test(raw.trim()) && Number.isFinite(value) && value > 0 && value <= maximum ? value : NaN
+}
+
+export function draftSpec(draft, permitted) {
+  const blendIssue = checkBlend(draft.composition, permitted)
+  if (blendIssue) return { issue: blendIssue }
+  if (!validPattern(draft.pattern)) return { issue: 'Review the pattern palette, scale, angle and repeat count.' }
+  const targetGsm = draftNumber(draft.targetGsm, 6000)
+  if (Number.isNaN(targetGsm)) return { issue: 'Enter a target weight above 0 and up to 6000 g/m².' }
+  if (Number.isNaN(draftNumber(draft.widthMm, 100000)) || Number.isNaN(draftNumber(draft.density, 10000))) {
+    return { issue: 'Review the local width and density values.' }
+  }
+  const parsed = FabricSpec.safeParse({
+    composition: draft.composition.map(row => ({ fiberId: row.fiberId, pct: Number(row.pct) })),
+    structure: draft.structure, pattern: canonicalPattern(draft.pattern), weave: draft.weave, targetGsm,
+    use: draft.use.trim() || null, modelId: draft.modelId, sources: draft.sources,
+    ...(draft.catalogOrigin && { catalogOrigin: draft.catalogOrigin }),
+  })
+  return parsed.success ? { spec: parsed.data } : { issue: parsed.error.issues[0]?.message ?? 'Review the draft fields.' }
+}
+
+export function previewSpec(draft) {
+  return { structure: draft.structure, pattern: draft.pattern, weave: draft.weave, modelId: draft.modelId }
+}
+
+export function summaryOf(draft) {
+  return {
+    structure: draft.structure, motif: draft.pattern.kind, palette: draft.pattern.colors.join(', '),
+    composition: draft.composition.map(row => row.fiberId + ' ' + row.pct + '%').join(', ') || 'Empty blend',
+    total: blendTotal(draft.composition),
+  }
+}
+
+export function historyReducer(state, action) {
+  if (action.type === 'undo') {
+    if (!state.past.length) return state
+    return { past: state.past.slice(0, -1), draft: state.past.at(-1), next: [state.draft, ...state.next] }
+  }
+  if (action.type === 'redo') {
+    if (!state.next.length) return state
+    return { past: [...state.past, state.draft], draft: state.next[0], next: state.next.slice(1) }
+  }
+  if (action.type === 'replace') return { past: [], draft: action.draft, next: [] }
+  const draft = typeof action.change === 'function' ? action.change(state.draft) : { ...state.draft, ...action.change }
+  if (draft === state.draft) return state
+  return { past: [...state.past.slice(1 - draftLimit), state.draft], draft, next: [] }
+}
+
+export function draftKey(userId, designId) {
+  return 'waldorf.material.v1.' + userId + '.' + (designId ?? 'new')
+}
+
+export function getLocalDraft(key, version) {
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(key))
+    return stored?.version === version && stored.draft ? stored.draft : null
+  } catch { return null }
+}
+
+export function storeLocalDraft(key, version, draft) {
+  try { sessionStorage.setItem(key, JSON.stringify({ version, draft })); return true }
+  catch { return false }
+}
