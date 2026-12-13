@@ -21,7 +21,11 @@ export function completeShell(product) {
   return Composition.safeParse(parts[0].composition).data ?? null
 }
 
-export function verifiedComposition(product, fiberIds) {
-  const shell = product.verifiedShell ? completeShell(product) : null
+export function validShellComposition(product, fiberIds) {
+  const shell = completeShell(product)
   return shell?.every(item => item.pct > 0 && fiberIds.has(item.fiberId)) ? shell : null
+}
+
+export function verifiedComposition(product, fiberIds) {
+  return product.verifiedShell ? validShellComposition(product, fiberIds) : null
 }

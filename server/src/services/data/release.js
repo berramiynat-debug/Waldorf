@@ -1,7 +1,7 @@
 import { Source } from '@waldorf/contracts'
 import { ProductModel, publicCatalog } from '../../modules/discovery/models/product.js'
 import { archiveFilter, archiveOrder } from '../../modules/discovery/services/catalog.js'
-import { completeShell } from '../../modules/discovery/services/match.js'
+import { storedShellEvidence, validShellComposition } from '../../modules/discovery/services/eligibility.js'
 import { LibraryModel } from '../../modules/discovery/services/library.js'
 import { NoteModel, PerfumeModel } from './fragrance.js'
 import { CatalogueMetadata, ImportJob } from './models.js'
@@ -29,19 +29,18 @@ export async function catalogueReleaseReport(ctx) {
   const fibers = new Map()
   const canonical = new Set()
   const versions = new Set()
-  const rows = ProductModel.find(publicCatalog()).select('provider externalId market brand category url garmentParts source status '
-    + 'canonicalKey catalogKind dataVersion identityEvidence shellEvidence shellVerified').sort(archiveOrder).lean().cursor({ batchSize: 4000 })
+  const rows = ProductModel.find(publicCatalog()).select({
+    brand: 1, category: 1, garmentParts: 1, source: 1, canonicalKey: 1, catalogKind: 1, dataVersion: 1,
+    verifiedShell: storedShellEvidence,
+  }).sort(archiveOrder).lean().cursor({ batchSize: 4000 })
   const products = { visible: 0, incomplete: 0, home: 0, unverified: 0, duplicateCanonical: 0 }
   for await (const row of rows) {
     products.visible += 1
     if (row.catalogKind === 'home' || row.brand === 'zarahome') { products.home += 1; continue }
-    const shell = completeShell(row)
-    if (!shell || shell.some(fiber => !libraryFibers.has(fiber.fiberId))) { products.incomplete += 1; continue }
+    const shell = validShellComposition(row, libraryFibers)
+    if (!shell) { products.incomplete += 1; continue }
     const source = Source.safeParse(row.source).data
-    if (row.catalogKind !== 'fashion' || row.status !== 'published' || !row.shellVerified || !row.identityEvidence ||
-        !row.shellEvidence || !row.canonicalKey || !row.category || !row.brand || !row.dataVersion ||
-        !traced(source) || source.mode === 'live' || source.provider !== row.provider || source.externalId !== row.externalId ||
-        source.url !== row.url || !String(row.externalId ?? '').trim()) {
+    if (row.catalogKind !== 'fashion' || !row.verifiedShell || !traced(source)) {
       products.unverified += 1
       continue
     }
@@ -50,7 +49,7 @@ export async function catalogueReleaseReport(ctx) {
     versions.add(row.dataVersion)
     recordDistribution(brands, row.brand)
     recordDistribution(categories, row.category)
-    for (const { fiberId, pct } of shell) if (pct > 0) recordDistribution(fibers, fiberId)
+    for (const { fiberId } of shell) recordDistribution(fibers, fiberId)
   }
 
   const fragrance = metadata.find(row => row._id === 'fragrance:scento')

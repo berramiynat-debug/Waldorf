@@ -171,6 +171,34 @@ test('staged publication keeps the canonical record and exact source approval ac
   expect(report.thresholdsMet).toBe(false)
 })
 
+test('release reconciliation counts only market records with verified shell evidence', async () => {
+  const before = await catalogueReleaseReport(admin)
+  const example = productData()
+  const fixture = (externalId, patch = {}) => ({
+    ...example, ...productEvidence(externalId), market: 'SE', externalId,
+    source: { ...example.source, externalId }, ...patch,
+  })
+  const [eligible, zero, blank] = await ProductModel.insertMany([
+    fixture('release-shell-valid'),
+    fixture('release-shell-zero', { garmentParts: [{ part: 'shell', composition: [
+      { fiberId: 'cotton', pct: 100 }, { fiberId: 'elastane', pct: 0 },
+    ] }] }),
+    fixture('release-shell-blank', { shellEvidence: '   ' }),
+  ])
+
+  const report = await catalogueReleaseReport(admin)
+  expect(report.counts.products).toBe(before.counts.products + 1)
+  expect(report.products.visible).toBe(before.products.visible + 3)
+  expect(report.products.incomplete).toBe(before.products.incomplete + 1)
+  expect(report.products.unverified).toBe(before.products.unverified + 1)
+  const ranking = await matchMaterial({ spec: fabric, market: 'SE', page: 1, limit: 3 })
+  expect(ranking.matches.map(row => row.id)).toEqual([String(eligible._id)])
+  expect(ranking.lowCoverage.map(row => row.id)).toEqual(expect.arrayContaining([String(zero._id), String(blank._id)]))
+  expect((await getProductDetails(String(eligible._id))).meta.catalogOrigin).not.toBeNull()
+  expect((await getProductDetails(String(zero._id))).meta.catalogOrigin).toBeNull()
+  expect((await getProductDetails(String(blank._id))).meta.catalogOrigin).toBeNull()
+})
+
 test('catalogue ranks every candidate beyond the old 5,000-row limit with providers offline', async () => {
   const example = productData()
   const rows = Array.from({ length: 5002 }, (_, index) => {
