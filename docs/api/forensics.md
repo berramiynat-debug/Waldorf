@@ -55,6 +55,10 @@ POST /api/v1/inspections/<id>/score   { "profileVersion": "four-point-ignou-v1" 
 - 409 `SEGMENT_OVERLAP`: same owner and roll, overlapping `[startMm, startMm + lengthMm)` (transaction + per-roll lock).
 - Scoring: 422 `PROFILE_UNAVAILABLE` (no valid stored profile → formal scoring blocked, detection still works), `UNKNOWN_PROFILE`, `UNCALIBRATED`, `PARTIAL_SEGMENT` (ROI ≠ declared width/length within 3 %), `REVIEW_INCOMPLETE`; 409 `CONFLICT` if the inspection changed while scoring.
 
+## Detector (browser worker, `lib/detect.js`)
+
+`detectDefects({ rgba, width, height, roi, reference, threshold = 3, minArea = 10, scaleX, scaleY, flattenRadius = 0, chroma = false })` → `{ candidates, mask, heat, warnings }`. Robust z of luma, 3 × 3 texture and gradient against the sound reference; optional shading correction (luma minus its local mean over a (2r + 1)² window, r ≤ 128) and opponent colour channels (R − G, (R + G)/2 − B). Defaults reproduce the original detector. Detector settings are shown in the status line but are not stored (no contract field yet, see requests).
+
 ## Inspection profile (source-defined, V3/V4)
 
 Read-only from Berra's `sourceManifests.inspectionProfile` through the shared Mongoose connection (`services/profile.js`), validated by `normalizeProfile`: breakpoints strictly ascending, `lengthPoints.length = breakpoints + 1`, positive units, HTTPS source. Several manifests with the same ID must agree. Current profile:

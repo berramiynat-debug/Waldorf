@@ -1,9 +1,15 @@
 // LOOMTRACE rule-based pixel analysis (Rev.04 K01). Runs inside a Web Worker; no LLM, no whole-roll classification.
 // Features: Y = luminance (Rec.709), T = local 3x3 standard deviation (texture), G = central-difference gradient.
 // Each feature is compared with the sound reference region using a robust z = |f - median| / max(1.4826*MAD, epsilon).
+// Optional (operator-chosen) capture aids, both off by default:
+//  - flattenRadius r: Y becomes Y minus its local mean over a (2r+1)² window (integral image), removing slow shading and
+//    fold illumination before comparison with the reference (the spec's local-window variant).
+//  - chroma: adds two opponent colour channels A = R - G and B = (R + G) / 2 - B, so colour stains on pale fabric count
+//    even when their luminance contrast is below fold shading.
 export const MAX_PIXELS = 1_048_576;
 // Epsilon floors per feature (Y, T, G) in 8-bit luminance units keep perfectly flat references from dividing by ~0.
-export const EPSILON = [1, 0.6, 1];
+export const EPSILON = [1, 0.6, 1, 1.5, 1.5];
+export const MAX_FLATTEN_RADIUS = 128;
 // A reference whose texture and luminance spread are both below this is likely a ruler, label or background.
 const FLAT_REFERENCE_MAD = 0.05;
 
@@ -22,6 +28,41 @@ function featureBaseline(channel, reference, width) {
   const median = histogramMedian(samples);
   for (let i = 0; i < samples.length; i++) samples[i] = Math.abs(samples[i] - median);
   return [median, histogramMedian(samples) * 1.4826];
+}
+
+function localMeanRemoved(channel, width, height, radius) {
+  const integral = new Float64Array((width + 1) * (height + 1));
+  for (let y = 0; y < height; y++) {
+    let row = 0;
+    for (let x = 0; x < width; x++) {
+      row += channel[y * width + x];
+      integral[(y + 1) * (width + 1) + x + 1] = integral[y * (width + 1) + x + 1] + row;
+    }
+  }
+  const out = new Float32Array(channel.length);
+  for (let y = 0; y < height; y++) {
+    const y0 = Math.max(0, y - radius);
+    const y1 = Math.min(height, y + radius + 1);
+    for (let x = 0; x < width; x++) {
+      const x0 = Math.max(0, x - radius);
+      const x1 = Math.min(width, x + radius + 1);
+      const sum = integral[y1 * (width + 1) + x1] - integral[y0 * (width + 1) + x1]
+        - integral[y1 * (width + 1) + x0] + integral[y0 * (width + 1) + x0];
+      out[y * width + x] = channel[y * width + x] - sum / ((y1 - y0) * (x1 - x0));
+    }
+  }
+  return out;
+}
+
+function chromaFeatures(rgba, count) {
+  const a = new Float32Array(count);
+  const b = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    const offset = i * 4;
+    a[i] = rgba[offset] - rgba[offset + 1];
+    b[i] = (rgba[offset] + rgba[offset + 1]) / 2 - rgba[offset + 2];
+  }
+  return [a, b];
 }
 
 function readFeatures(rgba, width, height) {
@@ -146,7 +187,7 @@ function validateRegion(rect, width, height) {
 
 export function detectDefects(input, reportProgress = () => {}) {
   const { rgba, width, height, roi, reference, threshold = 3, minArea = 10,
-    scaleX = 1, scaleY = 1, cleanMask = true } = input;
+    scaleX = 1, scaleY = 1, cleanMask = true, flattenRadius = 0, chroma = false } = input;
   if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 5 || height < 5
     || width * height > MAX_PIXELS || !(rgba instanceof Uint8ClampedArray) || rgba.length !== width * height * 4) {
     throw new RangeError('Invalid worker image dimensions.');
@@ -154,10 +195,15 @@ export function detectDefects(input, reportProgress = () => {}) {
   validateRegion(roi, width, height);
   validateRegion(reference, width, height);
   if (![threshold, scaleX, scaleY].every(value => Number.isFinite(value) && value > 0)
-    || !Number.isInteger(minArea) || minArea < 1) throw new RangeError('Invalid detector settings.');
+    || !Number.isInteger(minArea) || minArea < 1 || typeof chroma !== 'boolean'
+    || !Number.isInteger(flattenRadius) || flattenRadius < 0 || flattenRadius > MAX_FLATTEN_RADIUS) {
+    throw new RangeError('Invalid detector settings.');
+  }
 
   reportProgress(0.1);
-  const features = readFeatures(rgba, width, height);
+  const base = readFeatures(rgba, width, height);
+  const features = [flattenRadius ? localMeanRemoved(base[0], width, height, flattenRadius) : base[0], base[1], base[2],
+    ...(chroma ? chromaFeatures(rgba, width * height) : [])];
   const baselines = features.map(channel => featureBaseline(channel, reference, width));
   if (baselines[0][1] < FLAT_REFERENCE_MAD && baselines[1][1] < FLAT_REFERENCE_MAD) {
     throw new RangeError('Unsupported reference: select an intact area of the same fabric, not a ruler, label or background.');
@@ -187,7 +233,7 @@ export function detectDefects(input, reportProgress = () => {}) {
   }
   reportProgress(0.75);
   const candidates = findRegions(mask, heat, width, roi, minArea, scaleX, scaleY);
-  const warnings = qualityWarnings(features[0], mask, width, roi);
+  const warnings = qualityWarnings(base[0], mask, width, roi);
   reportProgress(1);
   return { candidates, mask, heat, warnings };
 }

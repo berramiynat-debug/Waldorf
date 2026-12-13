@@ -10,6 +10,7 @@ import QualityTable from './QualityTable.jsx'
 import { useScan } from './useScan.js'
 import { calibratePixelsPerMm, checkPerspective, DEFAULT_PROFILE_ID, DEFECT_TYPES, reviewComplete, segmentCoverage } from './lib/geometry.js'
 import { downloadQualityReport } from './lib/report.js'
+import { MAX_FLATTEN_RADIUS } from './lib/detect.js'
 import './forensics.css'
 
 const TYPE_LABELS = { stain: 'Stain / leke', 'yarn-anomaly': 'Yarn anomaly / iplik kaçığı', hole: 'Hole / delik', other: 'Other / diğer' }
@@ -103,6 +104,9 @@ export default function Loomtrace() {
   const [patterned, setPatterned] = useState(false)
   const [threshold, setThreshold] = useState(3)
   const [minArea, setMinArea] = useState(10)
+  // Optional capture aids (off by default): shading correction radius and opponent colour channels.
+  const [flattenRadius, setFlattenRadius] = useState(0)
+  const [chroma, setChroma] = useState(false)
   const [layer, setLayer] = useState('boxes')
   const [zoom, setZoom] = useState(1)
   const [candidates, setCandidates] = useState([])
@@ -228,7 +232,7 @@ export default function Loomtrace() {
     const rgba = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
     setPlan(null)
     const result = await scan.run({ rgba, width: canvas.width, height: canvas.height, roi: roi.preview, reference: reference.preview,
-      threshold, minArea, scaleX, scaleY })
+      threshold, minArea, scaleX, scaleY, flattenRadius, chroma })
     if (!result) return
     // Manual boxes survive a re-scan; detector candidates are replaced.
     setCandidates(value => [...value.filter(item => item.id.startsWith('manual-')), ...result.candidates.map(
@@ -238,7 +242,7 @@ export default function Loomtrace() {
       ...result.candidates.map(candidate => [candidate.id, { type: candidate.typeHint, status: 'pending' }]),
     ]))
     setSelected(new Set())
-    setStatus(`${result.candidates.length} candidates at z > ${threshold} and area ≥ ${minArea} px. Review each one; the detector does not find every defect.`)
+    setStatus(`${result.candidates.length} candidates at z > ${threshold} and area ≥ ${minArea} px${flattenRadius ? `, shading correction ${flattenRadius} px` : ''}${chroma ? ', colour channels on' : ''}. Review each one; the detector does not find every defect.`)
   }
 
   function decide(ids, change) {
@@ -437,7 +441,14 @@ export default function Loomtrace() {
             onChange={event => setThreshold(Number(event.target.value))} /></Field>
           <Field label="Minimum area (preview px)" id={id + 'area'}><input id={id + 'area'} type="number" min="1" max="10000" step="1" value={minArea}
             onChange={event => setMinArea(Math.max(1, Math.round(Number(event.target.value) || 1)))} /></Field>
+          <Field label="Shading correction radius (preview px, 0 = off)" id={id + 'flatten'}><input id={id + 'flatten'} type="number" min="0"
+            max={MAX_FLATTEN_RADIUS} step="1" value={flattenRadius}
+            onChange={event => setFlattenRadius(Math.min(MAX_FLATTEN_RADIUS, Math.max(0, Math.round(Number(event.target.value) || 0))))} /></Field>
+          <label className="lt-check"><input type="checkbox" checked={chroma} onChange={event => setChroma(event.target.checked)} />
+            Colour channels (coloured stains on pale fabric)</label>
         </div>
+        <p className="lt-note">Shading correction subtracts the local mean brightness, which reduces folds and uneven light but also weakens
+          large uniform stains. Both aids are optional; on hand-held garment photos the detector stays weak, so review every box.</p>
         <div className="actions">
           <Button onClick={runScan} disabled={scan.running}>{candidates.length ? 'Re-scan' : 'Scan region'}</Button>
           <Button variant="quiet" onClick={scan.cancel} disabled={!scan.running}>Cancel</Button>

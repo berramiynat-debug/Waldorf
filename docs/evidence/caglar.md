@@ -20,7 +20,7 @@ Date 2026-12-13 (UTC run times below). Branch `feat/caglar-forensics-vision`, ba
 | V0 safe input / worker | PASS | `vision/image.js` magic bytes, SVG/spoofed MIME rejection, 10 MiB, header dimensions before decode (16 MP), EXIF orientation via `createImageBitmap`, SHA-256, stale-load guard; detector in a Web Worker with progress/cancel (`lib/scan.js`, `useScan.js`). Tests `vision/tests/intake.test.js`, `forensics/tests/detect.test.js` (cancellation). |
 | V1 Mirror + Label Decoder | PARTIAL | Local Mirror measurements (`measure.js`) and consented Dorota option; Label Decoder parsing for TR/EN, both percent orders, trim/lining/filling, spans, conflicts, complete/partial/unknown, per-row confirmation. Real local OCR verified with downloaded `tur`+`eng` data (see "OCR run"); the files are not committed because `client/public` is Berra's path. Live Dorota call not run. |
 | V2 Chromatic Extraction | PASS | `extractPaletteResult` Lab D65 k-means, K 2–12, ΔE76 merge, stable order, counts, method/version; tests single/two-equal/transparent/large/determinism; hand-off to Cemre verified in browser. |
-| V3 Loomtrace detection | PARTIAL | Reference-based robust z (Y, texture, gradient), 3 × 3 opening/closing, 8-connected components, min area, original coordinates; operator approve/reject/merge/split/add/reclassify; only confirmed defects score. Tests: known regions (IoU), noise, edge clipping, touching vs separate, morphology, scaling, threshold. Mapping to spec's local-window variant: see "Reconciliations". Real-photo K-T07 result is weak (see below). |
+| V3 Loomtrace detection | PARTIAL | Reference-based robust z (Y, texture, gradient; optional shading correction and colour channels), 3 × 3 opening/closing, 8-connected components, min area, original coordinates; operator approve/reject/merge/split/add/reclassify; only confirmed defects score. Optional operator aids (off by default): shading correction (local-mean luma removal, radius 0–128 px) and opponent colour channels. Tests: known regions (IoU), noise, edge clipping, touching vs separate, morphology, scaling, threshold, shading ramp, equal-luminance colour stain, invalid aid settings, unchanged defaults. Mapping to spec's local-window variant: see "Reconciliations". Real-photo K-T07 result is weak (see below). |
 | V4 calibrated score + PDF | PARTIAL | Source profile `four-point-ignou-v1` from `sourceManifests` (read-only), boundary tests below/at/above, holes, cap, exact yard, empty list, partial segment, missing/invalid profile (422 `PROFILE_UNAVAILABLE`). PDF: 2 pages, page numbers, profile URL/breakpoints, calibration, per-defect table, limitations, embedded Noto Sans — **only with Berra's font** (missing font → explicit error, no broken Turkish). |
 | V5 Ghost Cut | PARTIAL | Deterministic first-fit for rectangles with grain/rotation, clearance, no overlap, unplaced list, server recompute, manual drag/keys with the same validator, full-sheet vs used-length utilization and waste, SVG export. **Polygons and quantities need a contract change** (request filed). |
 | V6 integration / persistence | PARTIAL | Owner-scoped Mongo models via shared connection, strict DTOs, server recomputation, rate limits, 401/404/409/422 tests. Cemre hand-offs (palette, label) verified in the merged browser run. Passport/Wardrobe link and Dorota tool registration pending their owners. |
@@ -36,6 +36,8 @@ Date 2026-12-13 (UTC run times below). Branch `feat/caglar-forensics-vision`, ba
 | 2026-12-12 22:30 | local trial merge `origin/feat/berra-platform` + `origin/feat/cemre-material` + this branch, `npm run check` | exit 0 — 14 files / 101 tests, build OK, contracts 6/6 (trial branch deleted, not pushed) |
 
 | 2026-12-13 01:5x | `PLAYWRIGHT_CHANNEL=msedge npm run test:e2e` (installed Edge, no browser download) | 2 passed (Foundation specs) |
+| 2026-12-13 20:2x | `npm run check` after detector aids | exit 0 — 8 files / 71 tests, build OK, contracts 3/3 |
+| 2026-12-13 20:3x | local Loomtrace Playwright spec with shading 24 px + colour channels set in the UI | 1 passed |
 | 2026-12-13 01:5x | local Loomtrace Playwright spec (uncommitted: `tests/e2e` is Berra's path; text in `docs/team/requests/caglar.md`) | 1 passed: register → upload synthetic PNG → draw ROI/reference → calibrate 2 px/mm → scan → approve all → save `E2E-ROLL-1` → score `1913.01, above-review-threshold` (4/4 points, 0.209 yd²) → reload shows the saved roll |
 
 Live Atlas/provider smoke: not run (no access).
@@ -60,7 +62,19 @@ Method: `detectDefects` at the app's analysis size (scale 0.954), minArea 10, op
 | WA0068 (720 × 1600) | 6 | 3 / 4 / 6 | 251 / 275 / 224 | 1 / 0.004 / 0.17 · 0 · 0 | 2 / 0.33 · 2 / 0.33 · 0 |
 | WA0071 (720 × 1600) | 6 | 3 / 4 / 6 | 556 / 392 / 80 | 1 / 0.002 / 0.17 · 0 · 0 | 2 / 0.33 · 2 / 0.33 · 0 |
 
-Result: **fails on these photos.** They are hand-held garment photos with folds, shading, seams, buttons and background, not controlled flat captures, so folds and shading dominate the deviation map; the detector shows `REFERENCE_MISMATCH` in most runs, as designed. Faint stains are often below the fold contrast. Conclusion kept in the UI and docs: Loomtrace is an operator-assisted tool for controlled capture (flat fabric, even light, ruler); candidates are suggestions, and only operator-approved boxes are scored. No parameter was tuned to these three images (that would overfit 13 boxes). A fair K-T07 needs controlled photos or a larger labelled set.
+Detector aids added afterwards (same photos, ROI and references; totals over the 13 boxes):
+
+| Setting (z, minArea 200) | Candidates | TP IoU ≥ 0.5 | TP IoU ≥ 0.1 |
+| --- | --- | --- | --- |
+| default, z 3 | 61 | 2 | 4 |
+| default, z 4 | 68 | 0 | 4 |
+| colour channels, z 4 | 69 | 2 | 7 |
+| shading 24 px + colour, z 3 | 80 | 2 | 7 |
+| shading 48 px, z 3 | 104 | 1 | 7 |
+
+The aids raise loose-overlap recall from 4 to 7 of 13 at a similar candidate count, but strict matches stay at ≤ 2 and precision stays below 3 %. The full grid (radius 0/24/48 × colour × z 3/4/6 × minArea 10/200) was run; defaults were not changed to the best row, to avoid fitting three photos.
+
+Result: **still fails on these photos.** They are hand-held garment photos with folds, shading, seams, buttons and background, not controlled flat captures, so folds and shading dominate the deviation map; the detector shows `REFERENCE_MISMATCH` in most runs, as designed. Faint stains are often below the fold contrast. Conclusion kept in the UI and docs: Loomtrace is an operator-assisted tool for controlled capture (flat fabric, even light, ruler); candidates are suggestions, and only operator-approved boxes are scored. No parameter was tuned to these three images (that would overfit 13 boxes). A fair K-T07 needs controlled photos or a larger labelled set.
 
 ## Browser scenario (built-in browser, local test API with in-memory DB)
 
@@ -102,5 +116,5 @@ Not covered: OCR on photographed real labels, Passport export (no consumer yet),
 
 - Base: `dev/integration` `e87cb51c91c4a6dee922d55b48842d05bc49ce9d`.
 - Branch `feat/caglar-forensics-vision` pushed to `origin` on 2026-12-12 (UTC) with head `51d3016` before this note; this note is the following commit. No force push; no other branch touched.
-- PR: https://github.com/berramiynat-debug/Waldorf/pull/2 (base `dev/integration`), opened with the GitHub CLI in WSL; CI run 49035329878 passed (ownership, audit, check, E2E).
+- PR: https://github.com/berramiynat-debug/Waldorf/pull/2 (base `dev/integration`), opened with the GitHub CLI in WSL; GitHub CI passed for `6eb792f` (run 49035329878) and `d1a1c59` (run 49035880814): ownership, audit, check, E2E. The detector-aid commit gets its own run.
 - Merge order unchanged: Berra Foundation → Berra Platform → Cemre → Çağlar → Deniz → Berkan → Berra final.

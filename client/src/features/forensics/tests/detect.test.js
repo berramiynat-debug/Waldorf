@@ -131,3 +131,57 @@ describe('worker scan cancellation', () => {
     delete globalThis.Worker
   })
 })
+
+describe('LOOMTRACE optional capture aids', () => {
+  // Test-only fixture: plain texture under a strong left-to-right shading ramp (like a fold or side light),
+  // with one dark stain on the bright side and the reference on the dark side.
+  function shaded(stain) {
+    const rgba = fabric(width, height, [])
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const i = 4 * (y * width + x)
+      const shade = x * 0.5
+      for (let c = 0; c < 3; c++) rgba[i + c] = rgba[i + c] + shade
+      if (stain && x >= 150 && x < 162 && y >= 70 && y < 82) { rgba[i] -= 60; rgba[i + 1] -= 60; rgba[i + 2] -= 60 }
+    }
+    return rgba
+  }
+  const stain = { x: 150, y: 70, w: 12, h: 12 }
+  const input = rgba => ({ rgba, width, height, roi: { x: 10, y: 10, w: 180, h: 140 }, reference: { x: 12, y: 60, w: 30, h: 30 } })
+
+  test('shading correction removes the illumination ramp and keeps the stain', () => {
+    const plain = detectDefects(input(shaded(true)))
+    expect(evaluateDetections(plain.candidates.map(c => c.boxPx), [stain], 0.5).tp).toBe(0)
+    const flat = detectDefects({ ...input(shaded(true)), flattenRadius: 12 })
+    const scores = evaluateDetections(flat.candidates.map(c => c.boxPx), [stain], 0.5)
+    expect(scores).toMatchObject({ tp: 1, fp: 0 })
+    expect(detectDefects({ ...input(shaded(false)), flattenRadius: 12 }).candidates).toEqual([])
+  })
+
+  test('colour channels find a stain with unchanged luminance', () => {
+    const rgba = fabric(width, height, [])
+    const box = { x: 90, y: 60, w: 14, h: 14 }
+    for (let y = box.y; y < box.y + box.h; y++) for (let x = box.x; x < box.x + box.w; x++) {
+      const i = 4 * (y * width + x)
+      const luma = 0.2126 * rgba[i] + 0.7152 * rgba[i + 1] + 0.0722 * rgba[i + 2]
+      // Reddish pixel with the same Rec.709 luminance as the original.
+      rgba[i] = luma + 40; rgba[i + 2] = luma; rgba[i + 1] = (luma - 0.2126 * rgba[i] - 0.0722 * rgba[i + 2]) / 0.7152
+    }
+    const settings = { rgba, width, height, roi: { x: 10, y: 10, w: 180, h: 140 }, reference: { x: 12, y: 12, w: 40, h: 40 } }
+    expect(evaluateDetections(detectDefects(settings).candidates.map(c => c.boxPx), [box], 0.5).tp).toBe(0)
+    const scores = evaluateDetections(detectDefects({ ...settings, chroma: true }).candidates.map(c => c.boxPx), [box], 0.5)
+    expect(scores).toMatchObject({ tp: 1, fp: 0 })
+  })
+
+  test('rejects invalid aid settings', () => {
+    expect(() => detectDefects({ ...base(), flattenRadius: -1 })).toThrow(RangeError)
+    expect(() => detectDefects({ ...base(), flattenRadius: 1.5 })).toThrow(RangeError)
+    expect(() => detectDefects({ ...base(), flattenRadius: 129 })).toThrow(RangeError)
+    expect(() => detectDefects({ ...base(), chroma: 'yes' })).toThrow(RangeError)
+  })
+
+  test('defaults leave the original detector unchanged', () => {
+    const a = detectDefects(base())
+    const b = detectDefects({ ...base(), flattenRadius: 0, chroma: false })
+    expect(b.candidates).toEqual(a.candidates)
+  })
+})
