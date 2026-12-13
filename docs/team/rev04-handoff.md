@@ -1,6 +1,6 @@
 # WALDORF 6.0 and Rev.04 handoff
 
-The local implementation is on `draft/berra-platform`. Rev.04 supersedes the Rev.03 release targets. Preserve the current application, `/api/v1`, DTOs, product IDs, design revisions, UI tokens and team module boundaries. The latest evidence and production blockers are tracked in [the release evidence](../evidence/catalogue-release.md).
+The platform implementation is on `feat/berra-platform` and targets `dev/integration`. Rev.04 supersedes the Rev.03 release targets. Preserve the current application, `/api/v1`, DTOs, product IDs, design revisions, UI tokens and team module boundaries. The latest evidence and production blockers are tracked in [the release evidence](../evidence/catalogue-release.md).
 
 ## Release order
 
@@ -43,7 +43,7 @@ npm run import:catalog -- --kind fragrance --file <normalized-file>
 After approved publication, point the script at the intended Atlas database with all outbound providers disabled. Supply a valid Material DNA request made from a known composition in the archive.
 
 ```sh
-npm run smoke:catalogue -- --environment production --market TR --match-input <known-match-input.json>
+npm run smoke:catalogue -- --environment production --market GB --match-input <known-match-input.json>
 ```
 
 Export an administrator reconciliation and the separate browser/network evidence. The catalogue probe records DB counts, index plan, first/last pages, a filter, a known match and timing. The script does not deploy or perform any provider refresh.

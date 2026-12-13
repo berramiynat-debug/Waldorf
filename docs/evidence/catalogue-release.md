@@ -1,6 +1,21 @@
 # WALDORF 6.0 catalogue release evidence
 
-The later master check verified **32,801 eligible products across three brands** and passed the fashion catalogue data thresholds. Overall production acceptance still has open latency, owner module and reviewed integration gates. [Master acceptance report](../database/FINAL_ACCEPTANCE_REPORT.md)
+The 2026-12-13 reconciliation verified **32,801 eligible products across three brands**, 23 categories, 12 fashion fibers, 14 attributed library fibers and 20 traceable samples. Overall production acceptance still has open latency, owner module and reviewed integration gates. [Current read-only receipt](atlas-read-only-2026-12-13.json)
+
+## Pre-integration verification on 2026-12-13
+
+Atlas connector queries replayed the published eligibility, fragrance and import-job checks against the `waldorf` database. The active CC BY 4.0 Scento version reconciled 1,479 perfumes, 420 notes and 160 publisher houses. The measured textile archive contained 12,563 samples, with 10,224 source-linked compositions. The reviewed The Drop record still reported 95% modal and 5% elastane with consistent source identifiers. The GB listing used `product_archive_market_v4` and returned 20 rows after examining 20 documents. The Atlas database received zero writes. [Queries and results](atlas-read-only-2026-12-13.json)
+
+The verified code SHA is `81cd9e429fd326f84f99d85c1cf22ade7a623035`. Local checks used Node 22.22.0, an isolated MongoDB 8.0.12 replica set and Edge.
+
+| Command | Result |
+| --- | --- |
+| `npm test -- server/src/services/data/gateway.test.js` | 11 passed. The new regression detects zero-valued fiber entries and blank shell evidence in the catalogue acceptance report. |
+| `npm run check` | ESLint, build, 26 unit and integration tests and 3 contract tests passed. |
+| `npm run test:e2e -- --timeout 60000 --trace retain-on-failure --output <temporary-directory>` | 8 Edge scenarios passed. |
+| `npm audit --omit=dev --audit-level=high --package-lock-only` and `npm audit --audit-level=high --package-lock-only` | Both reported zero vulnerabilities. |
+
+Atlas rejected the workstation application's configured connection at authentication (code 8000). The provider-off API and browser checks against Atlas still need an authorized application connection. The measured Atlas index execution is a database-level sample. Deployed p95, live free-tier Gemini verification and final integration remain open.
 
 ## Independent read-only reconciliation on 2026-12-09
 

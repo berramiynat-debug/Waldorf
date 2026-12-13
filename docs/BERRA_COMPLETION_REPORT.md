@@ -1,5 +1,13 @@
 # Berra platform completion report
 
+## Current pre-integration status
+
+13 December 2026 · `feat/berra-platform` · target `dev/integration`
+
+The common foundation was published on 12 December. The current Platform code passed 26 unit and integration tests, three contract tests and eight Edge scenarios. The production catalogue data thresholds and licensed fragrance version were reverified through the Atlas connector. Team review and direct provider-off application smoke remain open. [Current acceptance evidence](evidence/catalogue-release.md) · [Platform PR scope](team/berra-platform-pr.md)
+
+## 9 December verification snapshot
+
 9 December 2026 · WALDORF 6.0 / Rev.04 · `draft/berra-platform`
 
 **Berra scope is partial.** The standalone application flows and catalogue data thresholds have local and Atlas evidence. The reviewed bootstrap, deployed latency acceptance, Gemini free-tier smoke and teammate integration are open. The initial checkout was `f29de8af382771cc713296fdfd1e58257a141b92`. This report accompanies the local platform review candidate. The reviewed integration SHA is pending. [Baseline protocol](team/BASELINE.md)
