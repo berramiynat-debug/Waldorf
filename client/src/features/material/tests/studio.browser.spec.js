@@ -110,3 +110,46 @@ test('mobile keyboard navigation, recoverable draft and missing source', async (
   await page.goto('/fabric?designId=malformed')
   await expect(page.getByRole('alert')).toContainText('design ID is invalid')
 })
+
+test('Mirror handoff replaces an older local pattern and Studio edits survive reload', async ({ page, request }) => {
+  const email = 'material-browser-mirror@example.test'
+  await register(request, email)
+  await signIn(page, email)
+  await page.getByLabel('Design name').fill('Working fabric')
+  await page.getByRole('button', { name: 'Add Cotton', exact: true }).click()
+  await page.getByRole('button', { name: 'Open Material DNA' }).click()
+  await expect(page).toHaveURL(/\/discovery$/)
+
+  // Publishing to Discovery preserves the originating Studio draft.
+  await page.goBack()
+  await expect(page.getByLabel('Design name')).toHaveValue('Working fabric')
+  await page.goForward()
+  await page.getByRole('button', { name: 'Mirror', exact: true }).click()
+  const mirror = page.getByRole('dialog', { name: 'Mirror', exact: true })
+  await mirror.getByLabel('Pattern', { exact: true }).selectOption('floral')
+  await mirror.getByRole('button', { name: 'Apply pattern to my Fabric Lab draft' }).click()
+  await expect(page).toHaveURL(/\/fabric$/)
+  await page.getByRole('tab', { name: 'Pattern Atelier' }).click()
+  const motif = page.getByLabel('Motif', { exact: true })
+  await expect(motif).toHaveValue('floral')
+  await motif.selectOption('geometric')
+  await page.reload()
+  await page.getByRole('tab', { name: 'Pattern Atelier' }).click()
+  await expect(motif).toHaveValue('geometric')
+})
+
+test('Studio discards a malformed cached draft and remains editable', async ({ page, request }) => {
+  const email = 'material-browser-invalid-cache@example.test'
+  await register(request, email)
+  await signIn(page, email)
+  await expect(page.getByLabel('Design name')).toBeVisible()
+  await page.evaluate(() => {
+    const key = Object.keys(sessionStorage).find(name => name.startsWith('waldorf.material.v1.') && name.endsWith('.new'))
+    if (!key) throw new Error('Local draft key missing')
+    sessionStorage.setItem(key, JSON.stringify({ version: 0, draft: { name: 'Obsolete draft' } }))
+  })
+  await page.reload()
+  await expect(page.getByLabel('Design name')).toHaveValue('')
+  await page.getByRole('button', { name: 'Add Cotton', exact: true }).click()
+  await expect(page.getByLabel('Cotton percentage', { exact: true })).toHaveValue('100')
+})

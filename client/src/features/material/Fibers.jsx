@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, EmptyState, ErrorState, LoadingState, SourceBadge } from '../../ui/index.jsx'
 import { apiEnvelope } from '../../services/apiClient.js'
-import { blendTotal, checkBlend, moveFiber, normalizeBlend, MAX_FIBERS } from './blend.js'
+import { blendTotal, checkBlend, matchesCatalogBlend, moveFiber, normalizeBlend, MAX_FIBERS } from './blend.js'
 
 export function Fibers({ draft, edit, library }) {
   const drag = useRef(null)
@@ -13,6 +13,7 @@ export function Fibers({ draft, edit, library }) {
   const search = query.trim().toLocaleLowerCase()
   const options = allowed.filter(row => [row.name, row.id, ...row.synonyms].some(value => value.toLocaleLowerCase().includes(search)))
   const issue = checkBlend(rows, library ? byId : null)
+  const catalogBlendChanged = draft.catalogOrigin && !matchesCatalogBlend(rows, draft.catalogOrigin.composition)
 
   function changeRows(update) {
     setNotice('')
@@ -100,7 +101,8 @@ export function Fibers({ draft, edit, library }) {
         <label>Finish (local draft)<input maxLength={100} value={draft.finish} onChange={event => edit({ finish: event.target.value })} /></label>
       </div>
       {draft.catalogOrigin && <details>
-        <summary>Original catalog evidence</summary>
+        <summary>{catalogBlendChanged ? 'Modified blend · Original catalog evidence' : 'Original catalog evidence'}</summary>
+        {catalogBlendChanged && <p>The current blend differs from the original catalog composition shown below.</p>}
         <p>{draft.catalogOrigin.composition.map(row => row.fiberId + ' ' + row.pct + '%').join(', ')}</p>
         <p>Data version {draft.catalogOrigin.dataVersion}</p>
         <SourceBadge source={draft.catalogOrigin.source} />{' '}

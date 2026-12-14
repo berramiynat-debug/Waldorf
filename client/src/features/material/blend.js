@@ -23,6 +23,12 @@ export function checkBlend(rows, permitted) {
   return ''
 }
 
+export function matchesCatalogBlend(rows, original) {
+  if (rows.length !== original.length || checkBlend(rows)) return false
+  const percentages = new Map(original.map(row => [row.fiberId, hundredths(row.pct)]))
+  return rows.every(row => percentages.get(row.fiberId) === hundredths(row.pct))
+}
+
 export function normalizeBlend(rows) {
   const weights = rows.map(row => hundredths(row.pct))
   if (weights.some(weight => weight === null)) throw new RangeError('Normalization requires positive weights with up to two decimal places.')

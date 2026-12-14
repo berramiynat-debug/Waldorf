@@ -5,7 +5,8 @@ import { useAuth } from '../../app/AuthProvider.jsx'
 import { useWorkspace } from '../../app/WorkspaceProvider.jsx'
 import { api } from '../../services/apiClient.js'
 import { Button, EmptyState, ErrorState, LoadingState, PageShell, RoomHeader } from '../../ui/index.jsx'
-import { draftKey, draftSpec, getLocalDraft, historyReducer, newDraft, previewSpec, storeLocalDraft } from './draft.js'
+import { draftKey, draftSpec, getLocalDraft, historyReducer, isWorkspaceReplay, newDraft, previewSpec,
+  startDraftHistory, storeLocalDraft } from './draft.js'
 import { Fibers } from './Fibers.jsx'
 import { parseLabelHandoff, parsePaletteHandoff } from './ports.js'
 import './material.css'
@@ -17,6 +18,7 @@ const Metamorphosis = lazy(() => import('./Metamorphosis.jsx'))
 const Garment = lazy(() => import('./GarmentPreview.jsx').then(module => ({ default: module.GarmentPreview })))
 const tabs = ['Fibralchemy', 'Pattern Atelier', 'Digital Loom', 'Material Fingerprint', 'Metamorphosis', 'Garment Preview']
 const tabKeys = ['blend', 'pattern', 'loom', 'evidence', 'comparison', 'garment']
+const observedWorkspace = new WeakMap()
 
 function useResource(path, validate, options = {}) {
   const [response, setResponse] = useState(null)
@@ -71,26 +73,30 @@ function Studio() {
   </PageShell>
 }
 
-function initialDraft({ workspace, saved, loaded }) {
-  if (loaded) return { past: [], next: [], draft: saved ?? newDraft(loaded.spec, loaded.name) }
-  const sourceChanged = workspace && (!saved || workspace.catalogOrigin?.productId !== saved.catalogOrigin?.productId)
-  return { past: [], next: [], draft: sourceChanged ? newDraft(workspace) : saved ?? newDraft(workspace) }
-}
-
 function StudioWorkspace({ actorId, design, library, reload }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const workspace = useWorkspace()
+  const { fabricDraft, setDraft, setActiveLook } = useWorkspace()
   const tabId = useId()
   const currentRequest = useRef(null)
+  const leavingForDiscovery = useRef(false)
   const tabsRef = useRef([])
   const [active, select] = useState(0)
   const [saved, setSaved] = useState(design ?? null)
   const key = draftKey(actorId, saved?.id)
   const version = saved?.version ?? 0
-  const [state, dispatch] = useReducer(historyReducer, { workspace: workspace.fabricDraft, loaded: design,
-    saved: getLocalDraft(key, version) }, initialDraft)
-  const { draft, past, next } = state
+  const incoming = saved ? null : fabricDraft
+  const seen = useRef(incoming)
+  const [state, dispatch] = useReducer(historyReducer, null, () => {
+    const cached = getLocalDraft(key, version)
+    const observed = observedWorkspace.get(setActiveLook)
+    const previous = observed?.actorId === actorId ? observed : null
+    const replayed = isWorkspaceReplay(incoming, previous?.published ? null : previous?.spec,
+      previous?.published ? previous.spec : cached?.workspaceReceipt)
+    return startDraftHistory({ workspace: incoming, loaded: design, saved: cached,
+      replayed })
+  })
+  const { draft, past, next, workspaceReceipt } = state
   const [pinned, setPinned] = useState(() => design ? newDraft(design.spec, design.name) : null)
   const [busy, setBusy] = useState('')
   const [status, setStatus] = useState('')
@@ -108,8 +114,17 @@ function StudioWorkspace({ actorId, design, library, reload }) {
   const offer = location.state?.materialHandoff
 
   useEffect(() => {
-    setStorageIssue(!storeLocalDraft(key, version, draft))
-  }, [key, version, draft])
+    setStorageIssue(!storeLocalDraft(key, version, draft, saved ? null : workspaceReceipt))
+  }, [key, version, draft, saved, workspaceReceipt])
+  useEffect(() => {
+    if (!incoming || leavingForDiscovery.current) return
+    // The shared provider retains the draft for Discovery, Wardrobe, and Vision.
+    // Its stable state setter scopes object identity to this provider's lifetime.
+    observedWorkspace.set(setActiveLook, { actorId, spec: incoming })
+    if (seen.current === incoming) return
+    seen.current = incoming
+    dispatch({ type: 'receive', spec: incoming })
+  }, [actorId, incoming, setActiveLook])
   useEffect(() => () => currentRequest.current?.abort(), [])
 
   function edit(change) {
@@ -168,7 +183,12 @@ function StudioWorkspace({ actorId, design, library, reload }) {
       const verified = FabricSpec.parse(validated.spec)
       if (controller.signal.aborted) return
       if (action === 'find') {
-        workspace.setDraft('fabric', verified)
+        leavingForDiscovery.current = true
+        if (!saved) {
+          observedWorkspace.set(setActiveLook, { actorId, spec: verified, published: true })
+          storeLocalDraft(key, version, draft, verified)
+        }
+        setDraft('fabric', verified)
         navigate('/discovery')
         return
       }

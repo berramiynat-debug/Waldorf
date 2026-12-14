@@ -1,12 +1,15 @@
-import { FabricSpec } from '@waldorf/contracts'
-import { blendTotal, checkBlend } from './blend.js'
+import { Composition, FabricSpec, Id, Slug, Source } from '@waldorf/contracts'
+import { blendTotal, checkBlend, MAX_FIBERS } from './blend.js'
 import { canonicalPattern, validPattern } from './pattern.js'
+import { parseLabelHandoff, parsePaletteHandoff } from './ports.js'
 import { wovenRepeat } from './weave.js'
 
 export const draftLimit = 40
 export const defaultPattern = { kind: 'solid', colors: ['#A1AD98', '#354C41'], scale: 1, angleDeg: 0, repeat: 1 }
 export const defaultOffsets = { offsetX: 0, offsetY: 0 }
 export const defaultWeave = { ...wovenRepeat('plain', 2, 2), warpColor: '#A1AD98', weftColor: '#354C41' }
+const storedFabricFields = FabricSpec.pick({ structure: true, pattern: true, weave: true, modelId: true, sources: true })
+const textLimits = { name: 120, targetGsm: 12, use: 100, widthMm: 12, finish: 100, density: 12 }
 
 export function newDraft(spec, name = '') {
   return {
@@ -54,33 +57,90 @@ export function summaryOf(draft) {
   }
 }
 
+export function startDraftHistory({ workspace, saved, loaded, replayed }) {
+  if (!loaded && workspace && (!saved || !replayed)) {
+    return { past: saved ? [saved.draft] : [], next: [], draft: newDraft(workspace), workspaceReceipt: workspace }
+  }
+  const draft = saved?.draft ?? newDraft(loaded?.spec, loaded?.name)
+  return { past: [], next: [], draft: loaded ? { ...draft, catalogOrigin: loaded.spec.catalogOrigin ?? null } : draft,
+    workspaceReceipt: loaded ? null : saved?.workspaceReceipt ?? null }
+}
+
+export function isWorkspaceReplay(incoming, previous, receipt) {
+  if (!incoming) return false
+  if (previous) return incoming === previous
+  return Boolean(receipt && JSON.stringify(incoming) === JSON.stringify(receipt))
+}
+
 export function historyReducer(state, action) {
   if (action.type === 'undo') {
     if (!state.past.length) return state
-    return { past: state.past.slice(0, -1), draft: state.past.at(-1), next: [state.draft, ...state.next] }
+    return { ...state, past: state.past.slice(0, -1), draft: state.past.at(-1), next: [state.draft, ...state.next] }
   }
   if (action.type === 'redo') {
     if (!state.next.length) return state
-    return { past: [...state.past, state.draft], draft: state.next[0], next: state.next.slice(1) }
+    return { ...state, past: [...state.past, state.draft], draft: state.next[0], next: state.next.slice(1) }
   }
-  if (action.type === 'replace') return { past: [], draft: action.draft, next: [] }
+  if (action.type === 'receive') {
+    return { past: [...state.past.slice(1 - draftLimit), state.draft], draft: newDraft(action.spec),
+      next: [], workspaceReceipt: action.spec }
+  }
   const draft = typeof action.change === 'function' ? action.change(state.draft) : { ...state.draft, ...action.change }
   if (draft === state.draft) return state
-  return { past: [...state.past.slice(1 - draftLimit), state.draft], draft, next: [] }
+  return { ...state, past: [...state.past.slice(1 - draftLimit), state.draft], draft, next: [] }
 }
 
 export function draftKey(userId, designId) {
   return 'waldorf.material.v1.' + userId + '.' + (designId ?? 'new')
 }
 
-export function getLocalDraft(key, version) {
+function parseStoredOrigin(origin) {
+  if (origin === null) return null
+  if (!origin || typeof origin.dataVersion !== 'string' || !origin.dataVersion || origin.dataVersion.length > 180) {
+    return undefined
+  }
+  const productId = Id.safeParse(origin.productId)
+  const composition = Composition.safeParse(origin.composition)
+  const source = Source.safeParse(origin.source)
+  if (!productId.success || !composition.success || !source.success) return undefined
+  return { productId: productId.data, dataVersion: origin.dataVersion, composition: composition.data, source: source.data }
+}
+
+export function parseLocalDraft(stored, version) {
+  const value = stored?.draft
+  if (stored?.version !== version || !value || !Object.entries(textLimits).every(([field, max]) =>
+    typeof value[field] === 'string' && value[field].length <= max)) return null
+
+  const validated = storedFabricFields.safeParse({
+    structure: value.structure, pattern: value.pattern, weave: value.weave, modelId: value.modelId, sources: value.sources,
+  })
+  const { composition, offsets } = value
+  if (!validated.success || !Array.isArray(composition) || composition.length > MAX_FIBERS || !composition.every(row =>
+    Slug.safeParse(row?.fiberId).success && typeof row.pct === 'string' && row.pct.length <= 6 &&
+    typeof row.locked === 'boolean') || new Set(composition.map(row => row.fiberId)).size !== composition.length ||
+    !offsets || ![offsets.offsetX, offsets.offsetY].every(offset => Number.isFinite(offset) && Math.abs(offset) <= 1)) {
+    return null
+  }
+  const catalogOrigin = parseStoredOrigin(value.catalogOrigin)
+  if (catalogOrigin === undefined) return null
+
   try {
-    const stored = JSON.parse(sessionStorage.getItem(key))
-    return stored?.version === version && stored.draft ? stored.draft : null
+    const draft = { ...validated.data, ...Object.fromEntries(Object.keys(textLimits).map(field => [field, value[field]])),
+      composition: composition.map(({ fiberId, pct, locked }) => ({ fiberId, pct, locked })),
+      offsets: { offsetX: offsets.offsetX, offsetY: offsets.offsetY }, catalogOrigin }
+    if (value.paletteOrigin !== undefined) draft.paletteOrigin = parsePaletteHandoff(value.paletteOrigin)
+    if (value.labelOrigin !== undefined) draft.labelOrigin = parseLabelHandoff(value.labelOrigin)
+    const receipt = FabricSpec.safeParse(stored.workspaceReceipt)
+    return { draft, workspaceReceipt: receipt.success ? receipt.data : null }
   } catch { return null }
 }
 
-export function storeLocalDraft(key, version, draft) {
-  try { sessionStorage.setItem(key, JSON.stringify({ version, draft })); return true }
+export function getLocalDraft(key, version) {
+  try { return parseLocalDraft(JSON.parse(sessionStorage.getItem(key)), version) }
+  catch { return null }
+}
+
+export function storeLocalDraft(key, version, draft, workspaceReceipt = null) {
+  try { sessionStorage.setItem(key, JSON.stringify({ version, draft, workspaceReceipt })); return true }
   catch { return false }
 }

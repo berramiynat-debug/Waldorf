@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
-import { blendTotal, checkBlend, moveFiber, normalizeBlend } from '../blend.js'
+import { blendTotal, checkBlend, matchesCatalogBlend, moveFiber, normalizeBlend } from '../blend.js'
 import { makeSampler, patternHash, validPattern, textureSize } from '../pattern.js'
 import { KNITS, knitRepeat, readKnit, wovenRepeat } from '../weave.js'
 import { ghostCutHandoff, parseLabelHandoff, parsePaletteHandoff, renderHandoff } from '../ports.js'
@@ -21,6 +21,11 @@ export const cases = [
     assert.equal(checkBlend(blend, fibers), '')
     assert.equal(blendTotal([{ pct: '66.67' }, { pct: '33.33' }]), 100)
     assert.equal(checkBlend([{ fiberId: 'cotton', pct: '4.3e1' }], fibers).includes('percentages'), true)
+  }],
+  ['distinguishes an edited catalog blend from a reordered or reformatted original', () => {
+    assert.equal(matchesCatalogBlend([{ fiberId: 'wool', pct: '40.00' }, { fiberId: 'cotton', pct: '60' }], blend), true)
+    assert.equal(matchesCatalogBlend(normalizeBlend([{ fiberId: 'cotton', pct: '65' }, { fiberId: 'wool', pct: '35' }]), blend), false)
+    assert.equal(matchesCatalogBlend([{ fiberId: 'cotton', pct: '' }, { fiberId: 'wool', pct: '40' }], blend), false)
   }],
   ['rejects partial, unknown, zero, over-precision and duplicate composition', () => {
     assert.match(checkBlend([], fibers), /Add/)

@@ -4,7 +4,9 @@
 
 Use the repository Node version and lockfile. Once Berra's Platform has merged, start the isolated local replica set and load the existing development fixture with the repository's setup commands in [README](../../README.md). Start with `npm run dev`, sign in, and open `/fabric`. Saved designs use `/fabric?designId=<owned-design-id>`. Reverse Alchemy, Discovery and Wardrobe use the same workspace state and design IDs.
 
-Use `node client/src/features/material/tests/material-unit.mjs` for the dependency-free checks. Run `npm run check` for the shared build and suite. With the Platform fixture server available, run `npx playwright test --config client/src/features/material/tests/playwright.config.js`. The browser config starts the shared disposable Mongo replica set and uses the published Textile Library seed path. Required read-only production catalogue verification is a separate gate.
+Fabric Lab imports new workspace transfers, including another transfer from the same catalog product. After a transfer, the Studio restores subsequent local edits on reload. The transferred design remains available in the shared workspace for Discovery, Wardrobe and Vision. Opening an owned design by ID keeps that design separate from new transfers.
+
+Use `node client/src/features/material/tests/material-unit.mjs` for the dependency-free checks. Run `npm run check` for the shared build and suite. With Platform and Vision available, run `npx playwright test --config client/src/features/material/tests/playwright.config.js`. Add `--grep-invert "Mirror handoff"` to run the Studio scenarios on a Platform-only snapshot. The browser config starts the shared disposable Mongo replica set and uses the published Textile Library seed path. Required read-only production catalogue verification is a separate gate.
 
 ## REST and persistence
 
@@ -57,7 +59,7 @@ Actual measured values come from permitted samples. IDs and sources in tests are
 | Cemre → Berkan Climate | Consume canonical saved revision FabricSpec. Grade only fields the caller can substantiate from the available data. |
 
 Example PaletteResult `{"version":1,"sourceRef":"synthetic-palette-1","colors":[{"hex":"#A1AD98","proportion":0.6},{"hex":"#354C41","proportion":0.4}]}`.
-The Studio records transferred proportions and original label rows in its local draft and adds a manual, rights-unverified Source to canonical saves. Reverse CatalogOrigin is preserved verbatim in the design payload. Modeled colors and construction are editable.
+The Studio records transferred proportions and original label rows in its local draft and adds a manual, rights-unverified Source to canonical saves. Reverse CatalogOrigin is preserved verbatim in the design payload as historical evidence. Fabric Lab labels a blend as modified when its fiber IDs or percentages differ from that original. Modeled colors and construction are editable. Studio validates cached form fields and historical source links before restoring the draft.
 
 ## Rendering and evidence limits
 
