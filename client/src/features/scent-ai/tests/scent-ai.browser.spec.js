@@ -23,7 +23,7 @@ test('perfumery studio full journey: Fragnet, Twin, Constellation, Signature DNA
   await register(page, email)
 
   await page.locator('.desktop-nav').getByRole('link', { name: 'Fragrance', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Perfumery Laboratory' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Fragrance Studio' })).toBeVisible()
   await expect(page.getByRole('tablist', { name: 'Perfumery modules' })).toBeVisible()
 
   const noteCards = page.locator('.note-card')
@@ -84,7 +84,7 @@ test('perfumery studio full journey: Fragnet, Twin, Constellation, Signature DNA
 
   // Reload and verify workspace draft persistence
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Perfumery Laboratory' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Fragrance Studio' })).toBeVisible()
   await expect(page.locator('#layer-top .placed-note')).toHaveCount(1)
   await expect(page.locator('#layer-heart .placed-note')).toHaveCount(1)
   await expect(page.locator('#layer-base .placed-note')).toHaveCount(1)
@@ -219,7 +219,7 @@ test('mobile viewport 375x812 has no horizontal overflow or unreachable controls
 
   await page.locator('.mobile-nav summary').click()
   await page.locator('.mobile-nav').getByRole('link', { name: 'Fragrance', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Perfumery Laboratory' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Fragrance Studio' })).toBeVisible()
   await expectNoHorizontalOverflow(page)
 
   const noteCards = page.locator('.note-card')

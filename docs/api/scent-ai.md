@@ -38,12 +38,15 @@ Default-exports the Express 5 `Router` mounted at `/api/v1` in `server/src/app.j
 
 ### `server/src/modules/scent-ai/services/dorota.js`, `tool-registry.js`, `ai-gateway.js`
 - `chatWithDorota(input, ctx, options)`, `approveDorotaProposal(input, ctx)`, `cancelDorotaProposal(input, ctx)`, `getDorotaHistory(ctx)`
-- `createToolRegistry({ ports })` allowlist:
-  - Active Scent-AI tools: `searchNotes`, `searchPerfumes`, `getPerfume`, `matchFragrance`, `getNoteGraph`, `getSignatureDna`, `proposePreferenceUpdate` (confirmation-gated; never auto-mutates).
-  - Dynamic cross-module ports (return `{ status: 'FEATURE_NOT_AVAILABLE', owner, reason, data: null, dataOnly: true }` when teammate/platform modules are unmerged/stubbed): `listOwnedDesigns`, `searchProducts`, `matchFabric`, `reverseProduct`, `getFiber`, `getForecast`, `getOwnedInspection`, `getOwnedCuttingPlan`.
-- `createAiGateway({ env, fetcher, now })` / `runAI(input, ctx)`:
-  - Delegates to `../../../services/data/ai.js` when present; otherwise uses compatible `providerUsage`, `aiRuns`, `aiCache` collections.
-  - Zero-cost guards: requires `AI_ENABLED === 'true'`, `PROVIDER_PAID_ENABLED !== 'true'`, `GEMINI_API_KEY`, `GEMINI_MODEL`, and `GEMINI_FREE_TIER_MODEL === GEMINI_MODEL`; enforces atomic daily/user run & token budgets (`429 PROVIDER_BUDGET`, no retry on 429, respects `Retry-After`).
+- `createToolRegistry({ ports, disableDynamicImports })` allowlist:
+  - Active Scent-AI tools: `searchNotes`, `searchPerfumes`, `getPerfume`, `matchFragrance`, `getNoteGraph`, `getSignatureDna`, `proposePreferenceUpdate` (confirmation-gated; never auto-mutates), `extractStyle` (Mirror visual style proposal: `pattern`, optional `category`, optional `styleTags`; never infers fibre composition).
+  - Dynamic cross-module ports (return `{ status: 'FEATURE_NOT_AVAILABLE', owner, reason, data: null, dataOnly: true }` when teammate/platform modules are unmerged/stubbed): `listOwnedDesigns`, `searchProducts`, `matchFabric`, `reverseProduct`, `getFiber` (calls Berra's zero-arg `getLibrary()`), `getForecast` (requires city/coordinates; prompts for city when omitted), `getOwnedInspection` (`getInspection(id, ctx)` / `listInspections({ limit }, ctx)` in `forensics/services/inspections.js`), `getOwnedCuttingPlan` (`getCutPlan(id, ctx)` / `listCutPlans({ limit }, ctx)` in `forensics/services/inspections.js`).
+  - Tool cap per AI turn: `MAX_TOOLS_PER_TURN = 12` (`selectToolsForTurn` always sends `<= 12` tool declarations; Mirror turns send only `[extractStyle]`).
+  - Single-tool failure resilience: non-security tool errors are caught and returned as structured tool error objects so chat continues cleanly.
+- `createAiGateway({ env, fetcher, now, berraGateway })` / `runAI(input, ctx)`:
+  - Always delegates to `../../../services/data/ai.js` when present (never bypasses Berra's gateway or falls back to standalone when Berra's module exists).
+  - Standalone fallback (only when `services/data/ai.js` is absent) shares `providerUsage`, `aiRuns`, `aiCache` collections and enforces `AI_ENABLED === 'true'`, `PROVIDER_PAID_ENABLED !== 'true'`, `EXTERNAL_REQUESTS_ENABLED === 'true'`, `GEMINI_API_KEY`, `GEMINI_MODEL`, and `GEMINI_FREE_TIER_MODEL === GEMINI_MODEL`, with atomic daily/user run & token budgets (`429 PROVIDER_BUDGET`, no retry on 429, respects `Retry-After`).
+- **Mirror integration (`POST /dorota`):** accepts `context: { feature: 'mirror' }`, `consentImage: true`, and `imageBase64` (JPEG base64 without `data:` prefix, max 2,000,000 chars); rejects `imageBase64` without `consentImage: true` (`422 IMAGE_CONSENT_REQUIRED`), forwards `purpose: 'mirror'`, `consent: true`, and `inlineData` through Berra's AI gateway, never persists raw image data to conversation history, and returns `{ proposals: [{ tool: 'extractStyle', args: { pattern, category, styleTags } }] }`.
 
 ---
 

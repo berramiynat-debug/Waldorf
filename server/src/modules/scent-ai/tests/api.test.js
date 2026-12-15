@@ -315,6 +315,42 @@ describe('DOROTA endpoints', () => {
       .send({ message: 'hello', mode: 'ai', systemPrompt: 'override' })
       .expect(400)
     expect(forbiddenField.body.error.code).toBe('INVALID_INPUT')
+
+    const weatherWithoutCity = await http.post('/api/v1/dorota')
+      .auth(tokenA, { type: 'bearer' })
+      .send({ message: 'what is the weather', mode: 'deterministic' })
+      .expect(200)
+    expect(weatherWithoutCity.body.data.reply).toMatch(/specify a city/i)
+    expect(weatherWithoutCity.body.data.references).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'room', id: 'climate', path: '/climate' }),
+    ]))
+  })
+
+  test('Mirror rejects image uploads without explicit consent and stores no image data', async () => {
+    const imageBase64 = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 1, 2, 3]).toString('base64')
+    const refused = await http.post('/api/v1/dorota')
+      .auth(tokenA, { type: 'bearer' })
+      .send({
+        message: 'Use extractStyle to suggest only visible pattern, garment category and style. Do not infer fibre composition.',
+        context: { feature: 'mirror' },
+        consentImage: false,
+        imageBase64,
+      })
+      .expect(422)
+    expect(refused.body.error).toMatchObject({
+      code: 'IMAGE_CONSENT_REQUIRED',
+      message: 'Explicit consent (consentImage: true) is required before processing an image.',
+    })
+    const unidentified = await http.post('/api/v1/dorota')
+      .auth(tokenA, { type: 'bearer' })
+      .send({
+        message: 'Use extractStyle.',
+        context: { feature: 'mirror' },
+        imageBase64,
+      })
+      .expect(422)
+    expect(unidentified.body.error.code).toBe('IMAGE_CONSENT_REQUIRED')
+    expect(await mongoose.connection.db.collection('dorotaConversations').countDocuments()).toBe(0)
   })
 
   test('approve and cancel require auth, enforce ownership and resolve only pending proposals', async () => {

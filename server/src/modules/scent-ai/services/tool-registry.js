@@ -36,6 +36,41 @@ export function sanitizeText(value, maxLength = MAX_TOOL_STRING) {
   return text.slice(0, maxLength)
 }
 
+const FIBER_COMPOSITION_CLAIM = /(?:\b\d{1,3}(?:[.,]\d+)?\s*%\s*)?\b(?:cotton|wool|silk|linen|polyester|nylon|polyamide|acrylic|viscose|rayon|elastane|spandex|lycra|cashmere|mohair|hemp|jute|acetate|triacetate|elastodiene|fiber|fibre|composition)\b(?:\s*(?:blend|content|composition))?(?:\s*\d{1,3}(?:[.,]\d+)?\s*%)?/gi
+
+function sanitizeMirrorLabel(value, maxLength = 60) {
+  let text = String(value ?? '').replace(/[\p{Cc}\p{Cf}<>]/gu, ' ')
+  text = text.replace(FIBER_COMPOSITION_CLAIM, ' ')
+  text = text.replace(/\s+/g, ' ').replace(/^[\s,;:/|.-]+|[\s,;:/|.-]+$/g, '').trim()
+  return text.slice(0, maxLength).trim()
+}
+
+function extractStyleResult(args) {
+  const cleaned = { pattern: args.pattern }
+  if (args.category !== undefined) {
+    const category = sanitizeMirrorLabel(args.category, 60)
+    if (category) cleaned.category = category
+  }
+  if (args.styleTags !== undefined) {
+    const styleTags = []
+    for (const rawTag of args.styleTags) {
+      const tag = sanitizeMirrorLabel(rawTag, 60)
+      if (tag && !styleTags.includes(tag)) styleTags.push(tag)
+      if (styleTags.length >= 8) break
+    }
+    if (styleTags.length > 0) cleaned.styleTags = styleTags
+  }
+  return {
+    status: 'ok',
+    tool: 'extractStyle',
+    proposal: { tool: 'extractStyle', args: cleaned },
+    data: cleaned,
+    dataOnly: true,
+    untrusted: true,
+    entities: emptyEntities(),
+  }
+}
+
 function sanitizeValue(value, depth = 0, seen = new WeakSet()) {
   if (value === null || value === undefined) return null
   if (typeof value === 'string') return sanitizeText(value)
@@ -142,6 +177,11 @@ export const TOOL_SCHEMAS = Object.freeze({
     favoriteHouses: z.array(Name).max(20).optional(),
     styleContext: Name.nullable().optional(),
   }),
+  extractStyle: z.strictObject({
+    pattern: z.enum(['solid', 'stripe', 'plaid', 'floral', 'dot', 'geometric']),
+    category: z.string().trim().min(1).max(60).optional(),
+    styleTags: z.array(z.string().trim().min(1).max(60)).max(8).optional(),
+  }),
 })
 
 const TOOL_DESCRIPTIONS = Object.freeze({
@@ -160,6 +200,7 @@ const TOOL_DESCRIPTIONS = Object.freeze({
   getOwnedInspection: 'Read an inspection owned by the authenticated user when forensics is available.',
   getOwnedCuttingPlan: 'Read a cutting plan owned by the authenticated user when forensics is available.',
   proposePreferenceUpdate: 'Create a pending confirmation proposal to update Signature DNA preferences. Does not mutate preferences directly.',
+  extractStyle: 'Propose visible garment style attributes (pattern, category, style tags) from a consented image. Never infers fibre composition.',
 })
 
 function emptyEntities() {
@@ -303,43 +344,46 @@ let discoveryLibraryModulePromise
 let forecastModulePromise
 let weatherModulePromise
 let inspectionsModulePromise
-let cuttingModulePromise
 
-function optionalDesignsModule() {
+function optionalDesignsModule(disabled = false) {
+  if (disabled) return null
   designsModulePromise ??= optionalImport(() => import('../../../modules/platform/services/designs.js'))
   return designsModulePromise
 }
-function optionalProductsCatalogModule() {
+function optionalProductsCatalogModule(disabled = false) {
+  if (disabled) return null
   productsCatalogModulePromise ??= optionalImport(() => import('../../../modules/discovery/services/catalog.js'))
   return productsCatalogModulePromise
 }
-function optionalDiscoveryMatchModule() {
+function optionalDiscoveryMatchModule(disabled = false) {
+  if (disabled) return null
   discoveryMatchModulePromise ??= optionalImport(() => import('../../../modules/discovery/services/match.js'))
   return discoveryMatchModulePromise
 }
-function optionalDiscoveryReverseModule() {
+function optionalDiscoveryReverseModule(disabled = false) {
+  if (disabled) return null
   discoveryReverseModulePromise ??= optionalImport(() => import('../../../modules/discovery/services/reverse.js'))
   return discoveryReverseModulePromise
 }
-function optionalDiscoveryLibraryModule() {
+function optionalDiscoveryLibraryModule(disabled = false) {
+  if (disabled) return null
   discoveryLibraryModulePromise ??= optionalImport(() => import('../../../modules/discovery/services/library.js'))
   return discoveryLibraryModulePromise
 }
-function optionalForecastModule() {
+function optionalForecastModule(disabled = false) {
+  if (disabled) return null
   forecastModulePromise ??= optionalImport(() => import('../../../modules/climate/services/forecast.js'))
   return forecastModulePromise
 }
-function optionalWeatherModule() {
+function optionalWeatherModule(disabled = false) {
+  if (disabled) return null
   weatherModulePromise ??= optionalImport(() => import('../../../services/data/weather.js'))
   return weatherModulePromise
 }
-function optionalInspectionsModule() {
+function optionalInspectionsModule(disabled = false) {
+  if (disabled) return null
   inspectionsModulePromise ??= optionalImport(() => import('../../../modules/forensics/services/inspections.js'))
   return inspectionsModulePromise
-}
-function optionalCuttingModule() {
-  cuttingModulePromise ??= optionalImport(() => import('../../../modules/forensics/services/cutting.js'))
-  return cuttingModulePromise
 }
 
 function dbCollection(name) {
@@ -378,24 +422,42 @@ async function runInjectedPort(port, args, ctx) {
   }
 }
 
+function isDataMetaEnvelope(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false
+  const keys = Object.keys(raw)
+  return Object.hasOwn(raw, 'data') && keys.every(key => key === 'data' || key === 'meta')
+}
+
+function asPortEnvelope(raw) {
+  if (isDataMetaEnvelope(raw)) return raw
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  if (raw.status !== 'ok' || !Object.hasOwn(raw, 'data')) return null
+  const keys = Object.keys(raw)
+  if (!keys.every(key => key === 'status' || key === 'data' || key === 'meta')) return null
+  return { data: raw.data, ...(raw.meta !== undefined ? { meta: raw.meta } : {}) }
+}
+
 function wrapPortData(name, raw, entities, owner, limit) {
   if (raw && typeof raw === 'object' && !Array.isArray(raw) &&
       (raw.status === 'FEATURE_NOT_AVAILABLE' || raw.status === 'FEATURE_UNAVAILABLE')) {
     return unavailable(name, raw.owner ?? owner, raw.reason)
   }
-  const data = sanitizeValue(raw, 0)
+  const envelope = asPortEnvelope(raw)
+  const payload = envelope ? envelope.data : raw
+  const data = sanitizeValue(payload, 0)
   const bounded = limit && Array.isArray(data) ? data.slice(0, limit) : data
   return {
     status: 'ok',
     tool: name,
     data: bounded,
+    ...(envelope && envelope.meta !== undefined ? { meta: boundedMeta(envelope.meta) } : {}),
     dataOnly: true,
     untrusted: true,
     entities,
   }
 }
 
-async function listOwnedDesignsFromDb(args, ctx, ports) {
+async function listOwnedDesignsFromDb(args, ctx, ports, disableDynamicImports = false) {
   const ownerId = String(requireOwner(ctx))
   const injected = resolveInjectedPort(ports, 'listOwnedDesigns')
   if (injected) return runInjectedPort(injected, args, ctx)
@@ -407,7 +469,7 @@ async function listOwnedDesignsFromDb(args, ctx, ports) {
     projection: { _id: 1, kind: 1, name: 1, version: 1, updatedAt: 1 },
   }).sort({ updatedAt: -1, _id: 1 }).limit(args.limit).toArray()
   if (docs.length === 0) {
-    const mod = await optionalDesignsModule()
+    const mod = await optionalDesignsModule(disableDynamicImports)
     if (mod && typeof mod.listDesigns === 'function') {
       try {
         const result = await mod.listDesigns({ limit: args.limit, kind: args.kind }, ctx)
@@ -434,10 +496,10 @@ async function listOwnedDesignsFromDb(args, ctx, ports) {
   }))
 }
 
-async function searchProductsPort(args, ctx, ports) {
+async function searchProductsPort(args, ctx, ports, disableDynamicImports = false) {
   const injected = resolveInjectedPort(ports, 'searchProducts')
   if (injected) return runInjectedPort(injected, args, ctx)
-  const mod = await optionalProductsCatalogModule()
+  const mod = await optionalProductsCatalogModule(disableDynamicImports)
   const fn = mod?.readProducts ?? mod?.searchProducts ?? mod?.listProducts ?? mod?.search
   if (typeof fn !== 'function') return unavailable('searchProducts', PORT_OWNERS.searchProducts)
   try {
@@ -454,10 +516,10 @@ async function searchProductsPort(args, ctx, ports) {
   }
 }
 
-async function matchFabricPort(args, ctx, ports) {
+async function matchFabricPort(args, ctx, ports, disableDynamicImports = false) {
   const injected = resolveInjectedPort(ports, 'matchFabric')
   if (injected) return runInjectedPort(injected, args, ctx)
-  const mod = await optionalDiscoveryMatchModule()
+  const mod = await optionalDiscoveryMatchModule(disableDynamicImports)
   const fn = mod?.matchMaterial ?? mod?.matchFabric ?? mod?.match
   if (typeof fn !== 'function') return unavailable('matchFabric', PORT_OWNERS.matchFabric)
   try {
@@ -472,10 +534,10 @@ async function matchFabricPort(args, ctx, ports) {
   }
 }
 
-async function reverseProductPort(args, ctx, ports) {
+async function reverseProductPort(args, ctx, ports, disableDynamicImports = false) {
   const injected = resolveInjectedPort(ports, 'reverseProduct')
   if (injected) return runInjectedPort(injected, args, ctx)
-  const mod = await optionalDiscoveryReverseModule()
+  const mod = await optionalDiscoveryReverseModule(disableDynamicImports)
   const fn = mod?.reverseProduct ?? mod?.reverseSearch ?? mod?.searchByImage ?? mod?.lookupProduct
   if (typeof fn !== 'function') return unavailable('reverseProduct', PORT_OWNERS.reverseProduct)
   try {
@@ -486,44 +548,67 @@ async function reverseProductPort(args, ctx, ports) {
   }
 }
 
-async function getFiberPort(args, ctx, ports) {
+async function getFiberPort(args, ctx, ports, disableDynamicImports = false) {
   const injected = resolveInjectedPort(ports, 'getFiber')
   if (injected) return runInjectedPort(injected, args, ctx)
-  const mod = await optionalDiscoveryLibraryModule()
+  const mod = await optionalDiscoveryLibraryModule(disableDynamicImports)
   if (!mod) return unavailable('getFiber', PORT_OWNERS.getFiber)
   const direct = mod.getFiber ?? mod.readFiber ?? mod.searchFibers
   try {
     if (typeof direct === 'function') return await direct(args, ctx)
     const library = mod.getLibrary ?? mod.readLibrary
     if (typeof library !== 'function') return unavailable('getFiber', PORT_OWNERS.getFiber)
-    const result = await library(args, ctx)
-    const fibers = Array.isArray(result?.fibers) ? result.fibers : Array.isArray(result?.data) ? result.data : []
-    const needle = (args.q ?? '').toLowerCase()
-    const filtered = fibers.filter(fiber => {
-      if (args.id && fiber.id !== args.id) return false
-      if (!needle) return true
-      return String(fiber.name ?? '').toLowerCase().includes(needle) ||
-        String(fiber.id ?? '').toLowerCase().includes(needle) ||
-        (Array.isArray(fiber.synonyms) &&
-          fiber.synonyms.some(synonym => String(synonym).toLowerCase().includes(needle)))
-    }).slice(0, args.limit)
-    return { items: filtered }
+    return await readFiberFromLibrary(library, args)
   } catch (error) {
     if (isUnavailableError(error)) return unavailable('getFiber', PORT_OWNERS.getFiber, error.message)
     throw error
   }
 }
 
-async function getForecastPort(args, ctx, ports) {
+export async function readFiberFromLibrary(library, args) {
+  const result = await library()
+  const fibers = Array.isArray(result?.fibers) ? result.fibers : Array.isArray(result?.data) ? result.data : []
+  const needle = (args.q ?? '').toLowerCase()
+  const filtered = fibers.filter(fiber => {
+    if (args.id && fiber.id !== args.id) return false
+    if (!needle) return true
+    return String(fiber.name ?? '').toLowerCase().includes(needle) ||
+      String(fiber.id ?? '').toLowerCase().includes(needle) ||
+      (Array.isArray(fiber.synonyms) &&
+        fiber.synonyms.some(synonym => String(synonym).toLowerCase().includes(needle)))
+  }).slice(0, args.limit)
+  return { items: filtered }
+}
+
+function forecastNeedsCity(args) {
+  const hasCoordinates = args.latitude !== undefined && args.longitude !== undefined
+  return !args.city && !hasCoordinates
+}
+
+function needsCityForecastResult() {
+  return {
+    status: 'ok',
+    data: {
+      needsCity: true,
+      message: 'Please specify a city or coordinates to check the weather forecast.',
+    },
+  }
+}
+
+async function getForecastPort(args, ctx, ports, disableDynamicImports = false) {
   const injected = resolveInjectedPort(ports, 'getForecast')
-  if (injected) return runInjectedPort(injected, args, ctx)
-  let mod = await optionalForecastModule()
+  if (injected) {
+    if (forecastNeedsCity(args)) return needsCityForecastResult()
+    return runInjectedPort(injected, args, ctx)
+  }
+  let mod = await optionalForecastModule(disableDynamicImports)
   let fn = mod?.getForecast ?? mod?.forecast ?? mod?.getWeather
   if (typeof fn !== 'function') {
-    mod = await optionalWeatherModule()
+    mod = await optionalWeatherModule(disableDynamicImports)
     fn = mod?.getForecast ?? mod?.getWeather ?? mod?.forecast
   }
   if (typeof fn !== 'function') return unavailable('getForecast', PORT_OWNERS.getForecast)
+  if (forecastNeedsCity(args)) return needsCityForecastResult()
   try {
     return await fn(args, ctx)
   } catch (error) {
@@ -532,23 +617,43 @@ async function getForecastPort(args, ctx, ports) {
   }
 }
 
-async function getOwnedForensicsPort(toolName, loader, injectedPort, args, ctx) {
+export async function callForensicsModule(mod, toolName, args, ctx) {
+  const isInspection = toolName === 'getOwnedInspection'
+  const getFn = isInspection
+    ? mod.getInspection ?? mod.getOwnedInspection ?? mod.readInspection
+    : mod.getCutPlan ?? mod.getOwnedCuttingPlan ?? mod.readCutPlan ?? mod.getCuttingPlan
+  const listFn = isInspection
+    ? mod.listInspections ?? mod.listOwnedInspections
+    : mod.listCutPlans ?? mod.listCuttingPlans ?? mod.listOwnedCuttingPlans
+  if (args.id) {
+    if (typeof getFn !== 'function') {
+      throw new ApiError(503, 'FEATURE_NOT_AVAILABLE', `${toolName} is not available in this integration.`)
+    }
+    return getFn(args.id, ctx)
+  }
+  if (typeof listFn !== 'function') {
+    throw new ApiError(503, 'FEATURE_NOT_AVAILABLE', `${toolName} is not available in this integration.`)
+  }
+  return listFn({ limit: args.limit }, ctx)
+}
+
+async function getOwnedForensicsPort(toolName, loader, injectedPort, args, ctx, disableDynamicImports = false) {
   if (injectedPort) return runInjectedPort(injectedPort, args, ctx)
-  const mod = await loader()
+  const mod = await loader(disableDynamicImports)
   if (!mod) return unavailable(toolName, PORT_OWNERS[toolName])
-  const fn = toolName === 'getOwnedInspection'
-    ? mod.getOwnedInspection ?? mod.getInspection ?? mod.readInspection ?? mod.listInspections ?? mod.listOwnedInspections
-    : mod.getOwnedCuttingPlan ?? mod.getCuttingPlan ?? mod.readCuttingPlan ?? mod.listCuttingPlans ?? mod.listOwnedCuttingPlans
-  if (typeof fn !== 'function') return unavailable(toolName, PORT_OWNERS[toolName])
   try {
-    const result = await fn(args, ctx)
+    const result = await callForensicsModule(mod, toolName, args, ctx)
     if (result && typeof result === 'object' && !Array.isArray(result) &&
         typeof result.ownerId === 'string' && result.ownerId !== String(ctx?.userId)) {
       throw new ApiError(403, 'FORBIDDEN', 'You cannot access this record.')
     }
+    const ownerId = ctx?.userId === undefined ? null : String(ctx.userId)
     if (Array.isArray(result)) {
-      const ownerId = ctx?.userId === undefined ? null : String(ctx.userId)
       return result.filter(item => !item?.ownerId || String(item.ownerId) === ownerId)
+    }
+    if (result && typeof result === 'object' && Array.isArray(result.data)) {
+      const filtered = result.data.filter(item => !item?.ownerId || String(item.ownerId) === ownerId)
+      if (filtered.length !== result.data.length) return { ...result, data: filtered }
     }
     return result
   } catch (error) {
@@ -630,7 +735,7 @@ function boundedMeta(meta) {
   return sanitizeValue(meta)
 }
 
-export function createToolRegistry({ ports = {} } = {}) {
+export function createToolRegistry({ ports = {}, disableDynamicImports = false } = {}) {
   const clock = clockFromPorts(ports)
   const toolNames = Object.keys(TOOL_SCHEMAS)
   const definitions = toolNames.map(name => ({
@@ -650,6 +755,9 @@ export function createToolRegistry({ ports = {} } = {}) {
   async function executePort(name, args, ctx) {
     const injected = resolveInjectedPort(ports, name)
     if (injected) {
+      if (name === 'getForecast' && forecastNeedsCity(args)) {
+        return needsCityForecastResult()
+      }
       try {
         const raw = await runInjectedPort(injected, args, ctx)
         return raw
@@ -661,17 +769,17 @@ export function createToolRegistry({ ports = {} } = {}) {
       }
     }
     switch (name) {
-      case 'searchProducts': return searchProductsPort(args, ctx, ports)
-      case 'matchFabric': return matchFabricPort(args, ctx, ports)
-      case 'reverseProduct': return reverseProductPort(args, ctx, ports)
-      case 'getFiber': return getFiberPort(args, ctx, ports)
-      case 'getForecast': return getForecastPort(args, ctx, ports)
+      case 'searchProducts': return searchProductsPort(args, ctx, ports, disableDynamicImports)
+      case 'matchFabric': return matchFabricPort(args, ctx, ports, disableDynamicImports)
+      case 'reverseProduct': return reverseProductPort(args, ctx, ports, disableDynamicImports)
+      case 'getFiber': return getFiberPort(args, ctx, ports, disableDynamicImports)
+      case 'getForecast': return getForecastPort(args, ctx, ports, disableDynamicImports)
       case 'getOwnedInspection':
         return getOwnedForensicsPort(name, optionalInspectionsModule,
-          resolveInjectedPort(ports, name), args, ctx)
+          resolveInjectedPort(ports, name), args, ctx, disableDynamicImports)
       case 'getOwnedCuttingPlan':
-        return getOwnedForensicsPort(name, optionalCuttingModule,
-          resolveInjectedPort(ports, name), args, ctx)
+        return getOwnedForensicsPort(name, optionalInspectionsModule,
+          resolveInjectedPort(ports, name), args, ctx, disableDynamicImports)
       default:
         return unavailable(name, PORT_OWNERS[name] ?? 'Berra')
     }
@@ -806,7 +914,7 @@ export function createToolRegistry({ ports = {} } = {}) {
     if (name === 'listOwnedDesigns') {
       let raw
       try {
-        raw = await listOwnedDesignsFromDb(args, ctx, ports)
+        raw = await listOwnedDesignsFromDb(args, ctx, ports, disableDynamicImports)
       } catch (error) {
         if (isUnavailableError(error)) {
           return unavailable(name, 'Berra', error.message)
@@ -833,6 +941,10 @@ export function createToolRegistry({ ports = {} } = {}) {
 
     if (name === 'proposePreferenceUpdate') {
       return proposePreferenceUpdate(args, ctx, clock)
+    }
+
+    if (name === 'extractStyle') {
+      return extractStyleResult(args)
     }
 
     const raw = await executePort(name, args, ctx)

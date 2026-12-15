@@ -77,6 +77,12 @@ function assertAiConfigured(env) {
   }
 }
 
+function assertExternalRequestsEnabled(env) {
+  if (env?.EXTERNAL_REQUESTS_ENABLED !== 'true') {
+    throw new ApiError(503, 'EXTERNAL_REQUESTS_DISABLED', 'Outbound external requests are disabled.')
+  }
+}
+
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 }
@@ -121,6 +127,19 @@ function normalizePart(part) {
         ...(typeof part.functionResponse.id === 'string' ? { id: part.functionResponse.id.slice(0, 120) } : {}),
       },
     }
+  }
+  if (isPlainObject(part.inlineData)) {
+    const mimeType = part.inlineData.mimeType
+    const data = part.inlineData.data
+    if (
+      ['image/jpeg', 'image/png', 'image/webp'].includes(mimeType) &&
+      typeof data === 'string' &&
+      data.length <= 2_800_000 &&
+      /^[A-Za-z0-9+/]+={0,2}$/.test(data)
+    ) {
+      return { inlineData: { mimeType, data } }
+    }
+    return null
   }
   if (typeof part.text === 'string') return { text: part.text.slice(0, 16000) }
   return null
@@ -204,8 +223,10 @@ function normalizeRequest(rawInput, env) {
   if (contents.length === 0) {
     throw new ApiError(422, 'AI_INPUT_LIMIT', 'Provide a non-empty AI input.')
   }
+  const hasInlineImage = contents.some(message =>
+    message.parts.some(part => isPlainObject(part.inlineData)))
   const byteLength = Buffer.byteLength(JSON.stringify({ contents, systemInstruction }), 'utf8')
-  if (byteLength > 65_536) {
+  if (byteLength > (hasInlineImage ? 2_850_000 : 65_536)) {
     throw new ApiError(422, 'AI_INPUT_LIMIT', 'The model context exceeds the byte limit.')
   }
   const tools = normalizeTools(raw.tools)
@@ -229,6 +250,8 @@ function normalizeRequest(rawInput, env) {
     ? raw.callId.slice(0, 120)
     : null
   const cacheEligible = raw.cacheEligible !== false
+  const consent = Boolean(raw.consent)
+  const turn = Number.isInteger(raw.limits?.turn) ? raw.limits.turn : 1
   return {
     purpose,
     systemInstruction,
@@ -238,6 +261,8 @@ function normalizeRequest(rawInput, env) {
     dataVersion,
     callId,
     cacheEligible,
+    consent,
+    turn,
   }
 }
 
@@ -464,10 +489,13 @@ async function delegateToBerra({ mod, env, fetcher, request, ctx, signal }) {
   let service = null
   if (typeof mod.createAIService === 'function') {
     service = mod.createAIService({ env, fetcher: fetcher ?? globalThis.fetch })
+  } else if (typeof mod === 'function') {
+    service = { runAI: mod }
   } else if (typeof mod.runAI === 'function') {
     service = mod
   }
   if (!service || typeof service.runAI !== 'function') return null
+  const tools = request.tools.slice(0, 12)
   const contents = request.contents.slice(-14).map(message => ({
     role: message.role,
     parts: message.parts.slice(0, 12),
@@ -482,13 +510,13 @@ async function delegateToBerra({ mod, env, fetcher, request, ctx, signal }) {
   const berraRequest = {
     purpose: request.purpose,
     input,
-    consent: false,
+    consent: Boolean(request.consent),
     privacy: 'private',
     cacheEligible: false,
     promptVersion: '1',
-    limits: { outputTokens: request.maxOutputTokens, turn: 1 },
+    limits: { outputTokens: request.maxOutputTokens, turn: clamp(request.turn, 1, 4) },
     ...(request.systemInstruction ? { systemInstruction: request.systemInstruction } : {}),
-    ...(request.tools.length ? { tools: request.tools } : {}),
+    ...(tools.length ? { tools } : {}),
     ...(request.callId ? { callId: request.callId } : {}),
   }
   const result = await service.runAI(berraRequest, ctx, { signal })
@@ -522,11 +550,18 @@ async function delegateToBerra({ mod, env, fetcher, request, ctx, signal }) {
   }
 }
 
-export function createAiGateway({ env = process.env, fetcher, now } = {}) {
+export function createAiGateway({ env = process.env, fetcher, now, berraGateway } = {}) {
   const clock = () => {
     if (typeof now === 'function') return new Date(now())
     if (now instanceof Date) return new Date(now.getTime())
     return new Date()
+  }
+
+  async function resolveBerraModule() {
+    if (berraGateway === null) return null
+    if (berraGateway === undefined) return berraModule()
+    if (typeof berraGateway === 'function') return { runAI: berraGateway }
+    return berraGateway
   }
 
   async function runAI(rawInput, ctx, options = {}) {
@@ -538,24 +573,23 @@ export function createAiGateway({ env = process.env, fetcher, now } = {}) {
     const signal = options?.signal
     const nowDate = clock()
 
-    try {
-      const mod = await berraModule()
-      if (mod && request.tools.length <= 12) {
-        const delegated = await delegateToBerra({
-          mod,
-          env: resolvedEnv,
-          fetcher,
-          request,
-          ctx,
-          signal,
-        })
-        if (delegated) return delegated
+    const mod = await resolveBerraModule()
+    if (mod) {
+      const delegated = await delegateToBerra({
+        mod,
+        env: resolvedEnv,
+        fetcher,
+        request,
+        ctx,
+        signal,
+      })
+      if (!delegated) {
+        throw new ApiError(503, 'AI_PROVIDER_UNAVAILABLE', 'The AI gateway is unavailable.')
       }
-    } catch (error) {
-      if (error instanceof ApiError) throw error
-      throw error
+      return delegated
     }
 
+    assertExternalRequestsEnabled(resolvedEnv)
     if (signal?.aborted) throw cancelledError()
 
     const estimatedInput = estimateTokens({

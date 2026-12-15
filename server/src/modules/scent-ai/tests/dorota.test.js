@@ -2,13 +2,19 @@ import mongoose from 'mongoose'
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { connectDb } from '../../../config/db.js'
 import { startReplicaSet } from '../../../../../tests/support/repl.js'
+import { ApiError } from '../../../utils/http.js'
 import { createAiGateway } from '../services/ai-gateway.js'
-import { createToolRegistry } from '../services/tool-registry.js'
+import {
+  callForensicsModule,
+  createToolRegistry,
+  readFiberFromLibrary,
+} from '../services/tool-registry.js'
 import {
   approveDorotaProposal,
   cancelDorotaProposal,
   chatWithDorota,
   getDorotaHistory,
+  selectToolsForTurn,
 } from '../services/dorota.js'
 import { getSignatureDna } from '../services/signature.js'
 import { TEST_PERFUMES, seedFragranceFixtures } from './fixtures.js'
@@ -37,6 +43,7 @@ const geminiJson = (text = 'Verified answer.', usage = {
 
 const baseEnv = {
   AI_ENABLED: 'true',
+  EXTERNAL_REQUESTS_ENABLED: 'true',
   PROVIDER_PAID_ENABLED: 'false',
   GEMINI_API_KEY: 'fixture-only-secret-key',
   GEMINI_MODEL: 'gemini-free-test',
@@ -104,13 +111,29 @@ describe('DOROTA deterministic mode', () => {
     expect(draftResult.toolCalls.some(call => call.name === 'matchFragrance')).toBe(true)
     expect(draftResult.references.some(reference => reference.path.startsWith('/perfume?tab=twin&perfume='))).toBe(true)
 
-    const climateResult = await chatWithDorota({
-      message: 'show climate forecast',
+    const weatherWithoutCity = await chatWithDorota({
+      message: 'what is the weather',
       mode: 'deterministic',
     }, ctx(), { aiRunner })
-    expect(climateResult.reply).toMatch(/FEATURE_NOT_AVAILABLE/)
-    expect(climateResult.reply).toMatch(/Berkan/)
-    expect(climateResult.references).toContainEqual({
+    expect(weatherWithoutCity.reply).toMatch(/specify a city/i)
+    expect(weatherWithoutCity.toolCalls.some(call => call.name === 'getForecast')).toBe(false)
+    expect(weatherWithoutCity.references).toContainEqual({
+      kind: 'room',
+      id: 'climate',
+      label: 'Climate',
+      path: '/climate',
+    })
+
+    const unavailableClimate = await chatWithDorota({
+      message: 'weather in Izmir',
+      mode: 'deterministic',
+    }, ctx(), {
+      aiRunner,
+      registry: createToolRegistry({ disableDynamicImports: true }),
+    })
+    expect(unavailableClimate.reply).toMatch(/FEATURE_NOT_AVAILABLE/)
+    expect(unavailableClimate.reply).toMatch(/Berkan/)
+    expect(unavailableClimate.references).toContainEqual({
       kind: 'room',
       id: 'climate',
       label: 'Climate',
@@ -228,7 +251,7 @@ describe('DOROTA AI tool loop', () => {
   })
 
   test('missing teammate ports return FEATURE_NOT_AVAILABLE with the right owner and never fake data', async () => {
-    const registry = createToolRegistry()
+    const registry = createToolRegistry({ disableDynamicImports: true })
     const expected = {
       searchProducts: 'Berra',
       matchFabric: 'Berra',
@@ -389,21 +412,21 @@ describe('DOROTA AI tool loop', () => {
 describe('AI gateway security and zero-cost budgets', () => {
   test('disabled provider and paid provider gates fail cleanly', async () => {
     const fetcher = vi.fn()
-    const disabled = createAiGateway({ env: {}, fetcher })
+    const disabled = createAiGateway({ env: {}, fetcher, berraGateway: null })
     await expect(disabled.runAI({ purpose: 'dorota', input: 'hello' }, ctx()))
       .rejects.toMatchObject({
         status: 503,
         code: 'AI_DISABLED',
         message: 'Live AI is disabled. Use deterministic mode or direct catalog tools.',
       })
-    const paid = createAiGateway({ env: { ...baseEnv, PROVIDER_PAID_ENABLED: 'true' }, fetcher })
+    const paid = createAiGateway({ env: { ...baseEnv, PROVIDER_PAID_ENABLED: 'true' }, fetcher, berraGateway: null })
     await expect(paid.runAI({ purpose: 'dorota', input: 'hello' }, ctx()))
       .rejects.toMatchObject({
         status: 503,
         code: 'AI_FREE_TIER_REQUIRED',
         message: 'Live AI requires a verified free-tier model and API key.',
       })
-    const wrongModel = createAiGateway({ env: { ...baseEnv, GEMINI_FREE_TIER_MODEL: 'other' }, fetcher })
+    const wrongModel = createAiGateway({ env: { ...baseEnv, GEMINI_FREE_TIER_MODEL: 'other' }, fetcher, berraGateway: null })
     await expect(wrongModel.runAI({ purpose: 'dorota', input: 'hello' }, ctx()))
       .rejects.toMatchObject({ status: 503, code: 'AI_FREE_TIER_REQUIRED' })
     expect(fetcher).not.toHaveBeenCalled()
@@ -417,6 +440,7 @@ describe('AI gateway security and zero-cost budgets', () => {
     const gateway = createAiGateway({
       env: { ...baseEnv, AI_DAILY_RUNS: '1' },
       fetcher,
+      berraGateway: null,
       now: () => new Date('2026-12-15T10:00:00.000Z'),
     })
     const first = await gateway.runAI({ purpose: 'dorota', input: 'first', cacheEligible: false }, ctx())
@@ -437,6 +461,7 @@ describe('AI gateway security and zero-cost budgets', () => {
     const gateway = createAiGateway({
       env: { ...baseEnv, AI_DAILY_RUNS: '1' },
       fetcher,
+      berraGateway: null,
       now: () => new Date('2026-12-15T11:00:00.000Z'),
     })
     const outcomes = await Promise.allSettled([
@@ -452,6 +477,7 @@ describe('AI gateway security and zero-cost budgets', () => {
     const tokenLimited = createAiGateway({
       env: { ...baseEnv, AI_DAILY_TOKENS: '1' },
       fetcher: tokenFetcher,
+      berraGateway: null,
       now: () => new Date('2026-12-15T12:00:00.000Z'),
     })
     await expect(tokenLimited.runAI({ purpose: 'dorota', input: 'token check', cacheEligible: false }, ctx(ownerB)))
@@ -464,6 +490,7 @@ describe('AI gateway security and zero-cost budgets', () => {
     const gateway = createAiGateway({
       env: baseEnv,
       fetcher,
+      berraGateway: null,
       now: () => new Date('2026-12-15T13:00:00.000Z'),
     })
     const input = { purpose: 'dorota', input: 'same prompt' }
@@ -485,7 +512,7 @@ describe('AI gateway security and zero-cost budgets', () => {
       status: 429,
       headers: { 'Retry-After': '30' },
     }))
-    const retryGateway = createAiGateway({ env: { ...baseEnv, AI_DAILY_RUNS: '100' }, fetcher: retryFetcher })
+    const retryGateway = createAiGateway({ env: { ...baseEnv, AI_DAILY_RUNS: '100' }, fetcher: retryFetcher, berraGateway: null })
     await expect(retryGateway.runAI({ purpose: 'dorota', input: 'rate limited', cacheEligible: false }, ctx(ownerA)))
       .rejects.toMatchObject({
         status: 429,
@@ -504,6 +531,7 @@ describe('AI gateway security and zero-cost budgets', () => {
     const gateway = createAiGateway({
       env: { ...baseEnv, AI_TIMEOUT_MS: '5' },
       fetcher,
+      berraGateway: null,
     })
     const result = await gateway.runAI({ purpose: 'dorota', input: 'timeout check', cacheEligible: false }, ctx())
     expect(calls[0].signal).toBeInstanceOf(AbortSignal)
@@ -639,5 +667,289 @@ describe('DOROTA proposals, grounding and persistence', () => {
     })
     expect(JSON.stringify(secretDoc)).not.toContain(baseEnv.GEMINI_API_KEY)
     expect(JSON.stringify(secretDoc)).not.toMatch(/<script/i)
+  })
+})
+
+describe('DOROTA integration hardening', () => {
+  test('standalone gateway blocks outbound fetch when EXTERNAL_REQUESTS_ENABLED is false or unset', async () => {
+    const fetcher = vi.fn(async () => geminiJson('must not be called'))
+    const disabled = createAiGateway({
+      env: { ...baseEnv, EXTERNAL_REQUESTS_ENABLED: 'false' },
+      fetcher,
+      berraGateway: null,
+    })
+    await expect(disabled.runAI({ purpose: 'dorota', input: 'hello', cacheEligible: false }, ctx()))
+      .rejects.toMatchObject({
+        status: 503,
+        code: 'EXTERNAL_REQUESTS_DISABLED',
+        message: 'Outbound external requests are disabled.',
+      })
+
+    const unsetEnv = { ...baseEnv }
+    delete unsetEnv.EXTERNAL_REQUESTS_ENABLED
+    const unset = createAiGateway({ env: unsetEnv, fetcher, berraGateway: null })
+    await expect(unset.runAI({ purpose: 'dorota', input: 'hello', cacheEligible: false }, ctx()))
+      .rejects.toMatchObject({ status: 503, code: 'EXTERNAL_REQUESTS_DISABLED' })
+
+    const disabledAiEnv = { ...unsetEnv, AI_ENABLED: 'false' }
+    await expect(createAiGateway({ env: disabledAiEnv, fetcher, berraGateway: null })
+      .runAI({ purpose: 'dorota', input: 'hello' }, ctx()))
+      .rejects.toMatchObject({ status: 503, code: 'AI_DISABLED' })
+    const paidEnv = { ...unsetEnv, PROVIDER_PAID_ENABLED: 'true' }
+    await expect(createAiGateway({ env: paidEnv, fetcher, berraGateway: null })
+      .runAI({ purpose: 'dorota', input: 'hello' }, ctx()))
+      .rejects.toMatchObject({ status: 503, code: 'AI_FREE_TIER_REQUIRED' })
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  test('gateway always delegates to Berra when present, clamps tools, preserves consent, turn and inlineData', async () => {
+    const berraRun = vi.fn(async () => ({
+      data: 'delegated answer',
+      toolCalls: [],
+      usage: { promptTokenCount: 2, candidatesTokenCount: 1, totalTokenCount: 3 },
+      model: 'gemini-free-test',
+      fetchedAt: '2026-12-15T13:00:00.000Z',
+      runId: 'run-berra-1',
+    }))
+    const fetcher = vi.fn(async () => geminiJson('standalone must not run'))
+    const gateway = createAiGateway({
+      env: baseEnv,
+      fetcher,
+      berraGateway: { runAI: berraRun },
+    })
+    const tools = Array.from({ length: 15 }, (_, index) => ({
+      name: `tool_${index}`,
+      description: `Tool ${index}`,
+      parametersJsonSchema: { type: 'object', properties: {} },
+    }))
+    const result = await gateway.runAI({
+      purpose: 'mirror',
+      consent: true,
+      input: 'hello',
+      tools,
+      limits: { outputTokens: 321, turn: 3 },
+    }, ctx())
+    expect(result.text).toBe('delegated answer')
+    expect(fetcher).not.toHaveBeenCalled()
+    expect(berraRun).toHaveBeenCalledTimes(1)
+    const delegatedRequest = berraRun.mock.calls[0][0]
+    expect(delegatedRequest.tools).toHaveLength(12)
+    expect(delegatedRequest.tools.map(tool => tool.name)).toEqual(
+      tools.slice(0, 12).map(tool => tool.name),
+    )
+    expect(delegatedRequest.consent).toBe(true)
+    expect(delegatedRequest.purpose).toBe('mirror')
+    expect(delegatedRequest.limits).toEqual({ outputTokens: 321, turn: 3 })
+
+    const imageData = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString('base64')
+    await gateway.runAI({
+      purpose: 'mirror',
+      consent: true,
+      messages: [{
+        role: 'user',
+        parts: [{ text: 'describe visible style' }, { inlineData: { mimeType: 'image/jpeg', data: imageData } }],
+      }],
+    }, ctx())
+    const imageRequest = berraRun.mock.calls[1][0]
+    expect(Array.isArray(imageRequest.input)).toBe(true)
+    expect(imageRequest.input[0].parts).toContainEqual({
+      inlineData: { mimeType: 'image/jpeg', data: imageData },
+    })
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  test('DOROTA caps tools at 12 per turn and selects contextual tools deterministically', async () => {
+    const aiRunner = vi.fn().mockResolvedValueOnce({ text: 'ok' })
+    await chatWithDorota({
+      message: 'weather in Izmir with forensics inspection, cut plan and fabric product discovery',
+      mode: 'ai',
+    }, ctx(), { aiRunner, env: baseEnv })
+    const request = aiRunner.mock.calls[0][0]
+    expect(request.tools.length).toBeLessThanOrEqual(12)
+    expect(request.tools.map(tool => tool.name)).toEqual(expect.arrayContaining([
+      'searchNotes', 'searchPerfumes', 'getForecast', 'getOwnedInspection', 'getOwnedCuttingPlan', 'searchProducts',
+    ]))
+    expect(request.tools.map(tool => tool.name)).not.toContain('extractStyle')
+
+    const declarations = Array.from({ length: 16 }, (_, index) => ({ name: `t${index}` }))
+    const selected = selectToolsForTurn(declarations, { message: 'weather climate forensics discovery fabric' }, {})
+    expect(selected.length).toBeLessThanOrEqual(12)
+  })
+
+  test('forensics tools call exact string id and { limit } module signatures and wrap { data, meta }', async () => {
+    const ownerId = ownerA
+    const moduleCtx = ctx(ownerId)
+    const mod = {
+      getInspection: vi.fn(async (id, requestCtx) => ({ id, ownerId: requestCtx.userId, kind: 'inspection' })),
+      listInspections: vi.fn(async (query, requestCtx) => ({
+        data: [{ id: 'insp-1', ownerId: requestCtx.userId }],
+        meta: { limit: query.limit, total: 1 },
+      })),
+      getCutPlan: vi.fn(async (id, requestCtx) => ({ id, ownerId: requestCtx.userId, kind: 'cutPlan' })),
+      listCutPlans: vi.fn(async (query, requestCtx) => ({
+        data: [{ id: 'cut-1', ownerId: requestCtx.userId }],
+        meta: { limit: query.limit, total: 1 },
+      })),
+    }
+    await callForensicsModule(mod, 'getOwnedInspection', { id: 'insp-42', limit: 5 }, moduleCtx)
+    expect(mod.getInspection).toHaveBeenCalledWith('insp-42', moduleCtx)
+    await callForensicsModule(mod, 'getOwnedInspection', { limit: 3 }, moduleCtx)
+    expect(mod.listInspections).toHaveBeenCalledWith({ limit: 3 }, moduleCtx)
+    await callForensicsModule(mod, 'getOwnedCuttingPlan', { id: 'cut-42', limit: 5 }, moduleCtx)
+    expect(mod.getCutPlan).toHaveBeenCalledWith('cut-42', moduleCtx)
+    await callForensicsModule(mod, 'getOwnedCuttingPlan', { limit: 2 }, moduleCtx)
+    expect(mod.listCutPlans).toHaveBeenCalledWith({ limit: 2 }, moduleCtx)
+
+    const registry = createToolRegistry({
+      disableDynamicImports: true,
+      ports: {
+        getOwnedInspection: async (args, requestCtx) => ({
+          data: [{ id: args.id ?? 'i-list', ownerId: requestCtx.userId }],
+          meta: { limit: args.limit },
+        }),
+      },
+    })
+    const listed = await registry.executeToolCall('getOwnedInspection', { limit: 4 }, moduleCtx)
+    expect(listed.status).toBe('ok')
+    expect(listed.data).toEqual([{ id: 'i-list', ownerId: ownerA }])
+    expect(listed.meta).toEqual({ limit: 4 })
+  })
+
+  test('getForecast without a city returns needsCity instead of calling the climate service', async () => {
+    const injected = vi.fn(async () => ({ kind: 'forecast' }))
+    const registry = createToolRegistry({
+      disableDynamicImports: true,
+      ports: { getForecast: injected },
+    })
+    const result = await registry.executeToolCall('getForecast', {}, ctx())
+    expect(injected).not.toHaveBeenCalled()
+    expect(result).toMatchObject({
+      status: 'ok',
+      data: {
+        needsCity: true,
+        message: 'Please specify a city or coordinates to check the weather forecast.',
+      },
+    })
+    const withCity = await registry.executeToolCall('getForecast', { city: 'Izmir' }, ctx())
+    expect(injected).toHaveBeenCalledWith({ city: 'Izmir' }, expect.objectContaining({ userId: ownerA }))
+    expect(withCity).toMatchObject({ status: 'ok', data: { kind: 'forecast' } })
+  })
+
+  test('getFiber calls getLibrary with zero arguments and filters fibers', async () => {
+    const library = vi.fn(async () => ({
+      fibers: [
+        { id: 'cotton', name: 'Cotton', synonyms: ['cotton fibre'] },
+        { id: 'linen', name: 'Linen', synonyms: [] },
+      ],
+    }))
+    const result = await readFiberFromLibrary(library, { limit: 10 })
+    expect(library).toHaveBeenCalledTimes(1)
+    expect(library.mock.calls[0]).toEqual([])
+    expect(result.items).toHaveLength(2)
+    const searched = await readFiberFromLibrary(library, { q: 'linen', limit: 10 })
+    expect(searched.items.map(fiber => fiber.id)).toEqual(['linen'])
+  })
+
+  test('single tool runtime errors are caught and do not crash deterministic or AI chat', async () => {
+    const registry = createToolRegistry({
+      disableDynamicImports: true,
+      ports: {
+        getForecast: async () => {
+          throw new ApiError(500, 'CLIMATE_DOWN', 'Climate backend exploded.')
+        },
+      },
+    })
+    const deterministic = await chatWithDorota({
+      message: 'weather in Izmir',
+      mode: 'deterministic',
+    }, ctx(), { aiRunner: vi.fn(), registry, env: baseEnv })
+    expect(deterministic.reply).toMatch(/Climate forecast error: CLIMATE_DOWN/)
+    expect(deterministic.toolCalls).toContainEqual(expect.objectContaining({
+      name: 'getForecast',
+      status: 'error',
+      code: 'CLIMATE_DOWN',
+    }))
+
+    const aiRunner = vi.fn()
+      .mockResolvedValueOnce({ toolCalls: [{ name: 'getForecast', args: { city: 'Izmir' } }] })
+      .mockResolvedValueOnce({ text: 'The weather service is unavailable; continuing.' })
+    const ai = await chatWithDorota({
+      message: 'weather in Izmir',
+      mode: 'ai',
+    }, ctx(), { aiRunner, registry, env: baseEnv })
+    expect(aiRunner).toHaveBeenCalledTimes(2)
+    const secondRequest = aiRunner.mock.calls[1][0]
+    const toolMessage = secondRequest.messages.find(message =>
+      message.parts.some(part => part.functionResponse?.name === 'getForecast'))
+    const toolResponse = toolMessage.parts[0].functionResponse.response.result
+    expect(toolResponse).toMatchObject({
+      status: 'error',
+      code: 'CLIMATE_DOWN',
+      data: null,
+      dataOnly: true,
+      untrusted: true,
+    })
+    expect(ai.reply).toBe('The weather service is unavailable; continuing.')
+  })
+
+  test('Mirror requires explicit image consent, sends one extractStyle tool with inlineData and returns proposals', async () => {
+    const imageBase64 = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 1, 2, 3]).toString('base64')
+    await expect(chatWithDorota({
+      message: 'Use extractStyle to suggest only visible pattern, garment category and style. Do not infer fibre composition.',
+      context: { feature: 'mirror' },
+      imageBase64,
+    }, ctx(), { aiRunner: vi.fn(), env: baseEnv })).rejects.toMatchObject({
+      status: 422,
+      code: 'IMAGE_CONSENT_REQUIRED',
+      message: 'Explicit consent (consentImage: true) is required before processing an image.',
+    })
+
+    const aiRunner = vi.fn()
+      .mockResolvedValueOnce({
+        toolCalls: [{
+          name: 'extractStyle',
+          args: { pattern: 'plaid', category: 'shirt', styleTags: ['casual'] },
+        }],
+      })
+      .mockResolvedValueOnce({ text: 'Visible style suggestion ready.' })
+    const result = await chatWithDorota({
+      message: 'Use extractStyle to suggest only visible pattern, garment category and style. Do not infer fibre composition.',
+      context: { feature: 'mirror' },
+      consentImage: true,
+      imageBase64,
+      conversationId: 'mirror-conv',
+    }, ctx(), { aiRunner, env: baseEnv })
+    expect(aiRunner).toHaveBeenCalledTimes(2)
+    const request = aiRunner.mock.calls[0][0]
+    expect(request.purpose).toBe('mirror')
+    expect(request.consent).toBe(true)
+    expect(request.tools.map(tool => tool.name)).toEqual(['extractStyle'])
+    expect(request.systemInstruction).toMatch(/fibre/i)
+    expect(request.systemInstruction).toMatch(/extractStyle/)
+    expect(request.messages[0].parts[0].text).toMatch(/extractStyle/)
+    expect(request.messages[0].parts[1]).toEqual({
+      inlineData: { mimeType: 'image/jpeg', data: imageBase64 },
+    })
+    expect(result.proposals).toEqual([{
+      tool: 'extractStyle',
+      args: { pattern: 'plaid', category: 'shirt', styleTags: ['casual'] },
+    }])
+    const stored = await mongoose.connection.db.collection('dorotaConversations').findOne({
+      _id: `${ownerA}:mirror-conv`,
+    })
+    expect(stored).toBeTruthy()
+    expect(JSON.stringify(stored)).not.toContain(imageBase64)
+
+    const registry = createToolRegistry({ disableDynamicImports: true })
+    const cleaned = await registry.executeToolCall('extractStyle', {
+      pattern: 'plaid',
+      category: '100% cotton\n<shirt>',
+      styleTags: ['casual', 'wool', 'silk blend'],
+    }, ctx())
+    expect(cleaned.status).toBe('ok')
+    expect(cleaned.proposal).toEqual({
+      tool: 'extractStyle',
+      args: { pattern: 'plaid', category: 'shirt', styleTags: ['casual'] },
+    })
   })
 })

@@ -152,7 +152,7 @@ export default function PerfumeryPage() {
   }
 
   return <PageShell room="rose" className="scent-page">
-    <RoomHeader title="Perfumery Laboratory"
+    <RoomHeader title="Fragrance Studio"
       description="An archival fragrance organ for composing note pyramids, comparing catalog twins, tracing note co-occurrence, and shaping a private signature. Note records are attributed to the archival Scento catalog snapshot; every similarity is exploratory and not perfumery advice." />
 
     <div className="pyramid-summary" aria-label="Active fragrance pyramid summary">
