@@ -2,14 +2,14 @@
 
 Spec §5 `docs/CAGLAR_COMPLETION_REPORT.md`; kept here because CI ownership allows only my paths (see `docs/team/requests/caglar.md`).
 
-Date 2026-12-13 (UTC run times below). Branch `feat/caglar-forensics-vision`, base `dev/integration` = Foundation `e87cb51c91c4a6dee922d55b48842d05bc49ce9d`. Windows 11, Node 24 (engine warning; repo targets 22). Binding inputs: `WALDORF_6_Master_Technical_Spec.md` (SHA-256 `04dc04d0…281b`, verified), `WALDORF_CAGLAR_Technical_Spec.md`, Rev.04 plan, WALDORF 6.0 proposal.
+Last updated 2026-12-15 (UTC run times below). Branch `feat/caglar-forensics-vision`, base `dev/integration` = Foundation `e87cb51c91c4a6dee922d55b48842d05bc49ce9d`. Windows 11, Node 24 (engine warning; repo targets 22). Binding inputs: `WALDORF_6_Master_Technical_Spec.md` (SHA-256 `04dc04d0…281b`, verified), `WALDORF_CAGLAR_Technical_Spec.md`, Rev.04 plan, WALDORF 6.0 proposal.
 
 ## Status lines
 
-- `OWNER_SCOPE_STATUS=PARTIAL` — all owned features work and are tested, including real local OCR and a Playwright run; open items are external (OCR language files and PDF font in Berra's `client/public`, polygon/param contract fields, Passport/Dorota links) plus a weak real-photo detector result (K-T07 below).
+- `OWNER_SCOPE_STATUS=PARTIAL` — all owned features work and are tested, including real local OCR and a Playwright run; what Çağlar needed from Platform (OCR files, PDF font, contract fields, Passport link, E2E spec) is ready on `feat/berra-platform` and works in the trial merge. Open: merges, the Dorota proposal shape, the Fabric Lab draft issue below and a weak real-photo detector result (K-T07 below).
 - `FOUNDATION_STATUS=PASS` — built on published Foundation `e87cb51`; no shared file changed (`scripts/check-ownership.js` passes for this branch).
 - `LIVE_DATA_PROVIDER_STATUS=BLOCKED` — no Atlas access from this machine (no `MONGODB_URI` used). The profile is read from `sourceManifests` in production; locally it was exercised only with a test fixture copied from Berra's `SOURCE_MANIFEST.json`. No Gemini/Dorota live call.
-- `TEAM_INTEGRATION_STATUS=PARTIAL` — local trial merge Berra → Cemre → Çağlar passes `npm run check` and the browser flow; real merges pending review.
+- `TEAM_INTEGRATION_STATUS=PARTIAL` — local trial merge Berra `4f98027` → Cemre `0c00686` → Çağlar passes `npm run check` and all browser specs; real merges pending review. Known issue outside this module: a Mirror pattern is lost if Fabric Studio was opened before (`client/src/features/material/Studio.jsx`, `initialDraft`).
 - `COST_STATUS=PASS` — 0 TL; no paid action, account, key or provider call. Billing dashboards not inspected (unverified).
 - `GIT_STATUS` — local commits on `feat/caglar-forensics-vision`; push/PR state is reported at the end of this file.
 
@@ -18,12 +18,12 @@ Date 2026-12-13 (UTC run times below). Branch `feat/caglar-forensics-vision`, ba
 | Gate | Status | Proof |
 | --- | --- | --- |
 | V0 safe input / worker | PASS | `vision/image.js` magic bytes, SVG/spoofed MIME rejection, 10 MiB, header dimensions before decode (16 MP), EXIF orientation via `createImageBitmap`, SHA-256, stale-load guard; detector in a Web Worker with progress/cancel (`lib/scan.js`, `useScan.js`). Tests `vision/tests/intake.test.js`, `forensics/tests/detect.test.js` (cancellation). |
-| V1 Mirror + Label Decoder | PARTIAL | Local Mirror measurements (`measure.js`) and consented Dorota option; Label Decoder parsing for TR/EN, both percent orders, trim/lining/filling, spans, conflicts, complete/partial/unknown, per-row confirmation. Real local OCR verified with downloaded `tur`+`eng` data (see "OCR run"); the files are not committed because `client/public` is Berra's path. Live Dorota call not run. |
+| V1 Mirror + Label Decoder | PARTIAL | Local Mirror measurements (`measure.js`) and consented Dorota option; Label Decoder parsing for TR/EN, both percent orders, trim/lining/filling, spans, conflicts, complete/partial/unknown, per-row confirmation. Real local OCR verified with downloaded `tur`+`eng` data (see "OCR run"); the same files (equal SHA-256) are now on `feat/berra-platform`. Live Dorota call not run. |
 | V2 Chromatic Extraction | PASS | `extractPaletteResult` Lab D65 k-means, K 2–12, ΔE76 merge, stable order, counts, method/version; tests single/two-equal/transparent/large/determinism; hand-off to Cemre verified in browser. |
 | V3 Loomtrace detection | PARTIAL | Reference-based robust z (Y, texture, gradient; optional shading correction and colour channels), 3 × 3 opening/closing, 8-connected components, min area, original coordinates; operator approve/reject/merge/split/add/reclassify; only confirmed defects score. Optional operator aids (off by default): shading correction (local-mean luma removal, radius 0–128 px) and opponent colour channels. Tests: known regions (IoU), noise, edge clipping, touching vs separate, morphology, scaling, threshold, shading ramp, equal-luminance colour stain, invalid aid settings, unchanged defaults. Mapping to spec's local-window variant: see "Reconciliations". Real-photo K-T07 result is weak (see below). |
 | V4 calibrated score + PDF | PARTIAL | Source profile `four-point-ignou-v1` from `sourceManifests` (read-only), boundary tests below/at/above, holes, cap, exact yard, empty list, partial segment, missing/invalid profile (422 `PROFILE_UNAVAILABLE`). PDF: 2 pages, page numbers, profile URL/breakpoints, calibration, per-defect table, limitations, embedded Noto Sans — **only with Berra's font** (missing font → explicit error, no broken Turkish). |
-| V5 Ghost Cut | PARTIAL | Deterministic first-fit for rectangles with grain/rotation, clearance, no overlap, unplaced list, server recompute, manual drag/keys with the same validator, full-sheet vs used-length utilization and waste, SVG export. **Polygons and quantities need a contract change** (request filed). |
-| V6 integration / persistence | PARTIAL | Owner-scoped Mongo models via shared connection, strict DTOs, server recomputation, rate limits, 401/404/409/422 tests. Cemre hand-offs (palette, label) verified in the merged browser run. Passport/Wardrobe link and Dorota tool registration pending their owners. |
+| V5 Ghost Cut | PARTIAL | Deterministic first-fit for rectangles with grain/rotation, clearance, no overlap, unplaced list, server recompute, manual drag/keys with the same validator, full-sheet vs used-length utilization and waste, SVG export. Quantities and simple polygons (concave allowed) work on server, UI, SVG and PDF once the Platform contract is present. PARTIAL until that branch is merged. |
+| V6 integration / persistence | PARTIAL | Owner-scoped Mongo models via shared connection, strict DTOs, server recomputation, rate limits, 401/404/409/422 tests. Cemre hand-offs (palette, label) verified in the merged browser run. Scan settings and edit revision stored when the contract has the fields. Passport link verified in the trial merge (Berra's `loomtrace.spec.js`). Dorota tool registration pending its owner. |
 | V7 tests / docs / PR | PARTIAL | Commands below; docs `docs/api/forensics.md` (API + handoff), `docs/api/vision.md`, `docs/course/caglar.md` (traceability), this report. PR state at end. |
 
 ## Commands and results
@@ -34,7 +34,10 @@ Date 2026-12-13 (UTC run times below). Branch `feat/caglar-forensics-vision`, ba
 | 2026-12-12 22:2x | `npx vitest run client/src/features` | 4 files, 33 tests passed |
 | 2026-12-12 22:28 | `npm run check` (this branch) | exit 0 — lint clean, 8 files / 67 tests, build OK, contracts 3/3 |
 | 2026-12-12 22:30 | local trial merge `origin/feat/berra-platform` + `origin/feat/cemre-material` + this branch, `npm run check` | exit 0 — 14 files / 101 tests, build OK, contracts 6/6 (trial branch deleted, not pushed) |
-
+| 2026-12-15 14:0x | `npm run check` (this branch, Foundation contract) | exit 0 — 9 files / 81 tests passed, 2 skipped (they need the Platform contract fields), contracts 3/3 |
+| 2026-12-15 14:0x | trial merge, `npm run check` | exit 0 — 16 files / 123 tests, none skipped, contracts 8/8 |
+| 2026-12-15 14:0x | trial merge, `PLAYWRIGHT_CHANNEL=msedge npm run test:e2e` | 9 passed, including the room titles and the Loomtrace → Passport spec |
+| 2026-12-15 14:1x | local uncommitted spec in the trial merge: three triangle copies + one rectangle, server plan, keyboard move, SVG and PDF, layout at 1440 / 1100 / 375 px | 1 passed |
 | 2026-12-13 01:5x | `PLAYWRIGHT_CHANNEL=msedge npm run test:e2e` (installed Edge, no browser download) | 2 passed (Foundation specs) |
 | 2026-12-13 20:2x | `npm run check` after detector aids | exit 0 — 8 files / 71 tests, build OK, contracts 3/3 |
 | 2026-12-13 20:3x | local Loomtrace Playwright spec with shading 24 px + colour channels set in the UI | 1 passed |
@@ -90,15 +93,17 @@ Server: `tests/support/test-server.js` equivalent plus the TEST-ONLY profile fix
 8. Label Decoder (typed TR text): shell 70 + 20 → `partial` + `UNMAPPED` (poliester not in library synonyms) → operator maps polyester, corrects 20 → 30, confirms rows and review → `complete` → `/fabric` received `{kind:'label', payload:{version:1, reviewed:true, composition:[cotton 70, polyester 30]}}`.
 9. 375 px mobile: no horizontal page overflow; wide tables scroll inside their container.
 
-Not covered: OCR on photographed real labels, Passport export (no consumer yet), keyboard-only walkthrough of every control (Ghost Cut arrow/R keys tested earlier).
+Not covered: OCR on photographed real labels, keyboard-only walkthrough of every control (Ghost Cut arrow/R keys tested earlier).
 
 ## Reconciliations with the spec
 
 - Detector: spec suggests local mean/std per window; the approved Rev.04 design compares each pixel with an operator-chosen sound reference using a robust z (median/MAD) over luma, local 3 × 3 std and gradient. Equivalent role (deviation score, threshold, morphology, components); kept and documented.
 - Image limits: spec proposal 10 MiB / 16 MP adopted (was 12 MB / 30 MP). Analysis bound 1 048 576 px (≈ 1024²) instead of a 2048 long edge, to keep worker time low.
-- Persistence: the Foundation `Inspection`/`CutPlan` contracts are the approved store; no DesignRecord duplication. They have no fields for detector parameters, edit revision, polygons or quantities — requested from Berra rather than changed unilaterally.
+- Persistence: the Foundation `Inspection`/`CutPlan` contracts are the approved store; no DesignRecord duplication. Detector parameters, edit revision, polygons and quantities were requested from Berra, who added them as optional fields; this module detects them in the shared schema, so it works before and after that merge.
 - Grade: the profile has a review threshold only, so no A/B bands are produced.
-- Precision/recall: only synthetic evaluation (`lib/evaluate.js`, IoU ≥ 0.5). No accuracy claim on real fabric.
+- Precision/recall: synthetic evaluation plus three real photos (K-T07, weak result). No accuracy claim on real fabric.
+- Ghost Cut planning time (Node, local): 24–50 polygon copies with 10–30 defects took under 0.2 s; the heaviest accepted input stopped with `PLAN_TOO_COMPLEX` in about 0.4 s.
+- Found while checking the rendered pages: the sticky photo covered the full-width panels below it, and the PDF font has no "→" or "≤" glyph. Both fixed.
 
 ## Data and DB scope
 
@@ -109,12 +114,11 @@ Not covered: OCR on photographed real labels, Passport export (no consumer yet),
 ## Missing access (names only) and owner actions
 
 - `MONGODB_URI` (Berra/Atlas owner): needed only for a live read of `sourceManifests`.
-- Tesseract `tur`/`eng` traineddata must be committed by Berra in `client/public/tessdata` (downloaded and verified locally; hashes in the requests file).
 - Dorota `extractStyle` contract confirmation (Deniz).
 
 ## Git
 
 - Base: `dev/integration` `e87cb51c91c4a6dee922d55b48842d05bc49ce9d`.
 - Branch `feat/caglar-forensics-vision` pushed to `origin` on 2026-12-12 (UTC) with head `51d3016` before this note; this note is the following commit. No force push; no other branch touched.
-- PR: https://github.com/berramiynat-debug/Waldorf/pull/2 (base `dev/integration`), opened with the GitHub CLI in WSL; GitHub CI passed for `6eb792f` (run 49035329878) and `d1a1c59` (run 49035880814): ownership, audit, check, E2E. The detector-aid commit gets its own run.
+- PR: https://github.com/berramiynat-debug/Waldorf/pull/2 (base `dev/integration`), opened with the GitHub CLI in WSL; GitHub CI passed for `6eb792f` (run 49035329878) and `d1a1c59` (run 49035880814): ownership, audit, check, E2E. `9a09a3a` passed too (run 49140009714). Later commits: see the PR checks.
 - Merge order unchanged: Berra Foundation → Berra Platform → Cemre → Çağlar → Deniz → Berkan → Berra final.

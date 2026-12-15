@@ -57,7 +57,7 @@ POST /api/v1/inspections/<id>/score   { "profileVersion": "four-point-ignou-v1" 
 
 ## Detector (browser worker, `lib/detect.js`)
 
-`detectDefects({ rgba, width, height, roi, reference, threshold = 3, minArea = 10, scaleX, scaleY, flattenRadius = 0, chroma = false })` → `{ candidates, mask, heat, warnings }`. Robust z of luma, 3 × 3 texture and gradient against the sound reference; optional shading correction (luma minus its local mean over a (2r + 1)² window, r ≤ 128) and opponent colour channels (R − G, (R + G)/2 − B). Defaults reproduce the original detector. Detector settings are shown in the status line but are not stored (no contract field yet, see requests).
+`detectDefects({ rgba, width, height, roi, reference, threshold = 3, minArea = 10, scaleX, scaleY, flattenRadius = 0, chroma = false })` → `{ candidates, mask, heat, warnings }`. Robust z of luma, 3 × 3 texture and gradient against the sound reference; optional shading correction (luma minus its local mean over a (2r + 1)² window, r ≤ 128) and opponent colour channels (R − G, (R + G)/2 − B). Defaults reproduce the original detector. When the shared contract has `InspectionInput.detector` (Platform branch), the settings of the last scan are saved with the inspection and printed in the PDF: `{ algorithmVersion, threshold, minArea, analysisScale }`. The optional aids have no field of their own, so the version names them, e.g. `loomtrace-robust-z-v1+flat24+chroma`. `Inspection.revision` starts at 0 and grows by one with each PATCH; scoring does not change it.
 
 ## Inspection profile (source-defined, V3/V4)
 
@@ -71,9 +71,17 @@ Read-only from Berra's `sourceManifests.inspectionProfile` through the shared Mo
 - The profile defines a review threshold, not A/B bands: `grade` is `within-review-threshold` or `above-review-threshold`. No certification claim.
 - A partial segment (ROI shorter or narrower than declared) gets no normalized score (422 `PARTIAL_SEGMENT`).
 
-## Ghost Cut (`ghost-cut-first-fit-v1`, V5)
+## Ghost Cut (`ghost-cut-first-fit-v2`, V5)
 
-Rectangular pieces only (the shared `CutPlanInput` has `wMm`/`hMm`; polygons need a contract change, see requests). Pieces ≤ 100 sorted by area descending, then ID; first-fit row-major scan from the roll start (smallest y, then x) on a bounded grid (≤ 60 000 positions per piece). Approved defects inflated by `marginMm` (0–500) are forbidden; AABB overlap with placed pieces is forbidden; edges may touch. `lengthwise` → 0° only, `crosswise` → 90° only (needs `rotate90`), `any` → 0° then 90° if `rotate90`. Server `utilization` = placed area ÷ segment area (0–1). The client also shows full-sheet waste and used-length utilization (`cutMetrics`). Not optimal nesting; no savings, cost or carbon figures.
+Rectangles and simple polygons. Pieces sorted by true area descending, then ID; first-fit row-major scan from the roll start (smallest y, then x) on a bounded grid (≤ 60 000 positions per piece). Approved defects inflated by `marginMm` (0–500) are forbidden; overlap with placed pieces is forbidden (AABB for rectangles, outline against outline for polygons); edges may touch. `lengthwise` → 0° only, `crosswise` → 90° only (needs `rotate90`), `any` → 0° then 90° if `rotate90`. Server `utilization` = placed area ÷ segment area (0–1). The client also shows full-sheet waste and used-length utilization (`cutMetrics`). Not optimal nesting; no savings, cost or carbon figures.
+
+Optional fields, used when the shared contract has them (Platform branch) and hidden in the UI otherwise:
+
+- `quantity` 1–50, at most 100 copies per plan. Copies share the piece ID: `positions` holds one entry per placed copy, `unplaced` repeats the ID once per copy that did not fit.
+- `polygonMm` 3–64 points, y down, starting at 0, 0, with a bounding box equal to `wMm` × `hMm` (0.01 mm tolerance). Concave shapes are fine; outlines that cross or touch themselves are refused (422 `INVALID_POLYGON`). 90° is a quarter turn, never a mirror image. Utilization uses the outline area.
+- Outline comparisons have a fixed, counted limit; beyond it the plan is refused (422 `PLAN_TOO_COMPLEX`) instead of blocking the server.
+
+v2 gives the same layout as v1 for single rectangles.
 
 ## Exported ports (import paths and signatures)
 
@@ -81,7 +89,7 @@ Rectangular pieces only (the shared `CutPlanInput` has `wMm`/`hMm`; polygons nee
 | --- | --- |
 | `server/src/modules/forensics/services/scoring.js` | `scoreInspection(input, profile) → {rawPoints, cappedPoints, areaYd2, score100, grade} \| null`; `normalizeProfile(raw)`; `defectPoints(type, lengthMm, profile)`; `segmentCoverage(input)`; `calibratePixelsPerMm(px, mm, samePlane)`; `checkPerspective(a, b)` |
 | `server/src/modules/forensics/services/profile.js` | `loadInspectionProfile(id) → Promise<InspectionProfile>` (read-only) |
-| `server/src/modules/forensics/services/cutting.js` | `planCut(inspection, {pieces, marginMm})`, `placementAllowed(position, piece, constraints)`, `cutConstraints(inspection, marginMm)` |
+| `server/src/modules/forensics/services/cutting.js` | `planCut(inspection, {pieces, marginMm})`, `placementAllowed(position, piece, constraints)` (leave the moved copy out of `constraints.placed`), `cutConstraints(inspection, marginMm)`, `pieceShape(piece, position)`, `pieceArea(piece)` |
 | `server/src/modules/forensics/services/inspections.js` | owner-scoped `listInspections/getInspection/createInspection/updateInspection/deleteInspection/scoreStoredInspection(…, ctx)` and cut-plan equivalents; `ctx = {userId, role, requestId}` — usable by Dorota tools and Passport |
 | `client/src/features/forensics/lib/geometry.js` | browser copy of scoring + cutting (+ `defectRows`, `cutMetrics`); parity-tested |
 | `client/src/features/forensics/routes.jsx` | `/forensics` route (lazy Loomtrace) |
@@ -89,4 +97,4 @@ Rectangular pieces only (the shared `CutPlanInput` has `wMm`/`hMm`; polygons nee
 ## Incoming / outgoing dependencies
 
 - In: Berra Foundation (auth, `api()`, `ok`, `ApiError`, rate limits, Mongoose connection), Berra `sourceManifests.inspectionProfile`, Berra `/fonts/NotoSans-Regular.ttf` (PDF; on `feat/berra-platform`), shared UI kit.
-- Out: inspection/cut-plan DTOs and services for Berra Passport/Wardrobe (pending their link field) and Deniz's Dorota registry (pending). Vision hand-offs to Cemre: see `vision.md`.
+- Out: inspection/cut-plan DTOs and services for Berra Passport/Wardrobe (linked through `references` on `feat/berra-platform`) and Deniz's Dorota registry (pending). Vision hand-offs to Cemre: see `vision.md`.

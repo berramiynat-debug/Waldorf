@@ -101,7 +101,7 @@ export async function buildQualityReport({ inspection, profile, operator, photo,
   line(`Ham puan / raw points ${result.rawPoints} · Sınırlı / capped points ${result.cappedPoints}`)
   line(`Alan / area ${fixed(result.areaYd2, 3)} yd² · ${fixed(result.score100, 2)} points per ${profile.reportAreaYd2} yd² · ${result.grade} (review threshold ${profile.reviewThreshold})`)
   line('Profile ' + profile.id + ' · ' + profile.sourceUrl)
-  line(`Length breakpoints ${profile.lengthBreakpointsMm.join(' / ')} mm → ${profile.lengthPoints.join(' / ')} points · holes ≤ ${profile.holeBreakpointMm} mm ${profile.holePoints[0]}, larger ${profile.holePoints[1]} · cap ${profile.capPerLinearYard} per ${profile.linearYardMm} mm`)
+  line(`Length breakpoints ${profile.lengthBreakpointsMm.join(' / ')} mm give ${profile.lengthPoints.join(' / ')} points · holes up to ${profile.holeBreakpointMm} mm ${profile.holePoints[0]}, larger ${profile.holePoints[1]} · cap ${profile.capPerLinearYard} per ${profile.linearYardMm} mm`)
   line(profile.context + ' ' + STRIP_POLICY)
 
   heading('Onaylı kusurlar / Approved defects')
