@@ -19,9 +19,9 @@ afterAll(async () => {
   await repl?.stop()
 })
 
-test('health checks the replica set and an unfinished room returns the explicit gate', async () => {
+test('health checks the replica set and unknown routes are typed', async () => {
   expect((await http.get('/api/v1/health').expect(200)).body.data).toEqual({ status: 'ok', db: 'up' })
-  expect((await http.get('/api/v1/climate').expect(503)).body.error.code).toBe('FEATURE_UNAVAILABLE')
+  expect((await http.get('/api/v1/nonexistent-test-route').expect(404)).body.error.code).toBe('NOT_FOUND')
 })
 
 test('register normalizes email, hashes credentials, login renews the token and logout revokes it', async () => {

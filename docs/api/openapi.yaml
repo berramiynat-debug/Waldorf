@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: WALDORF REST API
-  version: 1.0.0
+  version: 1.1.0
   description: See docs/api/contracts.md and packages/contracts for individual payloads.
 servers:
   - url: /api/v1
@@ -135,30 +135,132 @@ paths:
       responses:
         '200': { description: Successful data envelope }
         default: { $ref: '#/components/responses/Error' }
+  /library/technical-samples:
+    get:
+      security: []
+      description: Paginated CC BY 4.0 knitting samples from MongoDB with source attribution in meta. Mass is reported in g/m². Unverified composition percentages are null.
+      parameters:
+        - { name: construction, in: query, schema: { type: string } }
+        - { name: fiberId, in: query, schema: { type: string } }
+        - { name: minGsm, in: query, schema: { type: number, exclusiveMinimum: 0 } }
+        - { name: maxGsm, in: query, schema: { type: number, exclusiveMinimum: 0 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: Measured technical samples and source metadata }
+        default: { $ref: '#/components/responses/Error' }
   /products:
     get:
       security: []
+      description: MongoDB archive. The response meta includes filtered total, market/archive total, version and brand/category facets.
+      parameters:
+        - { name: market, in: query, schema: { type: string, default: TR } }
+        - { name: scope, in: query, schema: { enum: [fashion, home, all] } }
+        - { name: brand, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: colorHex, in: query, schema: { type: string } }
+        - { name: pattern, in: query, schema: { enum: [solid, stripe, plaid, floral, dot, geometric] } }
+        - { name: maxPrice, in: query, schema: { type: number, minimum: 0 } }
+        - { name: currency, in: query, schema: { type: string }, description: Required when maxPrice is present }
+        - { name: excludeFibers, in: query, schema: { type: string }, description: Comma-separated canonical shell fiber IDs }
+        - { name: q, in: query, schema: { type: string, maxLength: 1000 }, description: Product name up to 120 characters or exact HTTPS URL up to 1000 characters }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
       responses:
         '200': { description: Successful data envelope }
+        default: { $ref: '#/components/responses/Error' }
+  /products/markets:
+    get:
+      security: []
+      description: Sorted two-letter markets with visible fashion archive records.
+      responses:
+        '200': { description: Successful envelope containing market codes }
         default: { $ref: '#/components/responses/Error' }
   /products/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
     get:
       security: []
+      description: Product data with meta.catalogOrigin set to verified shell evidence or null.
       responses:
         '200': { description: Successful data envelope }
         default: { $ref: '#/components/responses/Error' }
   /matches/material:
     post:
       security: []
+      description: Scores verified shells of published MongoDB products. Omitting both page and limit returns up to 50 ranked results with the full candidate count. Explicit pagination includes response meta and defaults to 20 rows per page (maximum 100). Optional productIds narrows scoring to 1–20 linked product IDs within the requested market and filters.
       responses:
         '200': { description: Successful data envelope }
         default: { $ref: '#/components/responses/Error' }
   /catalog/import:
     post:
+      description: Administrator only. The 3 MiB JSON parser runs after authentication and authorization. Submit verified local JSON for preview or import, or explicitly configured provider refresh. Dry runs never initiate provider calls.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [source, version, records]
+                  properties:
+                    source: { type: string }
+                    version: { type: string }
+                    format: { enum: [normalized, apify, reef] }
+                    market: { type: string }
+                    brand: { type: string }
+                    collectedAt: { type: string, format: date-time }
+                    records: { type: array, minItems: 1, maxItems: 5000, items: {} }
+                    maxRecords: { type: integer, minimum: 1 }
+                    dryRun: { type: boolean }
+                    stage: { type: boolean }
+                    approval: { type: string, description: Reviewed job ID for the same staged file and source policy }
+                - type: object
+                  additionalProperties: false
+                  properties:
+                    market: { type: string, default: TR }
+                    brand: { type: string, default: zara }
+                    limit: { type: integer, minimum: 1, maximum: 20, default: 20 }
+                    dryRun: { type: boolean }
+                    version: { type: string }
       responses:
-        '200': { description: Successful data envelope }
+        '200': { description: Preview counts and sanitized row errors, or committed import results with job ID }
+        default: { $ref: '#/components/responses/Error' }
+  /catalog/imports:
+    get:
+      description: Administrator-only import history.
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: Paginated import history }
+        default: { $ref: '#/components/responses/Error' }
+  /catalog/status:
+    get:
+      description: Administrator-only active versions and configuration eligibility.
+      responses:
+        '200': { description: Catalogue dataset metadata and provider eligibility }
+        default: { $ref: '#/components/responses/Error' }
+  /catalog/storage:
+    get:
+      description: Administrator-only collection counts and storage measurements.
+      responses:
+        '200': { description: Record counts and data/index sizes when the database exposes them }
+        default: { $ref: '#/components/responses/Error' }
+  /catalog/release:
+    get:
+      description: Administrator-only MongoDB counts, canonical product diversity, source versions and import outcomes.
+      responses:
+        '200': { description: Reconciliation of the connected database against the Rev.04 counts }
+        default: { $ref: '#/components/responses/Error' }
+  /catalog/products/{id}/withdraw:
+    post:
+      description: Administrator-only publication withdrawal preserving the existing product identity.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Product withdrawn }
         default: { $ref: '#/components/responses/Error' }
   /notes:
     get:

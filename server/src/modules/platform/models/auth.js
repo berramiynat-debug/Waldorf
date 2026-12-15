@@ -4,6 +4,7 @@ const { Schema } = mongoose
 const user = new Schema({
   email: { type: String, unique: true, required: true },
   passwordHash: { type: String, required: true, select: false },
+  archiveEpoch: { type: Number, default: 0 },
   role: { type: String, enum: ['user', 'admin'], default: 'user' },
 }, { timestamps: true, versionKey: false })
 

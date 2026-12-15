@@ -1,0 +1,21 @@
+{
+  "mode": "isolated fixture",
+  "dryRunHttp": 200,
+  "jobsAfterDryRun": 0,
+  "preview": {
+    "invalid": 1,
+    "duplicates": 1
+  },
+  "first": {
+    "http": 200,
+    "created": 1
+  },
+  "repeated": {
+    "http": 200,
+    "reused": true
+  },
+  "history": 1,
+  "visible": 1,
+  "withdrawnHttp": 404,
+  "providerOutboundEligible": false
+}

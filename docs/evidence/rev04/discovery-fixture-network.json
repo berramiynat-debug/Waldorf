@@ -1,0 +1,78 @@
+{
+  "data": [
+    {
+      "id": "6b1597ac92d43fde2b9afead",
+      "provider": "test-fixture",
+      "externalId": "987654321",
+      "brand": "zara",
+      "market": "TR",
+      "name": "Test-only jacket",
+      "category": "jackets",
+      "url": "https://www.zara.com/tr/test-p0987654321.html",
+      "garmentParts": [
+        {
+          "part": "shell",
+          "composition": [
+            {
+              "fiberId": "cotton",
+              "pct": 65
+            },
+            {
+              "fiberId": "wool",
+              "pct": 30
+            },
+            {
+              "fiberId": "elastane",
+              "pct": 5
+            }
+          ]
+        },
+        {
+          "part": "lining",
+          "composition": [
+            {
+              "fiberId": "viscose",
+              "pct": 100
+            }
+          ]
+        }
+      ],
+      "pattern": "solid",
+      "structure": null,
+      "colorHex": "#333333",
+      "price": 1200,
+      "currency": "TRY",
+      "imageUrl": null,
+      "source": {
+        "provider": "test-fixture",
+        "externalId": "987654321",
+        "url": "https://www.zara.com/tr/test-p0987654321.html",
+        "fetchedAt": "2026-12-06T17:13:16.467Z",
+        "mode": "snapshot",
+        "license": "Fixture only",
+        "rights": "allowed"
+      }
+    }
+  ],
+  "meta": {
+    "page": 1,
+    "limit": 20,
+    "total": 1,
+    "archiveTotal": 1,
+    "dataVersion": null,
+    "dataVersions": [],
+    "moreVersions": false,
+    "brands": [
+      {
+        "value": "zara",
+        "count": 1
+      }
+    ],
+    "categories": [
+      {
+        "value": "jackets",
+        "count": 1
+      }
+    ]
+  }
+}

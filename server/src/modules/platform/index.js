@@ -1,9 +1,10 @@
 import { Router } from 'express'
+import { requireAuth } from '../../middleware/session.js'
 import auth from './routes/auth.js'
-import { disabled } from '../../utils/http.js'
+import { installArchive } from './controllers/archive.js'
 
 const router = Router()
 router.use(auth)
-router.all(['/designs', '/designs/:id', '/designs/:id/revisions', '/designs/:id/restore', '/revisions/:id',
-  '/looks', '/looks/:id', '/collections', '/collections/:id'], () => { throw disabled() })
+router.use(['/designs', '/revisions', '/looks', '/collections'], requireAuth)
+installArchive(router)
 export default router

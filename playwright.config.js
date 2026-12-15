@@ -9,6 +9,6 @@ export default defineConfig({
   },
   webServer: [
     { command: 'node tests/support/test-server.js', url: 'http://127.0.0.1:3000/api/v1/health', timeout: 120000 },
-    { command: 'npm run dev:client', url: 'http://127.0.0.1:5173', timeout: 30000 },
+    { command: 'npm run dev:client', url: 'http://127.0.0.1:5173', timeout: 120000 },
   ],
 })

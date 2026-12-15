@@ -1,0 +1,168 @@
+{
+  "date": "2026-12-13",
+  "database": "waldorf",
+  "method": "MongoDB Atlas connector with read-only queries",
+  "writes": 0,
+  "thresholds": {
+    "products": 1000,
+    "brands": 3,
+    "categories": 6,
+    "fibers": 8,
+    "libraryFibers": 12,
+    "samples": 20
+  },
+  "counts": {
+    "products": 32801,
+    "brands": 3,
+    "categories": 23,
+    "fibers": 12,
+    "libraryFibers": 14,
+    "samples": 20
+  },
+  "dataThresholdsMet": true,
+  "queryReferences": {
+    "replayed": "atlas-read-only-2026-12-09.json",
+    "fashion": "fashionEligibility.pipeline",
+    "fragrance": [
+      "activeFragrance.perfumes.pipeline",
+      "activeFragrance.notes.pipeline",
+      "activeFragrance.houses.pipeline"
+    ],
+    "jobs": "importJobs.pipeline"
+  },
+  "fashion": {
+    "marketRows": 39667,
+    "brands": [
+      "h&m",
+      "the drop",
+      "uniqlo"
+    ],
+    "categories": [
+      "bodysuit",
+      "bras_lingerie",
+      "dresses",
+      "jeans",
+      "joggers",
+      "jumpsuits_overalls",
+      "leggings",
+      "outerwear_coat",
+      "outerwear_gilet",
+      "outerwear_jacket",
+      "shirt_blouse",
+      "shorts",
+      "skirts",
+      "sleepwear_homewear",
+      "socks_hosiery",
+      "sweater_cardigan",
+      "sweatshirt_hoodie",
+      "swimwear",
+      "tank_camisole_vest",
+      "top_generic",
+      "trousers",
+      "tshirt_polo",
+      "underwear_bottoms"
+    ],
+    "fibers": [
+      "acrylic",
+      "cotton",
+      "elastane",
+      "linen",
+      "lyocell",
+      "modal",
+      "nylon",
+      "polyester",
+      "ramie",
+      "silk",
+      "viscose",
+      "wool"
+    ],
+    "publicMarketRows": [
+      {
+        "market": "AU",
+        "visibleRows": 14000
+      },
+      {
+        "market": "GB",
+        "visibleRows": 25667
+      }
+    ],
+    "sample": {
+      "id": "6b194908108f0c731a6fd6c3",
+      "market": "GB",
+      "brand": "the drop",
+      "externalId": "B07RHCD19X",
+      "dataVersion": "ABO-listings-2022",
+      "composition": [
+        {
+          "fiberId": "modal",
+          "pct": 95
+        },
+        {
+          "fiberId": "elastane",
+          "pct": 5
+        }
+      ],
+      "sourceIdentifiersMatch": true,
+      "sourceMode": "manual"
+    }
+  },
+  "textiles": {
+    "libraryVersion": "verified-v1",
+    "fibers": [
+      "acrylic",
+      "cotton",
+      "elastane",
+      "hemp",
+      "jute",
+      "linen",
+      "lyocell",
+      "modal",
+      "nylon",
+      "polyester",
+      "ramie",
+      "silk",
+      "viscose",
+      "wool"
+    ],
+    "traceableCuratedSamples": 20,
+    "measuredKnittingSamples": 12563,
+    "sourceLinkedCompositions": 10224,
+    "knittingSourceDoi": "10.17632/vs2vjzkw5h.1"
+  },
+  "fragrance": {
+    "version": "086769ecf1add770ea6646bd4d88d39f0e7cddeb",
+    "sourceSha256": "695d9e7b5a61bb482ab84e04ae82806ca684bd26fab95b2c8e2931b6d561dfe2",
+    "license": "CC BY 4.0",
+    "activePerfumes": 1479,
+    "activeNotes": 420,
+    "publisherHouses": 160,
+    "reconciled": true
+  },
+  "importJobs": [
+    {
+      "status": "completed",
+      "jobs": 161
+    }
+  ],
+  "marketListingExplain": {
+    "market": "GB",
+    "limit": 20,
+    "query": "Visible fashion rows sorted by source.fetchedAt descending and _id ascending",
+    "returned": 20,
+    "examinedKeys": 20,
+    "examinedDocs": 20,
+    "serverMs": 2,
+    "indexes": [
+      "product_archive_market_v4"
+    ],
+    "note": "One Atlas server-side execution statistic, without application, browser or network time."
+  },
+  "nativeApplicationProbe": {
+    "outcome": "blocked",
+    "errorCode": 8000,
+    "reason": "Atlas rejected authentication for the workstation connection",
+    "deployedP95Measured": false
+  },
+  "verifiedPlatformCode": "81cd9e429fd326f84f99d85c1cf22ade7a623035",
+  "reviewedIntegrationBase": "e87cb51c91c4a6dee922d55b48842d05bc49ce9d"
+}

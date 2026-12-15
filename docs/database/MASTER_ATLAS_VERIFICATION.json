@@ -1,0 +1,1080 @@
+{
+  "date": "2026-12-09",
+  "cluster": "waldorf-cluster",
+  "tier": "FREE",
+  "database": "waldorf",
+  "sourceCheckout": "f29de8af382771cc713296fdfd1e58257a141b92",
+  "reviewedIntegrationSha": null,
+  "before": {
+    "database": "waldorf",
+    "logicalStorageBytes": 297284145,
+    "freeStorageLimitBytes": 500000000,
+    "freeStorageRemainingBytes": 202715855,
+    "collections": {
+      "aiCache": {
+        "count": 0,
+        "indexes": [
+          "_id_",
+          "expiresAt_1"
+        ]
+      },
+      "aiRuns": {
+        "count": 0,
+        "indexes": [
+          "_id_",
+          "expiresAt_1"
+        ]
+      },
+      "catalogueMetadata": {
+        "count": 2,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "fabric_samples_knitting_v1": {
+        "count": 30,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "fashion_products_zara_research_v1": {
+        "count": 276,
+        "indexes": [
+          "_id_",
+          "sourceDataset_1_productId_1"
+        ]
+      },
+      "fashion_products_zenodo_v1": {
+        "count": 2240,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "fiber_library_observed_v1": {
+        "count": 21,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "fragranceNotes": {
+        "count": 420,
+        "indexes": [
+          "_id_",
+          "datasetVersion_1_row.family_1_row.name_1__id_1",
+          "datasetVersion_1_row.id_1"
+        ]
+      },
+      "garment_variants_normalized_v1": {
+        "count": 47410,
+        "indexes": [
+          "_id_",
+          "market_1_brand_1_parentProductId_1"
+        ]
+      },
+      "garment_variants_zenodo_v1": {
+        "count": 47522,
+        "indexes": [
+          "_id_",
+          "sourceLine_1"
+        ]
+      },
+      "importJobs": {
+        "count": 160,
+        "indexes": [
+          "_id_",
+          "catalogue_1_createdAt_-1",
+          "expiresAt_1"
+        ]
+      },
+      "knitting_compositions_mendeley_v1": {
+        "count": 10224,
+        "indexes": [
+          "_id_",
+          "compositionPercentages.fiberId_1"
+        ]
+      },
+      "knitting_rows_mendeley_v1": {
+        "count": 12569,
+        "indexes": [
+          "_id_",
+          "sourceRow_1"
+        ]
+      },
+      "knitting_samples_normalized_v1": {
+        "count": 12563,
+        "indexes": [
+          "_id_",
+          "construction_1_gsm_1",
+          "fiberIds_1_gsm_1"
+        ]
+      },
+      "knitting_workbook_mendeley_v1": {
+        "count": 12569,
+        "indexes": [
+          "_id_",
+          "worksheetRow_1"
+        ]
+      },
+      "perfume_houses_scento_v1": {
+        "count": 160,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "perfume_notes_scento_v1": {
+        "count": 420,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "perfumes": {
+        "count": 1479,
+        "indexes": [
+          "_id_",
+          "datasetVersion_1_row.house_1_row.name_1__id_1",
+          "datasetVersion_1_row.id_1"
+        ]
+      },
+      "perfumes_scento_v1": {
+        "count": 1479,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "products": {
+        "count": 39666,
+        "indexes": [
+          "_id_",
+          "canonical_product_market_v4",
+          "catalogue_identity_v3",
+          "expiresAt_1",
+          "market_1_brand_1_category_1",
+          "market_1_currency_1_price_1",
+          "market_1_garmentParts.composition.fiberId_1",
+          "market_1_url_1",
+          "product_archive_market_v4",
+          "product_archive_release_v4"
+        ]
+      },
+      "productsnapshots": {
+        "count": 0,
+        "indexes": [
+          "_id_",
+          "expiresAt_1",
+          "productId_1_fetchedAt_-1"
+        ]
+      },
+      "providerUsage": {
+        "count": 0,
+        "indexes": [
+          "_id_",
+          "expiresAt_1"
+        ]
+      },
+      "textilelibraries": {
+        "count": 1,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "weatherCache": {
+        "count": 0,
+        "indexes": [
+          "_id_",
+          "expiresAt_1"
+        ]
+      }
+    },
+    "relationships": {
+      "zenodoVariantArchive": {
+        "sourceRows": 47522,
+        "linkedRows": 47522,
+        "unlinkedRows": 0,
+        "duplicateLinks": 0,
+        "danglingLinks": 0
+      },
+      "knittingCsvArchive": {
+        "sourceRows": 12569,
+        "linkedRows": 12569,
+        "unlinkedRows": 0,
+        "duplicateLinks": 0,
+        "danglingLinks": 0
+      },
+      "knittingWorkbookComposition": {
+        "sourceRows": 12569,
+        "linkedRows": 10230,
+        "unlinkedRows": 2339,
+        "duplicateLinks": 0,
+        "danglingLinks": 0
+      },
+      "knittingSamplesWithoutVerifiedPercentages": 2339,
+      "legacyKnitting": {
+        "legacySamples": 30,
+        "matchingCsvRecordsByOffset": {
+          "-1": 1,
+          "0": 30,
+          "1": 4
+        }
+      }
+    },
+    "zenodoProductFields": {
+      "documents": 39666,
+      "missingRequired": {
+        "brand": 0,
+        "market": 0,
+        "externalId": 0,
+        "name": 0,
+        "category": 0,
+        "url": 0,
+        "garmentParts": 0,
+        "canonicalKey": 0,
+        "identityEvidence": 0,
+        "shellEvidence": 0,
+        "source.license": 0,
+        "source.fetchedAt": 0,
+        "attribution": 0
+      },
+      "unknownOptional": {
+        "price": 39666,
+        "currency": 39666,
+        "stock": 39666,
+        "imageUrl": 39666,
+        "pattern": 39666,
+        "structure": 39666,
+        "colorHex": 39666,
+        "intendedUse": 39666
+      }
+    }
+  },
+  "after": {
+    "database": "waldorf",
+    "logicalStorageBytes": 298495190,
+    "freeStorageLimitBytes": 500000000,
+    "freeStorageRemainingBytes": 201504810,
+    "collections": {
+      "aiCache": {
+        "count": 0,
+        "indexes": [
+          "_id_",
+          "expiresAt_1"
+        ]
+      },
+      "aiRuns": {
+        "count": 0,
+        "indexes": [
+          "_id_",
+          "expiresAt_1"
+        ]
+      },
+      "catalogueMetadata": {
+        "count": 3,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "collections": {
+        "count": 0,
+        "indexes": [
+          "_id_",
+          "ownerId_1",
+          "ownerId_1_lookIds_1"
+        ]
+      },
+      "designs": {
+        "count": 0,
+        "indexes": [
+          "_id_",
+          "ownerId_1",
+          "ownerId_1_deletedAt_1_createdAt_-1"
+        ]
+      },
+      "fabric_samples_knitting_v1": {
+        "count": 30,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "fashion_products_zara_research_v1": {
+        "count": 276,
+        "indexes": [
+          "_id_",
+          "sourceDataset_1_productId_1"
+        ]
+      },
+      "fashion_products_zenodo_v1": {
+        "count": 2240,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "fiber_library_observed_v1": {
+        "count": 21,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "fragranceNotes": {
+        "count": 420,
+        "indexes": [
+          "_id_",
+          "datasetVersion_1_row.family_1_row.name_1__id_1",
+          "datasetVersion_1_row.id_1"
+        ]
+      },
+      "fragranceReferences": {
+        "count": 1,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "garment_variants_normalized_v1": {
+        "count": 47410,
+        "indexes": [
+          "_id_",
+          "market_1_brand_1_parentProductId_1"
+        ]
+      },
+      "garment_variants_zenodo_v1": {
+        "count": 47522,
+        "indexes": [
+          "_id_",
+          "sourceLine_1"
+        ]
+      },
+      "importJobs": {
+        "count": 161,
+        "indexes": [
+          "_id_",
+          "catalogue_1_createdAt_-1",
+          "expiresAt_1"
+        ]
+      },
+      "knitting_compositions_mendeley_v1": {
+        "count": 10224,
+        "indexes": [
+          "_id_",
+          "compositionPercentages.fiberId_1"
+        ]
+      },
+      "knitting_rows_mendeley_v1": {
+        "count": 12569,
+        "indexes": [
+          "_id_",
+          "sourceRow_1"
+        ]
+      },
+      "knitting_samples_normalized_v1": {
+        "count": 12563,
+        "indexes": [
+          "_id_",
+          "construction_1_gsm_1",
+          "fiberIds_1_gsm_1"
+        ]
+      },
+      "knitting_workbook_mendeley_v1": {
+        "count": 12569,
+        "indexes": [
+          "_id_",
+          "worksheetRow_1"
+        ]
+      },
+      "looks": {
+        "count": 0,
+        "indexes": [
+          "_id_",
+          "ownerId_1"
+        ]
+      },
+      "perfume_houses_scento_v1": {
+        "count": 160,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "perfume_notes_scento_v1": {
+        "count": 420,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "perfumes": {
+        "count": 1479,
+        "indexes": [
+          "_id_",
+          "datasetVersion_1_row.house_1_row.name_1__id_1",
+          "datasetVersion_1_row.id_1"
+        ]
+      },
+      "perfumes_scento_v1": {
+        "count": 1479,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "products": {
+        "count": 39667,
+        "indexes": [
+          "_id_",
+          "canonical_product_market_v4",
+          "catalogue_identity_v3",
+          "expiresAt_1",
+          "market_1_brand_1_category_1",
+          "market_1_currency_1_price_1",
+          "market_1_garmentParts.composition.fiberId_1",
+          "market_1_url_1",
+          "product_archive_market_v4",
+          "product_archive_release_v4"
+        ]
+      },
+      "productsnapshots": {
+        "count": 0,
+        "indexes": [
+          "_id_",
+          "expiresAt_1",
+          "productId_1_fetchedAt_-1"
+        ]
+      },
+      "providerUsage": {
+        "count": 3,
+        "indexes": [
+          "_id_",
+          "expiresAt_1"
+        ]
+      },
+      "revisions": {
+        "count": 0,
+        "indexes": [
+          "_id_",
+          "designId_1_version_1",
+          "ownerId_1"
+        ]
+      },
+      "sessions": {
+        "count": 0,
+        "indexes": [
+          "_id_",
+          "expiresAt_1",
+          "tokenHash_1",
+          "userId_1"
+        ]
+      },
+      "sourceManifests": {
+        "count": 2,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "textilelibraries": {
+        "count": 1,
+        "indexes": [
+          "_id_"
+        ]
+      },
+      "users": {
+        "count": 0,
+        "indexes": [
+          "_id_",
+          "email_1"
+        ]
+      },
+      "weatherCache": {
+        "count": 1,
+        "indexes": [
+          "_id_",
+          "expiresAt_1"
+        ]
+      }
+    },
+    "relationships": {
+      "zenodoVariantArchive": {
+        "sourceRows": 47522,
+        "linkedRows": 47522,
+        "unlinkedRows": 0,
+        "duplicateLinks": 0,
+        "danglingLinks": 0
+      },
+      "knittingCsvArchive": {
+        "sourceRows": 12569,
+        "linkedRows": 12569,
+        "unlinkedRows": 0,
+        "duplicateLinks": 0,
+        "danglingLinks": 0
+      },
+      "knittingWorkbookComposition": {
+        "sourceRows": 12569,
+        "linkedRows": 10230,
+        "unlinkedRows": 2339,
+        "duplicateLinks": 0,
+        "danglingLinks": 0
+      },
+      "knittingSamplesWithoutVerifiedPercentages": 2339,
+      "legacyKnitting": {
+        "legacySamples": 30,
+        "matchingCsvRecordsByOffset": {
+          "-1": 1,
+          "0": 30,
+          "1": 4
+        }
+      }
+    },
+    "zenodoProductFields": {
+      "documents": 39666,
+      "missingRequired": {
+        "brand": 0,
+        "market": 0,
+        "externalId": 0,
+        "name": 0,
+        "category": 0,
+        "url": 0,
+        "garmentParts": 0,
+        "canonicalKey": 0,
+        "identityEvidence": 0,
+        "shellEvidence": 0,
+        "source.license": 0,
+        "source.fetchedAt": 0,
+        "attribution": 0
+      },
+      "unknownOptional": {
+        "price": 39666,
+        "currency": 39666,
+        "stock": 39666,
+        "imageUrl": 39666,
+        "pattern": 39666,
+        "structure": 39666,
+        "colorHex": 39666,
+        "intendedUse": 39666
+      }
+    }
+  },
+  "classifierScope": "Published access and data gates, owner stubs and full match latency separately recorded",
+  "aboSourceAudit": {
+    "sourceListings": 147702,
+    "leotardObservations": 39,
+    "reviewedModels": 1,
+    "preparedSha256": "2037c39400cdab55faf89d287a30c4c128da297633f4d5ddd5e56a23f22c45b1"
+  },
+  "initialMasterRun": {
+    "mode": "apply",
+    "before": {
+      "documents": 189211,
+      "collections": 24,
+      "logicalBytes": 297284145
+    },
+    "reference": {
+      "houses": 160,
+      "profiles": 1479,
+      "aliases": 420,
+      "nodes": 420,
+      "edges": 11270,
+      "graphSha256": "4cd05dd372af2d4c8ced571d1546160189ad5ac06250e41aab7f53500f46a662"
+    },
+    "manifestInserted": 1,
+    "referenceInserted": 1,
+    "textiles": {
+      "filteredTotal": 1868,
+      "fibers": 14,
+      "curatedSamples": 20
+    },
+    "catalogue": {
+      "market": "GB",
+      "release": {
+        "products": 32800,
+        "brands": 2,
+        "categories": 22,
+        "fibers": 12,
+        "libraryFibers": 14,
+        "samples": 20
+      },
+      "thresholdsMet": false,
+      "p1": 20,
+      "lastPageRows": 6,
+      "brand": "h&m",
+      "filteredTotal": 24578,
+      "missingSearch": 0,
+      "reverseSourceId": "6b1941a6108f0c731a6efeec",
+      "candidates": 25666,
+      "matchScore": 100,
+      "matchMs": 22969,
+      "queryPlan": {
+        "nReturned": 20,
+        "executionTimeMillis": 1,
+        "totalKeysExamined": 20,
+        "totalDocsExamined": 20,
+        "stages": [
+          "LIMIT",
+          "FETCH",
+          "IXSCAN"
+        ],
+        "indexes": [
+          "product_archive_market_v4"
+        ]
+      },
+      "providerRequests": 0,
+      "totalProbeMs": 47962
+    },
+    "weather": {
+      "date": "2026-12-09",
+      "statuses": [
+        200
+      ],
+      "first": {
+        "cacheHit": false,
+        "freshUntil": "2026-12-09T13:19:57.300Z"
+      },
+      "second": {
+        "cacheHit": true,
+        "freshUntil": "2026-12-09T13:19:57.300Z"
+      },
+      "source": {
+        "provider": "Open-Meteo",
+        "externalId": "4ab4e64b6ad58887f0128a66e012338e74d5b07f57c695ac206845e2d637d8e5",
+        "url": "https://api.open-meteo.com/v1/forecast?latitude=39.9334&longitude=32.8597&timezone=Europe%2FIstanbul&hourly=precipitation%2Crelative_humidity_2m%2Ctemperature_2m%2Cweather_code%2Cwind_speed_10m&start_date=2026-12-09&end_date=2026-12-09&temperature_unit=celsius&wind_speed_unit=kmh&precipitation_unit=mm",
+        "fetchedAt": "2026-12-09T12:19:57.300Z",
+        "mode": "live",
+        "rights": "allowed",
+        "license": "CC BY 4.0"
+      }
+    },
+    "after": {
+      "documents": 189217,
+      "collections": 32,
+      "dataSize": 259421070,
+      "storageSize": 68751360,
+      "indexSize": 39178240,
+      "freeBytes": 201400690
+    },
+    "domainIndexes": {
+      "users": [
+        "_id_",
+        "email_1"
+      ],
+      "sessions": [
+        "_id_",
+        "userId_1",
+        "tokenHash_1",
+        "expiresAt_1"
+      ],
+      "designs": [
+        "_id_",
+        "ownerId_1",
+        "ownerId_1_deletedAt_1_createdAt_-1"
+      ],
+      "revisions": [
+        "_id_",
+        "ownerId_1",
+        "designId_1_version_1"
+      ],
+      "looks": [
+        "_id_",
+        "ownerId_1"
+      ],
+      "collections": [
+        "_id_",
+        "ownerId_1",
+        "ownerId_1_lookIds_1"
+      ]
+    }
+  },
+  "postCursorOptimizationWithoutABO": {
+    "market": "GB",
+    "release": {
+      "products": 32800,
+      "brands": 2,
+      "categories": 22,
+      "fibers": 12,
+      "libraryFibers": 14,
+      "samples": 20
+    },
+    "thresholdsMet": false,
+    "p1": 20,
+    "lastPageRows": 6,
+    "brand": "h&m",
+    "filteredTotal": 24578,
+    "missingSearch": 0,
+    "reverseSourceId": "6b1941a6108f0c731a6efeec",
+    "candidates": 25666,
+    "matchScore": 100,
+    "matchMs": 11785,
+    "queryPlan": {
+      "nReturned": 20,
+      "executionTimeMillis": 1,
+      "totalKeysExamined": 20,
+      "totalDocsExamined": 20,
+      "stages": [
+        "LIMIT",
+        "FETCH",
+        "IXSCAN"
+      ],
+      "indexes": [
+        "product_archive_market_v4"
+      ]
+    },
+    "providerRequests": 0,
+    "totalProbeMs": 30077
+  },
+  "aboDryRun": {
+    "mode": "dry-run",
+    "before": {
+      "documents": 189217,
+      "collections": 32,
+      "logicalBytes": 298771342
+    },
+    "reference": {
+      "houses": 160,
+      "profiles": 1479,
+      "aliases": 420,
+      "nodes": 420,
+      "edges": 11270,
+      "graphSha256": "4cd05dd372af2d4c8ced571d1546160189ad5ac06250e41aab7f53500f46a662"
+    },
+    "abo": {
+      "received": 1,
+      "valid": 1,
+      "invalid": 0,
+      "inFileDuplicates": 0,
+      "existing": 0,
+      "duplicates": 0,
+      "releaseCandidates": 1,
+      "missingShell": 0,
+      "estimatedBytes": 1341,
+      "errors": [],
+      "preview": [
+        {
+          "externalId": "B07RHCD19X",
+          "brand": "the drop",
+          "market": "GB",
+          "name": "Patricia Long-sleeve Deep V-neck Second Skin Bodysuit",
+          "completeness": {
+            "shell": true,
+            "color": false,
+            "pattern": false,
+            "structure": false,
+            "price": false,
+            "use": false
+          }
+        }
+      ],
+      "dryRun": true,
+      "fileHash": "2037c39400cdab55faf89d287a30c4c128da297633f4d5ddd5e56a23f22c45b1"
+    }
+  },
+  "finalMasterRun": {
+    "mode": "apply",
+    "before": {
+      "documents": 189217,
+      "collections": 32,
+      "logicalBytes": 298771342
+    },
+    "reference": {
+      "houses": 160,
+      "profiles": 1479,
+      "aliases": 420,
+      "nodes": 420,
+      "edges": 11270,
+      "graphSha256": "4cd05dd372af2d4c8ced571d1546160189ad5ac06250e41aab7f53500f46a662"
+    },
+    "abo": {
+      "publication": {
+        "received": 1,
+        "valid": 1,
+        "invalid": 0,
+        "inFileDuplicates": 0,
+        "existing": 0,
+        "duplicates": 0,
+        "releaseCandidates": 1,
+        "missingShell": 0,
+        "estimatedBytes": 1341,
+        "errors": [],
+        "preview": [
+          {
+            "externalId": "B07RHCD19X",
+            "brand": "the drop",
+            "market": "GB",
+            "name": "Patricia Long-sleeve Deep V-neck Second Skin Bodysuit",
+            "completeness": {
+              "shell": true,
+              "color": false,
+              "pattern": false,
+              "structure": false,
+              "price": false,
+              "use": false
+            }
+          }
+        ],
+        "created": 1,
+        "updated": 0,
+        "unchanged": 0,
+        "fileHash": "2037c39400cdab55faf89d287a30c4c128da297633f4d5ddd5e56a23f22c45b1",
+        "jobId": "3102303f6dceec2ea0de2906319bf3660d147462cae555d7486f8bfee7c2e0c7",
+        "reused": false
+      },
+      "styleId": "023",
+      "actual": 1
+    },
+    "manifestInserted": 1,
+    "referenceInserted": 0,
+    "textiles": {
+      "filteredTotal": 1868,
+      "fibers": 14,
+      "curatedSamples": 20
+    },
+    "catalogue": {
+      "market": "GB",
+      "release": {
+        "products": 32801,
+        "brands": 3,
+        "categories": 23,
+        "fibers": 12,
+        "libraryFibers": 14,
+        "samples": 20
+      },
+      "thresholdsMet": true,
+      "p1": 20,
+      "lastPageRows": 7,
+      "brand": "the drop",
+      "filteredTotal": 1,
+      "missingSearch": 0,
+      "reverseSourceId": "6b194908108f0c731a6fd6c3",
+      "candidates": 25667,
+      "matchScore": 100,
+      "matchMs": 8491,
+      "queryPlan": {
+        "nReturned": 20,
+        "executionTimeMillis": 1,
+        "totalKeysExamined": 20,
+        "totalDocsExamined": 20,
+        "stages": [
+          "LIMIT",
+          "FETCH",
+          "IXSCAN"
+        ],
+        "indexes": [
+          "product_archive_market_v4"
+        ]
+      },
+      "providerRequests": 0,
+      "totalProbeMs": 24960
+    },
+    "after": {
+      "documents": 189221,
+      "collections": 32,
+      "dataSize": 259427542,
+      "storageSize": 69177344,
+      "indexSize": 39067648,
+      "freeBytes": 201504810
+    },
+    "domainIndexes": {
+      "users": [
+        "_id_",
+        "email_1"
+      ],
+      "sessions": [
+        "_id_",
+        "userId_1",
+        "tokenHash_1",
+        "expiresAt_1"
+      ],
+      "designs": [
+        "_id_",
+        "ownerId_1",
+        "ownerId_1_deletedAt_1_createdAt_-1"
+      ],
+      "revisions": [
+        "_id_",
+        "ownerId_1",
+        "designId_1_version_1"
+      ],
+      "looks": [
+        "_id_",
+        "ownerId_1"
+      ],
+      "collections": [
+        "_id_",
+        "ownerId_1",
+        "ownerId_1_lookIds_1"
+      ]
+    }
+  },
+  "idempotentMasterRun": {
+    "mode": "apply",
+    "before": {
+      "documents": 189221,
+      "collections": 32,
+      "logicalBytes": 298495190
+    },
+    "reference": {
+      "houses": 160,
+      "profiles": 1479,
+      "aliases": 420,
+      "nodes": 420,
+      "edges": 11270,
+      "graphSha256": "4cd05dd372af2d4c8ced571d1546160189ad5ac06250e41aab7f53500f46a662"
+    },
+    "abo": {
+      "publication": {
+        "received": 1,
+        "valid": 1,
+        "invalid": 0,
+        "inFileDuplicates": 0,
+        "existing": 0,
+        "duplicates": 0,
+        "releaseCandidates": 1,
+        "missingShell": 0,
+        "estimatedBytes": 1341,
+        "errors": [],
+        "preview": [
+          {
+            "externalId": "B07RHCD19X",
+            "brand": "the drop",
+            "market": "GB",
+            "name": "Patricia Long-sleeve Deep V-neck Second Skin Bodysuit",
+            "completeness": {
+              "shell": true,
+              "color": false,
+              "pattern": false,
+              "structure": false,
+              "price": false,
+              "use": false
+            }
+          }
+        ],
+        "created": 1,
+        "updated": 0,
+        "unchanged": 0,
+        "fileHash": "2037c39400cdab55faf89d287a30c4c128da297633f4d5ddd5e56a23f22c45b1",
+        "jobId": "3102303f6dceec2ea0de2906319bf3660d147462cae555d7486f8bfee7c2e0c7",
+        "reused": true
+      },
+      "styleId": "023",
+      "actual": 1
+    },
+    "manifestInserted": 0,
+    "referenceInserted": 0,
+    "textiles": {
+      "filteredTotal": 1868,
+      "fibers": 14,
+      "curatedSamples": 20
+    },
+    "catalogue": {
+      "market": "GB",
+      "release": {
+        "products": 32801,
+        "brands": 3,
+        "categories": 23,
+        "fibers": 12,
+        "libraryFibers": 14,
+        "samples": 20
+      },
+      "thresholdsMet": true,
+      "p1": 20,
+      "lastPageRows": 7,
+      "brand": "the drop",
+      "filteredTotal": 1,
+      "missingSearch": 0,
+      "reverseSourceId": "6b194908108f0c731a6fd6c3",
+      "candidates": 25667,
+      "matchScore": 100,
+      "matchMs": 8932,
+      "queryPlan": {
+        "nReturned": 20,
+        "executionTimeMillis": 1,
+        "totalKeysExamined": 20,
+        "totalDocsExamined": 20,
+        "stages": [
+          "LIMIT",
+          "FETCH",
+          "IXSCAN"
+        ],
+        "indexes": [
+          "product_archive_market_v4"
+        ]
+      },
+      "providerRequests": 0,
+      "totalProbeMs": 25452
+    },
+    "after": {
+      "documents": 189221,
+      "collections": 32,
+      "dataSize": 259427542,
+      "storageSize": 69177344,
+      "indexSize": 39067648,
+      "freeBytes": 201504810
+    },
+    "domainIndexes": {
+      "users": [
+        "_id_",
+        "email_1"
+      ],
+      "sessions": [
+        "_id_",
+        "userId_1",
+        "tokenHash_1",
+        "expiresAt_1"
+      ],
+      "designs": [
+        "_id_",
+        "ownerId_1",
+        "ownerId_1_deletedAt_1_createdAt_-1"
+      ],
+      "revisions": [
+        "_id_",
+        "ownerId_1",
+        "designId_1_version_1"
+      ],
+      "looks": [
+        "_id_",
+        "ownerId_1"
+      ],
+      "collections": [
+        "_id_",
+        "ownerId_1",
+        "ownerId_1_lookIds_1"
+      ]
+    }
+  },
+  "browserReadOnly": {
+    "market": "GB",
+    "brand": "The Drop",
+    "observedComposition": [
+      95,
+      5
+    ],
+    "reverseTransfer": true,
+    "writeRequestsAllowed": false,
+    "blocked": [],
+    "apiResponses": [
+      {
+        "path": "/api/v1/library",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/products?market=GB&page=1&scope=fashion&brand=The+Drop",
+        "status": 200
+      },
+      {
+        "path": "/api/v1/products/6b194908108f0c731a6fd6c3",
+        "status": 200
+      }
+    ]
+  },
+  "forensics": {
+    "manifest": "FORENSICS_TEST_MANIFEST.json",
+    "originalPhotographsWithLabels": 3
+  },
+  "isolatedTestResults": {
+    "unitAndIntegration": 23,
+    "contracts": 3,
+    "edge": 6,
+    "lint": "PASS",
+    "build": "PASS"
+  },
+  "negativeChecks": {
+    "invalidPublisherChecksum": "PASS",
+    "missingOrInvalidPercentage": "PASS"
+  },
+  "unresolved": [
+    "Full catalog p95 target",
+    "Owner module storage and live workflows",
+    "Reviewed integration and release"
+  ]
+}
