@@ -1,0 +1,62 @@
+openapi: 3.1.0
+info:
+  title: Waldorf Climate module (Berkan)
+  version: climate-api-v1
+  description: Module-scoped paths for merge into docs/api/openapi.yaml by Berra. Envelope `{ data, meta? }`; errors use components/responses/Error of the shared spec.
+servers: [{ url: /api/v1 }]
+paths:
+  /climate:
+    get:
+      security: []
+      summary: Single-day forecast (registered ClimateQuery contract)
+      parameters:
+        - { name: city, in: query, schema: { type: string, minLength: 1, maxLength: 120 } }
+        - { name: latitude, in: query, schema: { type: number, minimum: -90, maximum: 90 } }
+        - { name: longitude, in: query, schema: { type: number, minimum: -180, maximum: 180 } }
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+      responses: { '200': { description: forecast | disambiguation | unavailable }, '503': { description: FEATURE_UNAVAILABLE or WEATHER_* } }
+  /climate/policy:
+    get: { security: [], summary: Policy, fiber traits, category slots and need weights, responses: { '200': { description: OK } } }
+  /climate/status:
+    get: { summary: Port availability and limits, responses: { '200': { description: OK }, '401': { description: Unauthorized } } }
+  /climate/forecast:
+    get:
+      summary: Forecast range (≤ 16 days)
+      parameters:
+        - { name: city, in: query, schema: { type: string, minLength: 2, maxLength: 100 } }
+        - { name: latitude, in: query, schema: { type: number } }
+        - { name: longitude, in: query, schema: { type: number } }
+        - { name: timezone, in: query, schema: { type: string, description: IANA zone } }
+        - { name: startDate, in: query, required: true, schema: { type: string, format: date } }
+        - { name: endDate, in: query, schema: { type: string, format: date } }
+      responses: { '200': { description: OK }, '400': { description: INVALID_INPUT }, '429': { description: RATE_LIMIT }, '503': { description: WEATHER_UPSTREAM } }
+  /climate/compatibility:
+    post: { summary: Compare 1–6 fabrics for a forecast day or manual assumption, requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CompatibilityInput' } } } }, responses: { '200': { description: OK }, '404': { description: Design not owned }, '422': { description: FORECAST_OUT_OF_RANGE } } }
+  /climate/recommend:
+    post: { summary: Rank catalogue (DB-only) or wardrobe products, responses: { '200': { description: OK } } }
+  /climate/capsule:
+    post: { summary: Compute a Travel Capsule, responses: { '200': { description: OK }, '422': { description: LOCK_EXCLUDE_CONFLICT } } }
+  /climate/plans:
+    get: { summary: List owned plans, responses: { '200': { description: OK }, '503': { description: 'FEATURE_UNAVAILABLE / pending_contract_approval unless CLIMATE_PLAN_STORAGE=enabled (applies to all plan routes)' } } }
+    post: { summary: Create plan (server recomputes), responses: { '201': { description: Created } } }
+  /climate/plans/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, pattern: '^[0-9a-f]{24}$' } }]
+    get: { summary: Owned plan, responses: { '200': { description: OK }, '404': { description: Not found or not owned } } }
+    patch: { summary: Rename/edit/refresh as new revision, responses: { '200': { description: OK }, '409': { description: VERSION_CONFLICT } } }
+    delete: { summary: Soft delete (revisions kept), responses: { '204': { description: Deleted } } }
+  /climate/plans/{id}/revisions:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get: { summary: Immutable revision history, responses: { '200': { description: OK } } }
+  /climate/plans/{id}/restore:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post: { summary: Restore a revision as a new revision, responses: { '200': { description: OK }, '409': { description: VERSION_CONFLICT } } }
+components:
+  schemas:
+    CompatibilityInput:
+      type: object
+      additionalProperties: false
+      required: [context, fabrics]
+      properties:
+        context: { description: "{ kind: 'forecast', location, date } | { kind: 'manual', conditions }" }
+        fabrics: { type: array, minItems: 1, maxItems: 6 }
+        preferences: { type: object }
