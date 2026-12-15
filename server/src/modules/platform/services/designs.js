@@ -33,6 +33,19 @@ export async function getDesign(id, ctx) {
   return designDto(doc)
 }
 
+// The optional owner module registers these models on the shared connection.
+// Validate only new links. Historic revisions keep their original IDs after a deletion.
+async function verifyReferences(references, ownerId, session) {
+  if (!references?.length) return
+  const inspectionId = references.find(ref => ref.kind === 'inspection')?.id
+  for (const { kind, id } of references) {
+    const model = kind === 'inspection' ? mongoose.models.Inspection : mongoose.models.CutPlan
+    const filter = { _id: id, ownerId }
+    if (kind === 'cutPlan' && inspectionId) filter.inspectionId = inspectionId
+    if (!model || !await model.exists(filter).session(session)) throw notFound()
+  }
+}
+
 export function createDesign(input, ctx) {
   const ownerId = requireOwner(ctx)
   const payload = CreateDesign.parse(input)
@@ -44,6 +57,7 @@ export function createDesign(input, ctx) {
         throw new ApiError(409, 'CATALOG_ORIGIN_CHANGED', 'Reopen the catalog product to verify the shell evidence.')
       }
     }
+    await verifyReferences(payload.references, ownerId, session)
     const designId = new mongoose.Types.ObjectId()
     const snapshot = Snapshot.parse({ ...payload, favorite: payload.favorite ?? false })
     const [revision] = await RevisionModel.create([{ ownerId, designId, parentId: null, version: 1, snapshot }], { session })
@@ -60,7 +74,9 @@ async function revise(id, expectedVersion, ctx, getSnapshot) {
     const current = await DesignModel.findOne(filter).session(session).lean()
     if (!current) throw notFound()
     if (current.version !== expectedVersion) throw versionConflict()
-    const snapshot = Snapshot.parse(await getSnapshot(current, session))
+    const nextSnapshot = await getSnapshot(current, session)
+    if (current.references && !nextSnapshot.references) nextSnapshot.references = []
+    const snapshot = Snapshot.parse(nextSnapshot)
     const next = new mongoose.Types.ObjectId()
     const version = expectedVersion + 1
     const updated = await DesignModel.findOneAndUpdate({ ...filter, version: expectedVersion },
@@ -75,7 +91,11 @@ async function revise(id, expectedVersion, ctx, getSnapshot) {
 
 export function updateDesign(id, input, ctx) {
   const patch = UpdateDesign.parse(input)
-  return revise(id, patch.expectedVersion, ctx, current => {
+  return revise(id, patch.expectedVersion, ctx, async (current, session) => {
+    const references = patch.references ?? current.references
+    if (patch.references && !isDeepStrictEqual(references, current.references)) {
+      await verifyReferences(references, current.ownerId, session)
+    }
     const spec = patch.spec === undefined ? current.spec : parseSpec(current.kind, patch.spec)
     if (current.kind === 'fabric') {
       if (spec.catalogOrigin && !isDeepStrictEqual(spec.catalogOrigin, current.spec.catalogOrigin)) {
@@ -83,7 +103,8 @@ export function updateDesign(id, input, ctx) {
       }
       if (current.spec.catalogOrigin) spec.catalogOrigin = current.spec.catalogOrigin
     }
-    return { kind: current.kind, name: patch.name ?? current.name, favorite: patch.favorite ?? current.favorite, spec }
+    return { kind: current.kind, name: patch.name ?? current.name, favorite: patch.favorite ?? current.favorite,
+      spec, ...(references && { references }) }
   })
 }
 

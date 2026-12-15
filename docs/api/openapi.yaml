@@ -163,7 +163,7 @@ paths:
         - { name: maxPrice, in: query, schema: { type: number, minimum: 0 } }
         - { name: currency, in: query, schema: { type: string }, description: Required when maxPrice is present }
         - { name: excludeFibers, in: query, schema: { type: string }, description: Comma-separated canonical shell fiber IDs }
-        - { name: q, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string, maxLength: 1000 }, description: Product name up to 120 characters or exact HTTPS URL up to 1000 characters }
         - { name: page, in: query, schema: { type: integer, minimum: 1 } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
       responses:
@@ -188,13 +188,13 @@ paths:
   /matches/material:
     post:
       security: []
-      description: Scores verified shells of published MongoDB products. Optional page and limit provide ranked pagination and response meta. Optional productIds narrows scoring to 1–20 linked product IDs within the requested market and filters.
+      description: Scores verified shells of published MongoDB products. Omitting both page and limit returns up to 50 ranked results with the full candidate count. Explicit pagination includes response meta and defaults to 20 rows per page (maximum 100). Optional productIds narrows scoring to 1–20 linked product IDs within the requested market and filters.
       responses:
         '200': { description: Successful data envelope }
         default: { $ref: '#/components/responses/Error' }
   /catalog/import:
     post:
-      description: Administrator only. Submit verified local JSON for preview or import, or explicitly configured provider refresh. Dry runs never initiate provider calls.
+      description: Administrator only. The 3 MiB JSON parser runs after authentication and authorization. Submit verified local JSON for preview or import, or explicitly configured provider refresh. Dry runs never initiate provider calls.
       requestBody:
         required: true
         content:

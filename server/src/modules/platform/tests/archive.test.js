@@ -115,6 +115,40 @@ test('only licensed, unexpired catalog data is listed and import rejects missing
   await route('post', '/catalog/import', other).send({}).expect(503)
 })
 
+test('import authenticates and authorizes before parsing a large or malformed document', async () => {
+  const invalid = '{' + ' '.repeat(300000)
+  await http.post('/api/v1/catalog/import').type('json').send(invalid).expect(401)
+  await route('post', '/catalog/import').type('json').send(invalid).expect(403)
+  await UserModel.updateOne({ email: 'other@example.test' }, { role: 'admin' })
+  await route('post', '/catalog/import', other).type('json').send(invalid).expect(400)
+  await http.post('/api/v1/designs').type('json').send(invalid).expect(413)
+})
+
+test('anonymous matching limits the combined result and preserves the full count', async () => {
+  const product = productData()
+  await ProductModel.insertMany(Array.from({ length: 53 }, (_, index) => ({
+    ...product, market: 'DE', externalId: 'bounded-' + index,
+    source: { ...product.source, externalId: 'bounded-' + index },
+    ...(index < 45 && productEvidence('bounded-' + index)),
+  })))
+  const input = { spec: fabric, market: 'DE' }
+  const first = (await http.post('/api/v1/matches/material').send(input).expect(200)).body
+  expect(first.meta).toBeUndefined()
+  expect(first.data.totalCandidates).toBe(53)
+  expect(first.data.matches).toHaveLength(45)
+  expect(first.data.lowCoverage).toHaveLength(5)
+  const rest = (await http.post('/api/v1/matches/material').send({ ...input, page: 2, limit: 50 }).expect(200)).body
+  expect(rest.meta).toEqual({ total: 53, limit: 50, page: 2 })
+  expect(rest.data.lowCoverage).toHaveLength(3)
+  await http.get('/api/v1/products').query({ q: 'a'.repeat(121) }).expect(400)
+  await http.get('/api/v1/products').query({ q: 'https://example.test/' + 'a'.repeat(200) }).expect(200)
+})
+
+test('fabric designs reject unknown inspection references', async () => {
+  await route('post', '/designs').send({ name: 'Invalid link', kind: 'fabric', spec: fabric,
+    references: [{ kind: 'inspection', id: '0'.repeat(24) }] }).expect(404)
+})
+
 test('the real library seed is idempotent and does not fill unreported measurements', async () => {
   expect(await seedLibrary()).toEqual(await seedLibrary())
   expect((await getLibrary()).samples.every(sample => sample.measuredGsm === null)).toBe(true)

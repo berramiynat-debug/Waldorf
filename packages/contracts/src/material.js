@@ -23,6 +23,14 @@ export const Weave = z.strictObject({
 export const CatalogOrigin = z.strictObject({
   productId: Id, dataVersion: z.string().min(1).max(180), composition: Composition, source: Source,
 })
+// Derive the label from the immutable source vector, including on pre-existing revisions.
+export function hasModifiedComposition(spec) {
+  if (!spec.catalogOrigin) return false
+  const original = new Map(spec.catalogOrigin.composition.map(row => [row.fiberId, row.pct]))
+  return original.size !== spec.composition.length ||
+    spec.composition.some(row => original.get(row.fiberId) !== row.pct)
+}
+
 export const FabricSpec = z.strictObject({
   composition: Composition, structure: Structures, pattern: Pattern, weave: Weave,
   targetGsm: z.number().positive().nullable(), use: z.string().trim().min(1).max(100).nullable(),

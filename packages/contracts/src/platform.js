@@ -20,9 +20,13 @@ export const Spec = z.union([FabricSpec, FragranceSpec])
 export function parseSpec(kind, value) {
   return (kind === 'fabric' ? FabricSpec : FragranceSpec).parse(value)
 }
+const References = z.array(z.strictObject({
+  kind: z.enum(['inspection', 'cutPlan']), id: Id,
+})).max(2).refine(items => unique(items.map(item => item.kind)), 'Choose one record of each kind.')
+
 function byKind(fields) {
   return z.discriminatedUnion('kind', [
-    z.strictObject({ ...fields, kind: z.literal('fabric'), spec: FabricSpec }),
+    z.strictObject({ ...fields, kind: z.literal('fabric'), spec: FabricSpec, references: References.optional() }),
     z.strictObject({ ...fields, kind: z.literal('fragrance'), spec: FragranceSpec }),
   ])
 }
@@ -33,8 +37,8 @@ export const Revision = z.strictObject({
   ...Owned, designId: Id, parentId: Id.nullable(), snapshot: Snapshot, version: Version, createdAt: IsoDate,
 })
 export const UpdateDesign = z.strictObject({
-  expectedVersion: Version, name: Name.optional(), spec: Spec.optional(), favorite: z.boolean().optional(),
-}).refine(body => body.name !== undefined || body.spec !== undefined || body.favorite !== undefined,
+  expectedVersion: Version, references: References.optional(), name: Name.optional(), spec: Spec.optional(), favorite: z.boolean().optional(),
+}).refine(body => body.name !== undefined || body.spec !== undefined || body.favorite !== undefined || body.references !== undefined,
 { message: 'Supply a change.' })
 export const RestoreDesign = z.strictObject({ revisionId: Id, expectedVersion: Version })
 

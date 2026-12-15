@@ -5,6 +5,7 @@ import { ApiError, notFound } from '../../utils/http.js'
 import { ProductData, ProductModel, productKey, relatedProductRows, writeProducts } from '../../modules/discovery/models/product.js'
 import { allowedProductUrl, normalizeProduct, parseParts } from '../../modules/discovery/services/normalize.js'
 import { canonicalBrand, canonicalLookupKey, reviewedIdentity, validCanonicalIds } from '../../modules/discovery/services/identity.js'
+import { clearCatalogueFacets } from '../../modules/discovery/services/catalog.js'
 import { getLibrary, libraryAliases } from '../../modules/discovery/services/library.js'
 import { prepareCatalogProvider } from '../../modules/discovery/services/providers.js'
 import { CatalogueMetadata, ImportJob } from './models.js'
@@ -152,9 +153,11 @@ export async function importCatalog(body, ctx, { env = process.env, signal, file
     if (records.some(row => row.canonicalKey) && input.approval !== job.id) {
       throw problem('IMPORT_REVIEW_REQUIRED', 'Stage the exact file and publish it using its reviewed approval ID.')
     }
-    return runImport(job, ctx, claimed => finishImport(claimed, summary,
+    const result = await runImport(job, ctx, claimed => finishImport(claimed, summary,
       { rightsReference: policy.rights, attribution: policy.attribution, storage: policy.storage },
       session => writeProducts(records, session)), { staged: Boolean(input.approval) })
+    clearCatalogueFacets()
+    return result
   }
 
   const input = liveInput.parse(body)
@@ -170,7 +173,7 @@ export async function importCatalog(body, ctx, { env = process.env, signal, file
   if (await mongoose.connection.db.collection('catalogattempts').findOne({ _id: 'catalog:' + day }, { projection: { _id: 1 } })) {
     throw new ApiError(429, 'CATALOG_QUOTA', 'A legacy provider attempt already exists for this UTC day.')
   }
-  return runImport(job, ctx, async claimed => {
+  const result = await runImport(job, ctx, async claimed => {
     const output = await fetchProducts()
     if (!Array.isArray(output) || !output.length) throw new ApiError(503, 'CATALOG_EMPTY', 'The provider returned no catalog records.')
     const fetchedAt = new Date().toISOString()
@@ -184,6 +187,8 @@ export async function importCatalog(body, ctx, { env = process.env, signal, file
     return finishImport(claimed, summary, { rightsReference: policy.rights, attribution: policy.attribution, storage: policy.storage },
       session => writeProducts(normalized.records, session))
   }, { retry: false })
+  clearCatalogueFacets()
+  return result
 }
 
 export async function importHistory(input, ctx) {
@@ -196,6 +201,7 @@ export async function importHistory(input, ctx) {
 export async function withdrawProduct(id, ctx) {
   requireAdminContext(ctx)
   if (!(await ProductModel.updateOne({ _id: Id.parse(id) }, { $set: { status: 'withdrawn' } })).matchedCount) throw notFound()
+  clearCatalogueFacets()
 }
 
 export async function catalogueStatus(ctx, env = process.env) {

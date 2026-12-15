@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
-import { FabricSpec, FragranceSpec } from '@waldorf/contracts'
+import { useApiResource } from '../../../services/useApiResource.js'
+import { FabricSpec, FragranceSpec, hasModifiedComposition } from '@waldorf/contracts'
 import { Button, ErrorState, Field } from '../../../ui/index.jsx'
 
 const fields = ['top', 'heart', 'base']
@@ -10,8 +11,9 @@ const initial = kind => kind === 'fabric' ? {
 } : { top: [], heart: [], base: [], bottleStyle: 'classic', sources: [] }
 
 export function summarizeSpec(kind, spec) {
-  return kind === 'fabric' ? spec.composition.map(row => row.pct + '% ' + row.fiberId).join(', ')
-    : fields.flatMap(layer => spec[layer].map(note => note.noteId + ' (' + layer + ')')).join(', ')
+  if (kind === 'fragrance') return fields.flatMap(layer => spec[layer].map(note => note.noteId + ' (' + layer + ')')).join(', ')
+  const blend = spec.composition.map(row => row.pct + '% ' + row.fiberId).join(', ')
+  return hasModifiedComposition(spec) ? blend + ' · Modified from catalog' : blend
 }
 
 function FabricFields({ spec, change, fibers, id }) {
@@ -80,8 +82,45 @@ function FragranceFields({ spec, change, id }) {
   </>
 }
 
+function PassportLinks({ references, onChange }) {
+  const [open, setOpen] = useState(false)
+  const inspections = useApiResource(open ? '/inspections?limit=100' : null, { all: true })
+  const plans = useApiResource(open ? '/cut-plans?limit=100' : null, { all: true })
+  const selected = kind => references.find(item => item.kind === kind)?.id ?? ''
+  const inspectionId = selected('inspection')
+  const availablePlans = (plans.data ?? []).filter(plan => !inspectionId || plan.inspectionId === inspectionId)
+  function choose(kind, id) {
+    const next = references.filter(item => item.kind !== kind &&
+      (kind !== 'inspection' || !id || plans.data?.some(plan => plan.id === item.id && plan.inspectionId === id)))
+    if (id) next.push({ kind, id })
+    onChange(next)
+  }
+  const error = inspections.error ?? plans.error
+  return <details onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>Passport references ({references.length})</summary>
+    {error ? <ErrorState error={error} /> : <>
+      <Field label="Saved inspection" id="passport-inspection">
+        <select id="passport-inspection" disabled={!inspections.data || !plans.data}
+          value={inspectionId} onChange={event => choose('inspection', event.target.value)}>
+          <option value="">None</option>
+          {inspections.data?.map(item => <option key={item.id} value={item.id}>{item.rollId} · {item.id}</option>)}
+        </select>
+      </Field>
+      <Field label="Saved cut plan" id="passport-plan">
+        <select id="passport-plan" disabled={!plans.data} value={selected('cutPlan')}
+          onChange={event => choose('cutPlan', event.target.value)}>
+          <option value="">None</option>
+          {availablePlans.map(plan => <option key={plan.id} value={plan.id}>{plan.id} · {(plan.utilization * 100).toFixed(1)}%</option>)}
+        </select>
+      </Field>
+    </>}
+    {!!references.length && <Button variant="quiet" onClick={() => onChange([])}>Clear references</Button>}
+  </details>
+}
+
 export function DesignForm({ design, kind, draft, fibers, onSave, draftOnly = false }) {
   const id = useId()
+  const [references, setReferences] = useState(design?.references ?? [])
   const [name, setName] = useState(design?.name || '')
   const [spec, change] = useState(design?.spec ?? draft ?? initial(kind))
   const [status, setStatus] = useState({})
@@ -91,7 +130,9 @@ export function DesignForm({ design, kind, draft, fibers, onSave, draftOnly = fa
     try {
       const parsed = (kind === 'fabric' ? FabricSpec : FragranceSpec).safeParse(spec)
       if (!parsed.success) throw new Error(parsed.error.issues[0]?.message || 'Check the design fields.')
-      await onSave({ name, spec: parsed.data })
+      const payload = { name, spec: parsed.data }
+      if (kind === 'fabric' && (references.length || design?.references)) payload.references = references
+      await onSave(payload)
       setStatus({})
     } catch (error) { setStatus({ error }) }
   }
@@ -100,6 +141,8 @@ export function DesignForm({ design, kind, draft, fibers, onSave, draftOnly = fa
       <input id={id} value={name} required maxLength={120} onChange={e => setName(e.target.value)} />
     </Field>}
     {kind === 'fabric' ? <FabricFields {...{ id, spec, change, fibers }} /> : <FragranceFields {...{ id, spec, change }} />}
+    {kind === 'fabric' && hasModifiedComposition(spec) && <p role="status">Composition modified from the archived product.</p>}
+    {kind === 'fabric' && !draftOnly && <PassportLinks references={references} onChange={setReferences} />}
     {status.error && <ErrorState error={status.error} />}
     <Button type="submit" disabled={status.pending}>{status.pending ? 'Saving…' : draftOnly ? 'Use for matching' : 'Save design'}</Button>
   </form>

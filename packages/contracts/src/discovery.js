@@ -15,7 +15,8 @@ export const Product = z.strictObject({
 })
 const CatalogScope = z.enum(['fashion', 'home', 'all'])
 export const ProductQuery = PageQuery.extend({
-  market: Market.default('TR'), brand: Name.optional(), category: Name.optional(), q: z.string().trim().min(1).max(1000).optional(),
+  market: Market.default('TR'), brand: Name.optional(), category: Name.optional(), q: z.string().trim().min(1).max(1000)
+    .refine(value => value.length <= 120 || HttpsUrl.safeParse(value).success, 'Use up to 120 characters or an exact HTTPS URL.').optional(),
   scope: CatalogScope.optional(), colorHex: Hex.optional(),
   currency: Currency.optional(), maxPrice: z.coerce.number().nonnegative().optional(), pattern: PatternKind.optional(),
   excludeFibers: z.string().max(2430).transform(value => value.split(',')).pipe(z.array(Slug).max(30)).optional(),

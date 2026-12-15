@@ -26,7 +26,8 @@ export async function apiEnvelope(path, { method = 'GET', body, signal, token = 
   const headers = { accept: 'application/json' }
   if (token) headers.authorization = 'Bearer ' + token
   if (body !== undefined) headers['content-type'] = 'application/json'
-  const deadline = AbortSignal.timeout(15_000)
+  const importing = method.toUpperCase() === 'POST' && /^\/catalog\/import\/?(?:[?#]|$)/.test(path)
+  const deadline = AbortSignal.timeout(importing ? 120_000 : 15_000)
   const combined = signal ? AbortSignal.any([signal, deadline]) : deadline
   try {
     const response = await fetch(base + path, {

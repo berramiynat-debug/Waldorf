@@ -1,3 +1,6 @@
+import { hasModifiedComposition } from '@waldorf/contracts'
+import { api } from '../services/apiClient.js'
+
 let embeddedFont
 
 async function font() {
@@ -11,6 +14,22 @@ async function font() {
   }
   embeddedFont = btoa(binary)
   return embeddedFont
+}
+
+async function analysisLine({ kind, id }) {
+  const inspection = kind === 'inspection'
+  const label = inspection ? 'Inspection' : 'Cut plan'
+  try {
+    const item = await api((inspection ? '/inspections/' : '/cut-plans/') + id)
+    if (!inspection) return label + ' ' + id + ' · ' + (item.utilization * 100).toFixed(1) +
+      '% used · ' + item.unplaced.length + ' unplaced · ' + item.algorithmVersion
+    const score = item.result ? item.result.score100.toFixed(2) + ' points per 100 yd² · ' +
+      item.result.grade + ' · ' + item.profileVersion : 'Not scored'
+    return label + ' ' + id + ' · ' + item.rollId + ' · ' + score + ' · ' + item.updatedAt
+  } catch (error) {
+    if (![0, 404, 408, 429, 503].includes(error.status)) throw error
+    return label + ' ' + id + ' · Unavailable at export'
+  }
 }
 
 export async function downloadWaldorfPdf(title, entries) {
@@ -62,6 +81,7 @@ export async function downloadWaldorfPdf(title, entries) {
         const { productId, dataVersion, source, composition: observed } = spec.catalogOrigin
         line('Archived product ID ' + productId + ' · Source version ' + dataVersion)
         line('Verified source shell · ' + composition(observed))
+        if (hasModifiedComposition(spec)) line('Composition modified from the archived product.')
         line('Shell provenance · ' + source.provider + ' · ' + source.fetchedAt + ' · ' + source.license)
         if (source.url && !spec.sources.some(item => item.url === source.url)) line(source.url)
       }
@@ -96,7 +116,11 @@ export async function downloadWaldorfPdf(title, entries) {
         ' · Coverage: ' + (match.coverage * 100).toFixed(0) + '%')
       else line('Material DNA · Unavailable for this linked product')
     }
-    line('External inspection, cutting and climate analyses · Unavailable')
+    const references = entry.fabric?.snapshot.references ?? []
+    if (references.length) {
+      line('Linked analyses at export')
+      for (const result of await Promise.all(references.map(analysisLine))) line(result)
+    }
   }
   y += 4
   line('Garment displays are design simulations. Fit, drape, garment quality and fragrance performance are unverified.')

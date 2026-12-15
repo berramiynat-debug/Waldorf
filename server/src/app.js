@@ -8,7 +8,7 @@ import { capped } from './middleware/rates.js'
 import { apiError, ApiError, notFound, ok } from './utils/http.js'
 import platform from './modules/platform/index.js'
 import material from './modules/material/index.js'
-import discovery from './modules/discovery/index.js'
+import discovery, { catalogImport } from './modules/discovery/index.js'
 import scent from './modules/scent-ai/index.js'
 import forensics from './modules/forensics/index.js'
 import climate from './modules/climate/index.js'
@@ -45,7 +45,8 @@ export function createApp(settings = config()) {
     }
     next()
   })
-  app.use(['/api/v1/dorota', '/api/v1/catalog/import'], express.json({ limit: '3mb' }))
+  app.use('/api/v1', catalogImport)
+  app.use('/api/v1/dorota', express.json({ limit: '3mb' }))
   app.use('/api/v1', express.json({ limit: '256kb' }))
   app.get('/api/v1/health', async (_req, res) => {
     try {

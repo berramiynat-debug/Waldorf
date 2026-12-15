@@ -8,7 +8,8 @@ const options = { timestamps: true, versionKey: false }
 
 const design = new Schema({
   ownerId: owner(), kind: { type: String, enum: ['fabric', 'fragrance'], required: true },
-  name: { type: String, required: true }, spec: { type: Schema.Types.Mixed, required: true }, revisionId: ref('Revision'),
+  name: { type: String, required: true }, spec: { type: Schema.Types.Mixed, required: true },
+  references: { type: [Schema.Types.Mixed], default: undefined }, revisionId: ref('Revision'),
   version: { type: Number, required: true }, favorite: { type: Boolean, default: false }, deletedAt: { type: Date, default: null },
 }, options)
 design.index({ ownerId: 1, deletedAt: 1, createdAt: -1 })

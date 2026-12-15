@@ -7,6 +7,7 @@ const timed = doc => ({ ...owned(doc), updatedAt: doc.updatedAt.toISOString() })
 
 export const designDto = doc => Design.parse({
   ...timed(doc), kind: doc.kind, name: doc.name, spec: doc.spec,
+  ...(doc.references && { references: doc.references }),
   revisionId: id(doc.revisionId), version: doc.version, favorite: doc.favorite,
 })
 export const revisionDto = doc => Revision.parse({

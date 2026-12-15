@@ -93,12 +93,12 @@ async function scanRankings(query, filter, session, fiberIds) {
   const matches = []
   const lowCoverage = []
   const projection = { ...Object.fromEntries([...scoringFields, 'catalogKind', 'intendedUse'].map(field => [field, 1])),
-    verifiedShell: storedShellEvidence, ...(!session && { source: 1 }) }
+    verifiedShell: storedShellEvidence }
   const products = ProductModel.find(filter).select(projection).session(session).lean().cursor({ batchSize: 4000 })
   for await (const row of products) {
     const fields = Object.fromEntries(scoringFields.map(key => [key, row[key]]))
     const product = { ...MatchProduct.parse(fields), id: String(row._id),
-      source: archiveSource(row.source), catalogKind: row.catalogKind, verifiedShell: row.verifiedShell }
+      catalogKind: row.catalogKind, verifiedShell: row.verifiedShell }
     const shell = verifiedComposition(product, fiberIds)
     if (!passes(product, query, shell)) continue
     const rated = scoreMaterial(query.spec, product, query.weights, row.intendedUse ?? null, shell)
@@ -133,7 +133,7 @@ async function groupRankings(query, filter, session, fiberIds) {
 
 async function rankPage(query, rankings, session) {
   const { matches, lowCoverage, totalCandidates } = rankings
-  const limit = query.limit ?? 20
+  const limit = query.limit ?? (query.page === undefined ? 50 : 20)
   const offset = ((query.page ?? 1) - 1) * limit
   const first = matches.slice(offset, offset + limit)
   const second = lowCoverage.slice(Math.max(0, offset - matches.length), Math.max(0, offset + limit - matches.length))
@@ -167,7 +167,6 @@ export async function matchMaterial(input, _ctx) {
   if (query.filters.colorHex) filter.colorHex = query.filters.colorHex
   if (query.filters.scope === 'fashion') filter.catalogKind = { $nin: ['home', 'other'] }
   if (query.filters.scope === 'home') filter.catalogKind = 'home'
-  if (query.page === undefined && query.limit === undefined) return MatchResult.parse(await scanRankings(query, filter, null, fiberIds))
 
   // Use the same read snapshot for scoring and page provenance during concurrent catalogue changes.
   const session = await ProductModel.startSession({ snapshot: true })

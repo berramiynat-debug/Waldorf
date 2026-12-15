@@ -118,7 +118,8 @@ export default function Discovery() {
   const validCurrency = (!values.currency && !values.maxPrice) || /^[A-Z]{3}$/i.test(values.currency)
   const validPrice = !values.maxPrice || Number(values.maxPrice) >= 0
   const validColor = !colorHex || /^#[a-f0-9]{6}$/i.test(colorHex)
-  const validQuery = validMarket && validCurrency && validPrice && validColor
+  const validSearch = search.trim().length <= 120 || /^https:\/\//i.test(search.trim())
+  const validQuery = validMarket && validCurrency && validPrice && validColor && validSearch
   const matchFilters = {
     scope, brand: brand.trim() || undefined, category: category.trim() || undefined,
     maxPrice: values.maxPrice ? Number(values.maxPrice) : undefined, currency: values.currency || undefined,
@@ -153,7 +154,9 @@ export default function Discovery() {
             onChange={event => { setMarket(event.target.value.toUpperCase()); setPage(1) }} />
           <datalist id="catalog-markets">{markets.map(code => <option key={code} value={code} />)}</datalist>
         </Field>
-        <Field label="Search products or paste an indexed URL" id="catalog-query"><input type="search" id="catalog-query"
+        <Field label="Search products or paste an indexed URL" id="catalog-query"
+          error={validSearch ? undefined : 'Use up to 120 characters or an exact HTTPS URL.'}>
+          <input type="search" id="catalog-query" aria-invalid={!validSearch}
           value={search} maxLength={1000} onChange={e => { setSearch(e.target.value); transition(() => setPage(1)) }} /></Field>
         <Field label="Archive" id="catalog-scope"><select id="catalog-scope" value={scope}
           onChange={e => { setScope(e.target.value); setBrand(''); setCategory(''); setPage(1) }}>

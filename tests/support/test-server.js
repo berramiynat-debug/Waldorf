@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import mongoose from 'mongoose'
 import { createApp } from '../../server/src/app.js'
 import { connectDb } from '../../server/src/config/db.js'
@@ -28,6 +29,12 @@ await Promise.all([
     _id: ribId, sourceDoi: knittingDoi, compositionPercentages: [{ fiberId: 'cotton', pct: 100 }],
   }),
 ])
+// Load the owner fixture only into the disposable browser database.
+const profileFixture = new URL('../../server/src/modules/forensics/tests/profile.fixture.js', import.meta.url)
+if (existsSync(profileFixture)) {
+  const { IGNOU_PROFILE } = await import(profileFixture.href)
+  await mongoose.connection.db.collection('sourceManifests').insertOne({ inspectionProfile: IGNOU_PROFILE })
+}
 const listener = createApp().listen(3000, '127.0.0.1')
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.once(signal, () => listener.close(async () => {

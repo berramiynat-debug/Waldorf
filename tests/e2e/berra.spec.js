@@ -50,6 +50,7 @@ test('manual discovery and reverse drafts work without Fabric Studio', async ({ 
   await page.reload()
   const design = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Tersine Dokuma' }) })
   await expect(design).toContainText('60% cotton, 35% wool, 5% elastane')
+  await expect(design).toContainText('Modified from catalog')
   await expect(design.getByRole('link', { name: 'Open in studio' })).toHaveAttribute('href', /^\/fabric\?designId=[0-9a-f]{24}$/)
   const passport = page.waitForEvent('download')
   await design.getByRole('button', { name: 'Design passport' }).click()

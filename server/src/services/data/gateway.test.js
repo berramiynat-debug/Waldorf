@@ -83,7 +83,10 @@ test('rights gate, read-only preview and idempotent persistence across concurren
     const page = await matchMaterial({ spec: { ...fabric, use: 'formal' }, market: 'TR', page: 1, limit: 1 })
     expect(page.totalCandidates).toBe(match.totalCandidates)
     expect(page.matches).toEqual(match.matches.slice(0, 1))
+    const beforeWithdrawal = await readProducts({ market: 'TR' })
     await withdrawProduct(String(installed._id), admin)
+    const afterWithdrawal = await readProducts({ market: 'TR' })
+    expect(afterWithdrawal.meta.archiveTotal).toBe(beforeWithdrawal.meta.archiveTotal - 1)
     await expect(getProduct(String(installed._id))).rejects.toMatchObject({ status: 404 })
     expect(network).not.toHaveBeenCalled()
   } finally { network.mockRestore() }
@@ -197,6 +200,16 @@ test('release reconciliation counts only market records with verified shell evid
   expect((await getProductDetails(String(eligible._id))).meta.catalogOrigin).not.toBeNull()
   expect((await getProductDetails(String(zero._id))).meta.catalogOrigin).toBeNull()
   expect((await getProductDetails(String(blank._id))).meta.catalogOrigin).toBeNull()
+})
+
+test('searches within one archive reuse only the facet aggregation', async () => {
+  const aggregate = vi.spyOn(ProductModel, 'aggregate')
+  try {
+    await Promise.all(['cot', 'cott', 'cotton'].map(q => readProducts({ market: 'FR', scope: 'fashion', q })))
+    expect(aggregate).toHaveBeenCalledTimes(1)
+    await readProducts({ market: 'FR', scope: 'home' })
+    expect(aggregate).toHaveBeenCalledTimes(2)
+  } finally { aggregate.mockRestore() }
 })
 
 test('catalogue ranks every candidate beyond the old 5,000-row limit with providers offline', async () => {

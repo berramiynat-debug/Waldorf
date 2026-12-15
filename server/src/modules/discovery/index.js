@@ -1,4 +1,4 @@
-import { Router } from 'express'
+import { json, Router } from 'express'
 import { requireDatabase } from '../../config/db.js'
 import { capped } from '../../middleware/rates.js'
 import { requireAdmin, requireAuth } from '../../middleware/session.js'
@@ -30,7 +30,9 @@ router.post('/matches/material', capped(45), async (req, res) => {
     { page: page ?? 1, limit: limit ?? 20, total: result.totalCandidates }
   ok(res, result, 200, meta)
 })
-router.post('/catalog/import', requireAuth, requireAdmin, capped(3, 3600000), async (req, res) => {
+// Mounted before the default JSON parser so only admins can consume the larger body budget.
+export const catalogImport = Router()
+catalogImport.post('/catalog/import', requireAuth, requireAdmin, capped(3, 3600000), json({ limit: '3mb' }), async (req, res) => {
   const controller = new AbortController()
   const cancel = () => { if (!res.writableEnded) controller.abort() }
   res.once('close', cancel)
