@@ -104,14 +104,14 @@ export async function updateInspection(id, input, ctx) {
   if (!current) throw notFound()
   const merged = { ...inspectionDto(current), ...patch }
   const values = validateGeometry(InspectionInput.parse(Object.fromEntries(
-    Object.keys(InspectionInput.shape).map(key => [key, merged[key]]))))
+    Object.keys(InspectionInput.shape).filter(key => merged[key] !== undefined).map(key => [key, merged[key]]))))
   return rollWrite(filter.ownerId, [current.rollId, values.rollId], async session => {
     if (await CutPlanModel.exists({ inspectionId: filter._id, ownerId: filter.ownerId }).session(session)) {
       throw new ApiError(409, 'REFERENCED', 'Delete the cut plans of this inspection before changing it.')
     }
     await assertNoOverlap(filter.ownerId, values, session, filter._id)
-    // Any change invalidates the server-computed score.
-    const doc = await InspectionModel.findOneAndUpdate(filter, { $set: { ...values, profileVersion: null, result: null } },
+    // Any change invalidates the server-computed score and counts as a new revision.
+    const doc = await InspectionModel.findOneAndUpdate(filter, { $set: { ...values, profileVersion: null, result: null }, $inc: { revision: 1 } },
       { session, returnDocument: 'after' }).lean()
     if (!doc) throw notFound()
     return inspectionDto(doc)

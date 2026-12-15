@@ -15,6 +15,9 @@ const inspection = new Schema({
   // Geometry only: no image bytes or image URLs are ever stored.
   candidates: { type: [Schema.Types.Mixed], default: [] },
   confirmed: { type: [Schema.Types.Mixed], default: [] },
+  // Settings of the last scan and the number of saved edits (contract fields are optional).
+  detector: { type: Schema.Types.Mixed, default: undefined },
+  revision: { type: Number, default: 0 },
   profileVersion: { type: String, default: null },
   result: { type: Schema.Types.Mixed, default: null },
 }, options)

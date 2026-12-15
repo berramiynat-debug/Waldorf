@@ -36,9 +36,9 @@ progress { flex: 1 1 8rem; height: .8rem; accent-color: var(--park); }
 .lt-cut svg { width: 100%; max-height: 32rem; background: var(--park); border: 1px solid var(--border); }
 .lt-cut-fabric { fill: #A1AD98; stroke: #211C22; stroke-width: .3%; }
 .lt-cut-defect { fill: #681F35; opacity: .85; }
-.lt-cut-piece rect { fill: #BDA16E; stroke: #211C22; stroke-width: .25%; cursor: grab; }
+.lt-cut-piece rect, .lt-cut-piece polygon { fill: #BDA16E; stroke: #211C22; stroke-width: .25%; cursor: grab; }
 .lt-cut-piece text { fill: #211C22; pointer-events: none; font-family: "DM Sans", sans-serif; }
-.lt-cut-piece:focus-visible rect, .lt-cut-piece:hover rect { stroke: #F1E6D9; stroke-width: .6%; }
+.lt-cut-piece:is(:focus-visible, :hover) :is(rect, polygon) { stroke: #F1E6D9; stroke-width: .6%; }
 .lt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 64rem) {
   .lt-layout { grid-template-columns: minmax(0, 1fr); }

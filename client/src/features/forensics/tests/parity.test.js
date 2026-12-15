@@ -59,3 +59,16 @@ test('Ghost Cut metrics separate full-sheet and used-length utilization', () => 
     usedLength: { utilizationPct: 450_000 / 700_000 * 100, wastePct: 100 - 450_000 / 700_000 * 100 } })
   expect(client.cutMetrics({ positions: [] }, [], segment).usedLength).toEqual({ utilizationPct: 0, wastePct: 0 })
 })
+
+test('copies and outlines match the server', () => {
+  const list = [
+    { id: 'l', wMm: 400, hMm: 600, rotate90: true, grain: 'any', quantity: 3, polygonMm: [[0, 0], [400, 0], [400, 150], [150, 150], [150, 600], [0, 600]] },
+    { id: 't', wMm: 300, hMm: 300, rotate90: true, grain: 'crosswise', quantity: 2, polygonMm: [[0, 0], [300, 0], [0, 300]] },
+    ...pieces,
+  ]
+  const plan = client.planCut(inspection, { pieces: list, marginMm: 15 })
+  expect(plan).toEqual(serverCutting.planCut(inspection, { pieces: list, marginMm: 15 }))
+  expect(plan.positions.length + plan.unplaced.length).toBe(8)
+  const metrics = client.cutMetrics(plan, list, inspection.segment)
+  expect(metrics.fullSheet.utilizationPct).toBeCloseTo(100 * plan.utilization, 8)
+})

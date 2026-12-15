@@ -1,6 +1,6 @@
 // LOOMTRACE quality report PDF. Built in the browser with jsPDF; the photo never leaves the device.
 // Turkish glyphs need an embedded Unicode font: the shared licensed Noto Sans TTF served at /fonts (OFL, Platform-owned).
-import { cutMetrics, defectRows, pieceSize, STRIP_POLICY } from './geometry.js'
+import { cutMetrics, defectRows, pieceQuantity, pieceShape, STRIP_POLICY } from './geometry.js'
 
 const FONT_URL = '/fonts/NotoSans-Regular.ttf'
 let fontData
@@ -90,7 +90,12 @@ export async function buildQualityReport({ inspection, profile, operator, photo,
   line(`Segment: start ${fixed(segment.startMm, 1)} mm · width ${fixed(segment.widthMm, 1)} mm · length ${fixed(segment.lengthMm, 1)} mm`)
   line(`Ölçek / Scale: ${fixed(pixelsPerMm, 4)} px/mm · Image ${inspection.imageSize.w} × ${inspection.imageSize.h} px`)
   line('ROI: ' + rect(roi) + ' · Reference: ' + rect(reference) + ' · coordinates are original image pixels')
-  line('Result revision: inspection updated ' + inspection.updatedAt + (photoSha256 ? ' · source image SHA-256 ' + photoSha256 : ''))
+  line('Result revision: ' + (inspection.revision === undefined ? '' : inspection.revision + ' · ') + 'inspection updated ' + inspection.updatedAt + (photoSha256 ? ' · source image SHA-256 ' + photoSha256 : ''))
+
+  if (inspection.detector) {
+    const { algorithmVersion, threshold, minArea, analysisScale } = inspection.detector
+    line(`Tarama / Scan: ${algorithmVersion} · z > ${threshold} · minimum area ${minArea} px · analysis scale ${fixed(analysisScale, 3)}`)
+  }
 
   heading('Sonuç / Result')
   line(`Ham puan / raw points ${result.rawPoints} · Sınırlı / capped points ${result.cappedPoints}`)
@@ -121,7 +126,7 @@ export async function buildQualityReport({ inspection, profile, operator, photo,
     const metrics = cutMetrics(plan, pieces ?? plan.pieces, segment)
     line(`Full sheet: utilization ${fixed(metrics.fullSheet.utilizationPct, 1)}%, waste ${fixed(metrics.fullSheet.wastePct, 1)}% · used length ${fixed(metrics.usedLengthMm, 0)} mm: utilization ${fixed(metrics.usedLength.utilizationPct, 1)}%`)
     line(`${plan.algorithmVersion} · margin ${plan.marginMm} mm · ` +
-      `placed ${plan.positions.length}/${plan.pieces.length}` + (plan.unplaced.length ? ' · unplaced ' + plan.unplaced.join(', ') : ''))
+      `placed ${plan.positions.length}/${plan.pieces.reduce((sum, piece) => sum + pieceQuantity(piece), 0)}` + (plan.unplaced.length ? ' · unplaced ' + plan.unplaced.join(', ') : ''))
     const scale = Math.min(182 / segment.widthMm, 90 / segment.lengthMm)
     ensure(segment.lengthMm * scale + 4)
     pdf.setDrawColor('#211C22')
@@ -134,8 +139,14 @@ export async function buildQualityReport({ inspection, profile, operator, photo,
     pdf.setFillColor('#BDA16E')
     for (const position of plan.positions) {
       const piece = (pieces ?? plan.pieces).find(item => item.id === position.pieceId)
-      const size = pieceSize(piece, position.rotationDeg)
-      pdf.rect(14 + position.xMm * scale, y + position.yMm * scale, size.w * scale, size.h * scale, 'FD')
+      const shape = pieceShape(piece, position)
+      const left = 14 + shape.x * scale
+      const top = y + shape.y * scale
+      if (shape.points) {
+        const [start, ...rest] = shape.points
+        const steps = rest.map((point, index) => [0, 1].map(axis => (point[axis] - shape.points[index][axis]) * scale))
+        pdf.lines(steps, left + start[0] * scale, top + start[1] * scale, [1, 1], 'FD', true)
+      } else pdf.rect(left, top, shape.w * scale, shape.h * scale, 'FD')
     }
     y += segment.lengthMm * scale + 4
     line('Greedy first-fit layout from the same input; not optimal nesting and no savings guarantee.')
@@ -164,7 +175,8 @@ export function cutPlanSvg({ widthMm, lengthMm, blocked, boxes, title }) {
   const shapes = [
     `<rect x="0" y="0" width="${widthMm}" height="${lengthMm}" fill="#A1AD98" stroke="#211C22" stroke-width="2"/>`,
     ...blocked.map(box => `<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" fill="#681F35" opacity=".8"/>`),
-    ...boxes.map(box => `<g><rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" fill="#BDA16E" stroke="#211C22" stroke-width="2"/>` +
+    ...boxes.map(box => '<g>' + (box.points ? `<polygon points="${box.points.map(([x, y]) => (box.x + x) + ',' + (box.y + y)).join(' ')}"` : `<rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}"`) +
+      ' fill="#BDA16E" stroke="#211C22" stroke-width="2"/>' +
       `<text x="${box.x + 6}" y="${box.y + 24}" font-size="20">${escape(box.id)}</text></g>`),
   ]
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${widthMm} ${lengthMm}" width="${widthMm}mm" height="${lengthMm}mm">` +

@@ -1,6 +1,7 @@
 import mongoose from 'mongoose'
 import request from 'supertest'
 import { afterAll, beforeAll, expect, test } from 'vitest'
+import { CutPlanInput, InspectionInput } from '@waldorf/contracts'
 import { createApp } from '../../../app.js'
 import { connectDb } from '../../../config/db.js'
 import { SessionModel, UserModel } from '../../platform/models/auth.js'
@@ -109,7 +110,7 @@ test('cut plans are recomputed by the server and protect their inspection', asyn
   await route('post', '/cut-plans', other).send({ inspectionId, pieces, marginMm: 10 }).expect(404)
   await route('post', '/cut-plans').send({ inspectionId, pieces, marginMm: 10, positions: [] }).expect(400)
   const plan = (await route('post', '/cut-plans').send({ inspectionId, pieces, marginMm: 10 }).expect(201)).body.data
-  expect(plan).toMatchObject({ inspectionId, unplaced: ['too-wide'], algorithmVersion: 'ghost-cut-first-fit-v1' })
+  expect(plan).toMatchObject({ inspectionId, unplaced: ['too-wide'], algorithmVersion: 'ghost-cut-first-fit-v2' })
   expect(plan.positions[0]).toMatchObject({ pieceId: 'front', rotationDeg: 0 })
   expect((await route('get', '/cut-plans').expect(200)).body.data.map(item => item.id)).toContain(plan.id)
   await route('get', '/cut-plans/' + plan.id, other).expect(404)
@@ -119,4 +120,30 @@ test('cut plans are recomputed by the server and protect their inspection', asyn
   await route('delete', '/inspections/' + inspectionId).expect(204)
   const { id: loose } = (await route('post', '/inspections').send(inspection({ rollId: 'TEST-ROLL-7', pixelsPerMm: null })).expect(201)).body.data
   expect((await route('post', '/cut-plans').send({ inspectionId: loose, pieces, marginMm: 0 }).expect(422)).body.error.code).toBe('UNCALIBRATED')
+})
+
+// These contract fields arrive with the Platform branch; the cases run wherever the shared schema has them.
+test.runIf('detector' in InspectionInput.shape)('scan settings and edit revisions are stored', async () => {
+  const detector = { algorithmVersion: 'loomtrace-robust-z-v1', threshold: 4, minArea: 20, analysisScale: 0.5 }
+  const made = (await route('post', '/inspections').send(inspection({ rollId: 'TEST-ROLL-D1', detector })).expect(201)).body.data
+  expect(made).toMatchObject({ detector, revision: 0 })
+  const edited = (await route('patch', '/inspections/' + made.id).send({ rollId: 'TEST-ROLL-D2' }).expect(200)).body.data
+  expect(edited).toMatchObject({ rollId: 'TEST-ROLL-D2', detector, revision: 1 })
+  const scored = (await route('post', '/inspections/' + made.id + '/score').send({ profileVersion: 'four-point-ignou-v1' }).expect(200)).body.data
+  expect(scored).toMatchObject({ detector, revision: 1 })
+  await route('post', '/inspections').send(inspection({ rollId: 'TEST-ROLL-D3', detector: { ...detector, threshold: 0 } })).expect(400)
+  const plain = (await route('post', '/inspections').send(inspection({ rollId: 'TEST-ROLL-D4' })).expect(201)).body.data
+  expect(plain).not.toHaveProperty('detector')
+})
+
+test.runIf('quantity' in CutPlanInput.shape.pieces.element.shape)('quantities and outlines are planned by the server', async () => {
+  const { id: inspectionId } = (await route('post', '/inspections').send(inspection({ rollId: 'TEST-ROLL-Q1' })).expect(201)).body.data
+  const piece = { id: 'sleeve', wMm: 300, hMm: 400, rotate90: false, grain: 'any', quantity: 3, polygonMm: [[0, 0], [300, 0], [0, 400]] }
+  const send = pieces => route('post', '/cut-plans').send({ inspectionId, marginMm: 5, pieces })
+  const plan = (await send([piece]).expect(201)).body.data
+  expect(plan.positions.map(item => item.pieceId)).toEqual(['sleeve', 'sleeve', 'sleeve'])
+  expect(plan.utilization).toBeCloseTo(3 * 60_000 / 2e6, 10)
+  expect((await route('get', '/cut-plans/' + plan.id).expect(200)).body.data.pieces).toEqual([piece])
+  const refused = await send([{ ...piece, polygonMm: [[0, 0], [900, 0], [0, 900]] }]).expect(422)
+  expect(refused.body.error.code).toBe('INVALID_POLYGON')
 })

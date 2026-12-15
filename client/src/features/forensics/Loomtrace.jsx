@@ -10,6 +10,7 @@ import QualityTable from './QualityTable.jsx'
 import { useScan } from './useScan.js'
 import { calibratePixelsPerMm, checkPerspective, DEFAULT_PROFILE_ID, DEFECT_TYPES, reviewComplete, segmentCoverage } from './lib/geometry.js'
 import { downloadQualityReport } from './lib/report.js'
+import { detectorSettings, STORES_DETECTOR } from './lib/support.js'
 import { MAX_FLATTEN_RADIUS } from './lib/detect.js'
 import './forensics.css'
 
@@ -107,6 +108,7 @@ export default function Loomtrace() {
   // Optional capture aids (off by default): shading correction radius and opponent colour channels.
   const [flattenRadius, setFlattenRadius] = useState(0)
   const [chroma, setChroma] = useState(false)
+  const [detector, setDetector] = useState(null) // settings of the last scan, stored with the inspection
   const [layer, setLayer] = useState('boxes')
   const [zoom, setZoom] = useState(1)
   const [candidates, setCandidates] = useState([])
@@ -130,7 +132,7 @@ export default function Loomtrace() {
     rollId: segment.rollId.trim(), imageSize, roi: regions.roi, reference: regions.reference,
     pixelsPerMm: calibration.pixelsPerMm, segment: { widthMm: num(segment.widthMm), lengthMm: num(segment.lengthMm), startMm: num(segment.startMm) },
     candidates: candidates.map(({ id: cid, boxPx, areaPx, typeHint, deviation }) => ({ id: cid, boxPx, areaPx, typeHint, deviation })),
-    confirmed,
+    confirmed, ...(detector && STORES_DETECTOR && { detector }),
   } : null
   const savedInput = saved && Object.fromEntries(Object.keys(input ?? {}).map(key => [key, saved[key]]))
   const dirty = !saved || JSON.stringify(savedInput) !== JSON.stringify(input)
@@ -144,6 +146,7 @@ export default function Loomtrace() {
 
   function resetAnalysis() {
     scan.reset()
+    setDetector(null)
     setCandidates([])
     setDecisions({})
     setSelected(new Set())
@@ -234,6 +237,7 @@ export default function Loomtrace() {
     const result = await scan.run({ rgba, width: canvas.width, height: canvas.height, roi: roi.preview, reference: reference.preview,
       threshold, minArea, scaleX, scaleY, flattenRadius, chroma })
     if (!result) return
+    setDetector(detectorSettings({ threshold, minArea, scaleX, scaleY, flattenRadius, chroma }))
     // Manual boxes survive a re-scan; detector candidates are replaced.
     setCandidates(value => [...value.filter(item => item.id.startsWith('manual-')), ...result.candidates.map(
       ({ id: cid, boxPx, areaPx, typeHint, deviation }) => ({ id: cid, boxPx, areaPx, typeHint, deviation }))])
@@ -348,6 +352,7 @@ export default function Loomtrace() {
 
   function open(item) {
     setSaved(item)
+    setDetector(item.detector ?? null)
     setImageSize(item.imageSize)
     setRegions({ roi: item.roi, reference: item.reference })
     setCandidates(item.candidates)
@@ -373,8 +378,8 @@ export default function Loomtrace() {
   const canScore = user && saved && !dirty && !busy && !pending
 
   return <PageShell room="sage" className="lt-room">
-    <RoomHeader title="Loomtrace" description="Rule-based textile inspection: a sound reference, robust pixel statistics, operator decisions,
-      a calibrated four-point demo score and a defect-aware cut plan. No AI diagnosis and no certification." />
+    <RoomHeader title="Forensics" description="Loomtrace. Rule-based textile inspection: a sound reference, robust pixel statistics, operator decisions,
+      a calibrated educational four-point score and a defect-aware cut plan. No AI diagnosis and no certification." />
     <div className="lt-layout">
       <Panel aria-labelledby={id + 'capture'}>
         <div className="section-heading"><h2 id={id + 'capture'}>1 · Controlled capture</h2>
