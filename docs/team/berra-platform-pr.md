@@ -10,9 +10,9 @@ Fashion Discovery includes its own verified-fiber editor and can send a Reverse 
 
 ## Verification before review
 
-Code `81cd9e429fd326f84f99d85c1cf22ade7a623035` passed the ownership check, ESLint, the production build, 26 unit and replica-set integration tests, 3 contract tests and 8 Edge scenarios. The production and full npm audits reported zero vulnerabilities. The acceptance report now uses the same archived shell evidence and positive, known fiber percentages as matching and Reverse Alchemy. [Atlas reconciliation](../evidence/atlas-read-only-2026-12-13.json)
+Code `58367bf950ca4279d662f7e7bebefb3c0eb768ae` passed ownership checks, ESLint, the production build, 31 unit and integration tests and five contract tests. Eight standalone Edge scenarios passed and one required the Forensics module. See the [15 December results](../evidence/catalogue-release.md) for commands, the separate integrated Loomtrace and PDF check, and the outstanding Forensics heading.
 
-The Atlas connector could read the published catalogue. Atlas rejected the workstation application's configured connection at authentication (code 8000). Repeat the provider-off API and browser smoke with an authorized application connection before accepting the PR. Deployed p95 is part of release verification.
+Review the bounded Material DNA response, catalogue facet cache, import authorization and timeout, composition changes, owner-scoped inspection and cut-plan links, and offline OCR files. The exact ranking still evaluates the filtered candidate set. Measure deployed p95 before release. Atlas rejected the local application connection with code 8000. Repeat the provider-off smoke with a valid backend connection before PR acceptance.
 
 ## Review
 

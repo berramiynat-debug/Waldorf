@@ -2,9 +2,11 @@
 
 ## Current pre-integration status
 
-13 December 2026 · `feat/berra-platform` · target `dev/integration`
+15 December 2026 · `feat/berra-platform` · target `dev/integration`
 
-The common foundation was published on 12 December. The current Platform code passed 26 unit and integration tests, three contract tests and eight Edge scenarios. The production catalogue data thresholds and licensed fragrance version were reverified through the Atlas connector. Team review and direct provider-off application smoke remain open. [Current acceptance evidence](evidence/catalogue-release.md) · [Platform PR scope](team/berra-platform-pr.md)
+Platform revision `58367bf950ca4279d662f7e7bebefb3c0eb768ae` passed ESLint, production build, 31 unit and integration tests in seven files and five contract tests. Eight standalone Edge scenarios passed and one required the Forensics module. The combined Loomtrace scenario also passed with the Material and Forensics branches present. The combined room title check still requires the Forensics owner's correction. Human review and the authenticated provider-off Atlas smoke remain open. [Current test results and release gates](evidence/catalogue-release.md) · [Platform PR scope](team/berra-platform-pr.md)
+
+The remaining sections preserve the 9 December draft results. They predate publication of the shared foundation and subsequent changes to the test suite.
 
 ## 9 December verification snapshot
 
@@ -29,7 +31,7 @@ The common foundation was published on 12 December. The current Platform code pa
 
 The read-only Atlas check verified 32,801 canonical styles from 39,667 eligible market rows, three brands, 23 categories and 12 fibers. The pinned fragrance release has 1,479 perfumes, 420 notes and 160 publisher houses. The active library has 14 attributed fibers and 20 traceable samples. The archived fashion records leave color, price and structure unknown. The Zara research data remains outside the public catalogue. There were zero Atlas writes in this verification. [Exact queries](evidence/atlas-read-only-2026-12-09.json) · [Source manifest](database/SOURCE_MANIFEST.json)
 
-## Verification
+## Historical verification on 9 December
 
 | Command | Result |
 | --- | --- |

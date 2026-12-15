@@ -2,6 +2,25 @@
 
 The 2026-12-13 reconciliation verified **32,801 eligible products across three brands**, 23 categories, 12 fashion fibers, 14 attributed library fibers and 20 traceable samples. Overall production acceptance still has open latency, owner module and reviewed integration gates. [Current read-only receipt](atlas-read-only-2026-12-13.json)
 
+## Platform verification on 2026-12-15
+
+Platform code `58367bf950ca4279d662f7e7bebefb3c0eb768ae` includes integration base `e87cb51c91c4a6dee922d55b48842d05bc49ce9d`. Local runs used Windows, Node 24.16, an isolated MongoDB 8.0.12 replica set (`MONGOMS_SYSTEM_BINARY` pointing to the local test binary and `MONGOMS_RUNTIME_DOWNLOAD=false`) and `PLAYWRIGHT_CHANNEL=msedge`. CI uses the Node version in `.nvmrc` and Chromium.
+
+| Command | Observed result |
+| --- | --- |
+| `GITHUB_HEAD_REF=feat/berra-platform DIFF_BASE_SHA=e87cb51c91c4a6dee922d55b48842d05bc49ce9d node scripts/check-ownership.js` | Passed against the integration base. |
+| `npm.cmd run check` | ESLint and production build passed. 31 unit and integration tests in seven files and five contract tests in one file passed. Local disk pressure required a temporary test-only MongoDB disk threshold override. The final weave fixture was linted again with `node node_modules/eslint/bin/eslint.js tests/e2e/loomtrace.spec.js`. |
+| `npm.cmd run test:e2e -- --timeout 75000 --trace off --output test-results/platform-final` | Eight passed. The standalone run skipped the Loomtrace scenario because Forensics is absent. A first attempt timed out during Vite startup. Both test servers now have a 120-second startup allowance. |
+| `node node_modules/@playwright/test/cli.js test --config preview.config.js tests/e2e/loomtrace.spec.js --trace off --output test-results/loomtrace-final` | One integrated Edge scenario passed. A synthetic woven swatch produced a defect candidate. The test approved it, saved and scored the inspection, reopened it, planned a cut and exported a linked fabric passport. |
+
+The integrated preview was a temporary copy with Material `0c006867eba021bc4aa76175085aa1b7dc4ce865` and Forensics `9a09a3ac753fbe2b0d94d0b7d429b89d64a0fdd4` overlaid on Platform. It served `node node_modules/vite/bin/vite.js build client` output and the isolated test API together at `http://127.0.0.1:3000` using a temporary Playwright config. Seven scenarios passed in the initial combined run. The room test expected the Forensics H1 and received Loomtrace. The new scanner scenario initially used a flat swatch that the detector rejected and passed separately after adding texture. No shared heading assertion was removed. The Forensics owner needs to correct the heading before the combined suite can pass.
+
+PDF text extraction verified the Turkish design name, roll `E2E-ROLL-1`, score, cut utilization and unplaced count. The Reverse Alchemy PDF showed both compositions and the modification notice. These synthetic results do not measure real-photo accuracy.
+
+Earlier totals describe separate revisions. The [clean install log](rev04/clean-check.txt) covers 22 tests at `9d2ab5a`, the [9 December draft](../BERRA_COMPLETION_REPORT.md) records 24, and the 13 December run below covers 26 at `81cd9e4`. The current count is 31 plus five contract tests.
+
+The read-only application connection probe (`node --env-file=<private-project-env> --input-type=module -`, automatic index and collection creation disabled) failed at Atlas authentication with code 8000. No Atlas writes or paid provider requests were made. The last successful catalogue reconciliation remains dated 13 December. Provider-off Atlas smoke, deployed latency, live free-tier provider validation, required human reviews and ordered module integration remain open.
+
 ## Pre-integration verification on 2026-12-13
 
 Atlas connector queries replayed the published eligibility, fragrance and import-job checks against the `waldorf` database. The active CC BY 4.0 Scento version reconciled 1,479 perfumes, 420 notes and 160 publisher houses. The measured textile archive contained 12,563 samples, with 10,224 source-linked compositions. The reviewed The Drop record still reported 95% modal and 5% elastane with consistent source identifiers. The GB listing used `product_archive_market_v4` and returned 20 rows after examining 20 documents. The Atlas database received zero writes. [Queries and results](atlas-read-only-2026-12-13.json)
