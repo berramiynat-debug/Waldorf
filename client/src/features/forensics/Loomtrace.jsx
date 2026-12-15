@@ -406,14 +406,14 @@ export default function Loomtrace() {
         </>}
       </Panel>
 
-      <div className="lt-stage-wrap">
+      <div className="lt-stage-wrap"><div className="lt-stage-sticky">
         {photo ? <ImageStage photo={photo} regions={regions} rulers={rulers} boxes={boxes} selected={selected} result={scan.result} layer={layer}
           zoom={zoom} mode={mode} scan={scan} onDraw={onDraw} onPick={toggle} />
           : <EmptyState className="lt-placeholder">{saved ? `Load the original ${saved.imageSize.w} × ${saved.imageSize.h} px photo to view overlays.`
             : 'Load a fabric photo. It is processed in this browser and is not uploaded.'}</EmptyState>}
         <p className="lt-legend"><span className="lt-key lt-key-roi" /> region <span className="lt-key lt-key-ref" /> reference
           <span className="lt-key lt-key-pending" /> pending <span className="lt-key lt-key-ok" /> approved <span className="lt-key lt-key-no" /> rejected</p>
-      </div>
+      </div></div>
 
       {regions.roi && <Panel aria-labelledby={id + 'regions'}>
         <h2 id={id + 'regions'}>2 · Regions and calibration</h2>

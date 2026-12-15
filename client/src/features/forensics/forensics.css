@@ -1,7 +1,9 @@
 /* Loomtrace room: Park Avenue sage tokens, IBM Plex Mono for measurements. No white surfaces. */
 .lt-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 1rem; align-items: start; }
 .lt-wide { grid-column: 1 / -1; }
-.lt-stage-wrap { grid-row: span 3; display: grid; gap: .5rem; position: sticky; top: 4.75rem; }
+/* The wrapper fills its grid rows, so the sticky photo stops there and never covers the full-width panels below. */
+.lt-stage-wrap { grid-row: span 3; align-self: stretch; min-width: 0; }
+.lt-stage-sticky { display: grid; gap: .5rem; position: sticky; top: 4.75rem; }
 .lt-stage { overflow: auto; max-height: 75vh; border: 1px solid var(--border); background: var(--park); border-radius: .375rem; }
 .lt-stage canvas { display: block; width: calc(100% * var(--lt-zoom, 1)); height: auto; touch-action: none; cursor: crosshair; image-rendering: pixelated; }
 .lt-placeholder { min-height: 16rem; display: grid; place-items: center; border: 1px dashed var(--border); border-radius: .375rem; padding: 1rem; text-align: center; }
@@ -42,7 +44,8 @@ progress { flex: 1 1 8rem; height: .8rem; accent-color: var(--park); }
 .lt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 64rem) {
   .lt-layout { grid-template-columns: minmax(0, 1fr); }
-  .lt-stage-wrap { position: static; grid-row: auto; }
+  .lt-stage-wrap { grid-row: auto; }
+  .lt-stage-sticky { position: static; }
 }
 @media (max-width: 30rem) {
   .lt-grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
