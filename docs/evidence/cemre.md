@@ -28,7 +28,9 @@ Owner scope C0-C7. Foundation `baseline-v1` and `dev/integration` were verified 
 | --- | --- |
 | Published baseline of PR #1, commit `0c00686` | [Waldorf CI](https://github.com/berramiynat-debug/Waldorf/actions/runs/48970640342) passed ownership, dependency audit, `npm run check` and `npm run test:e2e`. |
 | Combined snapshot from Çağlar's team review, 2026-12-13 | The reviewer reported 106 tests plus lint/build/contracts passing, and 7 of 8 repository browser tests passing in Edge. The remaining check concerned the Forensics page heading. These are results for the reviewed snapshot. |
-| Local review fixes, 2026-12-14 | 13 dependency-free tests passed. The local offline dependency install was blocked by a filesystem permission error. |
+| Local review fixes, verified against combined Platform and Vision code | 13 dependency-free tests and 18 Material Studio Vitest tests passed. The combined snapshot passed `npm run lint` and `npm run build` with Vite 6.4.6. |
+| Local combined `npm run check` | 88 tests passed. Four MongoDB-backed suites could not set up, leaving 24 tests skipped. The local test environment lacked a MongoDB executable. |
+| Local contracts and browser attempts | Three shared contract cases passed. The three HTTP contract cases could not connect to loopback. Playwright could not start its MongoDB fixture server. |
 | Material Studio regression coverage | Unit tests cover workspace transfers, cache validation and provenance. The owner browser suite covers Mirror → Fabric Lab and invalid-cache recovery. Run it after combining Platform and Vision using `npx playwright test --config client/src/features/material/tests/playwright.config.js`. |
 | Live catalogue | Pending an authorized read-only smoke check. Local and CI test suites use disposable fixtures. |
 
