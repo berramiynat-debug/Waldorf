@@ -97,4 +97,4 @@ v2 gives the same layout as v1 for single rectangles.
 ## Incoming / outgoing dependencies
 
 - In: Berra Foundation (auth, `api()`, `ok`, `ApiError`, rate limits, Mongoose connection), Berra `sourceManifests.inspectionProfile`, Berra `/fonts/NotoSans-Regular.ttf` (PDF; on `feat/berra-platform`), shared UI kit.
-- Out: inspection/cut-plan DTOs and services for Berra Passport/Wardrobe (linked through `references` on `feat/berra-platform`) and Deniz's Dorota registry (pending). Vision hand-offs to Cemre: see `vision.md`.
+- Out: inspection/cut-plan DTOs and services for Berra Passport/Wardrobe (linked through `references` on `feat/berra-platform`) and Deniz's Dorota registry (`getOwnedInspection`, `getOwnedCuttingPlan` from `fb992a8`). Vision hand-offs to Cemre: see `vision.md`.

@@ -2,15 +2,15 @@
 
 Spec §5 `docs/CAGLAR_COMPLETION_REPORT.md`; kept here because CI ownership allows only my paths (see `docs/team/requests/caglar.md`).
 
-Last updated 2026-12-15 (UTC run times below). Branch `feat/caglar-forensics-vision`, base `dev/integration` = Foundation `e87cb51c91c4a6dee922d55b48842d05bc49ce9d`. Windows 11, Node 24 (engine warning; repo targets 22). Binding inputs: `WALDORF_6_Master_Technical_Spec.md` (SHA-256 `04dc04d0…281b`, verified), `WALDORF_CAGLAR_Technical_Spec.md`, Rev.04 plan, WALDORF 6.0 proposal.
+Last updated 2026-12-18 (UTC run times below). Branch `feat/caglar-forensics-vision`, base `dev/integration` = Foundation `e87cb51c91c4a6dee922d55b48842d05bc49ce9d`. Windows 11, Node 24 (engine warning; repo targets 22). Binding inputs: `WALDORF_6_Master_Technical_Spec.md` (SHA-256 `04dc04d0…281b`, verified), `WALDORF_CAGLAR_Technical_Spec.md`, Rev.04 plan, WALDORF 6.0 proposal.
 
 ## Status lines
 
-- `OWNER_SCOPE_STATUS=PARTIAL` — all owned features work and are tested, including real local OCR and a Playwright run; what Çağlar needed from Platform (OCR files, PDF font, contract fields, Passport link, E2E spec) is ready on `feat/berra-platform` and works in the trial merge. Open: merges, the Dorota proposal shape, the Fabric Lab draft issue below and a weak real-photo detector result (K-T07 below).
+- `OWNER_SCOPE_STATUS=PARTIAL` — all owned features work and are tested, including real local OCR and a Playwright run; what Çağlar needed from Platform (OCR files, PDF font, contract fields, Passport link, E2E spec) is ready on `feat/berra-platform` and works in the trial merge. Open: merges, live Atlas and Gemini checks, and a weak real-photo detector result (K-T07 below).
 - `FOUNDATION_STATUS=PASS` — built on published Foundation `e87cb51`; no shared file changed (`scripts/check-ownership.js` passes for this branch).
-- `LIVE_DATA_PROVIDER_STATUS=BLOCKED` — no Atlas access from this machine (no `MONGODB_URI` used). The profile is read from `sourceManifests` in production; locally it was exercised only with a test fixture copied from Berra's `SOURCE_MANIFEST.json`. No Gemini/Dorota live call.
-- `TEAM_INTEGRATION_STATUS=PARTIAL` — local trial merge Berra `4f98027` → Cemre `0c00686` → Çağlar passes `npm run check` and all browser specs; real merges pending review. Known issue outside this module: a Mirror pattern is lost if Fabric Studio was opened before (`client/src/features/material/Studio.jsx`, `initialDraft`).
-- `COST_STATUS=PASS` — 0 TL; no paid action, account, key or provider call. Billing dashboards not inspected (unverified).
+- `LIVE_DATA_PROVIDER_STATUS=BLOCKED` — no Atlas access from this machine (no `MONGODB_URI` used). The profile is read from `sourceManifests` in production; locally it was exercised only with a test fixture copied from Berra's `SOURCE_MANIFEST.json`. No Gemini call with a real key (see `COST_STATUS`).
+- `TEAM_INTEGRATION_STATUS=PARTIAL` — local trial merge of all five branches (Berra `4f98027`, Cemre `46bfe9b`, Çağlar, Deniz `fb992a8`, Berkan `ccdf455`) passes `npm run check`. One shared browser check fails outside this module: `foundation.spec.js` opens `/climate` signed out, while Climate requires sign-in. Real merges are pending review.
+- `COST_STATUS=PASS` — 0 TL; no paid action, account or real key. On 2026-12-15 a local test of Deniz's gateway was wired wrongly, so up to three requests with the placeholder key `fake-test-key` and synthetic text may have reached the Gemini endpoint; all failed. No user data, real photo or real key was sent. Later tests blocked all network access. Billing dashboards not inspected (unverified).
 - `GIT_STATUS` — local commits on `feat/caglar-forensics-vision`; push/PR state is reported at the end of this file.
 
 ## Gates V0–V7
@@ -18,12 +18,12 @@ Last updated 2026-12-15 (UTC run times below). Branch `feat/caglar-forensics-vis
 | Gate | Status | Proof |
 | --- | --- | --- |
 | V0 safe input / worker | PASS | `vision/image.js` magic bytes, SVG/spoofed MIME rejection, 10 MiB, header dimensions before decode (16 MP), EXIF orientation via `createImageBitmap`, SHA-256, stale-load guard; detector in a Web Worker with progress/cancel (`lib/scan.js`, `useScan.js`). Tests `vision/tests/intake.test.js`, `forensics/tests/detect.test.js` (cancellation). |
-| V1 Mirror + Label Decoder | PARTIAL | Local Mirror measurements (`measure.js`) and consented Dorota option; Label Decoder parsing for TR/EN, both percent orders, trim/lining/filling, spans, conflicts, complete/partial/unknown, per-row confirmation. Real local OCR verified with downloaded `tur`+`eng` data (see "OCR run"); the same files (equal SHA-256) are now on `feat/berra-platform`. Live Dorota call not run. |
+| V1 Mirror + Label Decoder | PARTIAL | Local Mirror measurements (`measure.js`) and consented Dorota option; Label Decoder parsing for TR/EN, both percent orders, trim/lining/filling, spans, conflicts, complete/partial/unknown, per-row confirmation. Real local OCR verified with downloaded `tur`+`eng` data (see "OCR run"); the same files (equal SHA-256) are now on `feat/berra-platform`. Mirror → Dorota `extractStyle` → Fabric Lab works end to end in the five-branch trial merge with a mocked AI response; no live Gemini call. |
 | V2 Chromatic Extraction | PASS | `extractPaletteResult` Lab D65 k-means, K 2–12, ΔE76 merge, stable order, counts, method/version; tests single/two-equal/transparent/large/determinism; hand-off to Cemre verified in browser. |
 | V3 Loomtrace detection | PARTIAL | Reference-based robust z (Y, texture, gradient; optional shading correction and colour channels), 3 × 3 opening/closing, 8-connected components, min area, original coordinates; operator approve/reject/merge/split/add/reclassify; only confirmed defects score. Optional operator aids (off by default): shading correction (local-mean luma removal, radius 0–128 px) and opponent colour channels. Tests: known regions (IoU), noise, edge clipping, touching vs separate, morphology, scaling, threshold, shading ramp, equal-luminance colour stain, invalid aid settings, unchanged defaults. Mapping to spec's local-window variant: see "Reconciliations". Real-photo K-T07 result is weak (see below). |
 | V4 calibrated score + PDF | PARTIAL | Source profile `four-point-ignou-v1` from `sourceManifests` (read-only), boundary tests below/at/above, holes, cap, exact yard, empty list, partial segment, missing/invalid profile (422 `PROFILE_UNAVAILABLE`). PDF: 2 pages, page numbers, profile URL/breakpoints, calibration, per-defect table, limitations, embedded Noto Sans — **only with Berra's font** (missing font → explicit error, no broken Turkish). |
 | V5 Ghost Cut | PARTIAL | Deterministic first-fit for rectangles with grain/rotation, clearance, no overlap, unplaced list, server recompute, manual drag/keys with the same validator, full-sheet vs used-length utilization and waste, SVG export. Quantities and simple polygons (concave allowed) work on server, UI, SVG and PDF once the Platform contract is present. PARTIAL until that branch is merged. |
-| V6 integration / persistence | PARTIAL | Owner-scoped Mongo models via shared connection, strict DTOs, server recomputation, rate limits, 401/404/409/422 tests. Cemre hand-offs (palette, label) verified in the merged browser run. Scan settings and edit revision stored when the contract has the fields. Passport link verified in the trial merge (Berra's `loomtrace.spec.js`). Dorota tool registration pending its owner. |
+| V6 integration / persistence | PARTIAL | Owner-scoped Mongo models via shared connection, strict DTOs, server recomputation, rate limits, 401/404/409/422 tests. Cemre hand-offs (palette, label) verified in the merged browser run. Scan settings and edit revision stored when the contract has the fields. Passport link verified in the trial merge (Berra's `loomtrace.spec.js`). Dorota reads owned inspections and cut plans through these services; another user's records return 404 (five-branch trial merge). |
 | V7 tests / docs / PR | PARTIAL | Commands below; docs `docs/api/forensics.md` (API + handoff), `docs/api/vision.md`, `docs/course/caglar.md` (traceability), this report. PR state at end. |
 
 ## Commands and results
@@ -38,6 +38,10 @@ Last updated 2026-12-15 (UTC run times below). Branch `feat/caglar-forensics-vis
 | 2026-12-15 14:0x | trial merge, `npm run check` | exit 0 — 16 files / 123 tests, none skipped, contracts 8/8 |
 | 2026-12-15 14:0x | trial merge, `PLAYWRIGHT_CHANNEL=msedge npm run test:e2e` | 9 passed, including the room titles and the Loomtrace → Passport spec |
 | 2026-12-15 14:1x | local uncommitted spec in the trial merge: three triangle copies + one rectangle, server plan, keyboard move, SVG and PDF, layout at 1440 / 1100 / 375 px | 1 passed |
+| 2026-12-15 23:2x | five-branch trial merge, `npm run check` | exit 0 — 28 files / 268 tests, contracts 13/13 |
+| 2026-12-15 23:2x | five-branch trial merge, direct calls with all network access blocked | Dorota reads owned inspections and cut plans, refuses other users' records, sends nothing outside while `EXTERNAL_REQUESTS_ENABLED` is off, and returns an `extractStyle` proposal the Mirror reads |
+| 2026-12-18 | five-branch trial merge with Cemre `46bfe9b`, `npm run check` | exit 0 — 28 files / 274 tests passed, 1 skipped, contracts 13/13 |
+| 2026-12-18 | same, `PLAYWRIGHT_CHANNEL=msedge npm run test:e2e` + a local uncommitted Mirror → Fabric Lab spec | 10 passed, 1 failed (`/climate` signed out, see `TEAM_INTEGRATION_STATUS`); the Mirror pattern now reaches Fabric Lab whether or not the studio was open before |
 | 2026-12-13 01:5x | `PLAYWRIGHT_CHANNEL=msedge npm run test:e2e` (installed Edge, no browser download) | 2 passed (Foundation specs) |
 | 2026-12-13 20:2x | `npm run check` after detector aids | exit 0 — 8 files / 71 tests, build OK, contracts 3/3 |
 | 2026-12-13 20:3x | local Loomtrace Playwright spec with shading 24 px + colour channels set in the UI | 1 passed |
@@ -114,7 +118,7 @@ Not covered: OCR on photographed real labels, keyboard-only walkthrough of every
 ## Missing access (names only) and owner actions
 
 - `MONGODB_URI` (Berra/Atlas owner): needed only for a live read of `sourceManifests`.
-- Dorota `extractStyle` contract confirmation (Deniz).
+- Gemini: a free-tier key in the server environment (deployment owner) for one live Mirror check.
 
 ## Git
 
