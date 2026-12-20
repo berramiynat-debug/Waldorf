@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 
 const password = 'test-only-material-password'
 
@@ -45,7 +46,9 @@ test('sign-in, permitted fibers, 60/40 blend, evidence, render, revision and rec
   await page.getByRole('combobox', { name: 'Motif', exact: true }).selectOption('plaid')
   const png = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export PNG' }).click()
-  expect((await png).suggestedFilename()).toMatch(/^waldorf-[a-f0-9]{10}-[a-f0-9]{10}\.png$/)
+  const original = await png
+  expect(original.suggestedFilename()).toMatch(/^waldorf-[a-f0-9]{10}-[a-f0-9]{10}\.png$/)
+  const originalTexture = await readFile(await original.path())
   await page.getByRole('button', { name: 'Pin comparison' }).click()
   await page.getByRole('tab', { name: 'Fibralchemy' }).click()
   await page.getByLabel('Target GSM (g/m²)').fill('185')
@@ -68,6 +71,20 @@ test('sign-in, permitted fibers, 60/40 blend, evidence, render, revision and rec
   await expect(page).toHaveURL(/\/fabric\?designId=[0-9a-f]{24}$/)
   const id = new URL(page.url()).searchParams.get('designId')
   await expect(page.getByText('Saved revision 1.')).toBeVisible()
+  await page.goto('/wardrobe')
+  await page.evaluate(designId => {
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith('waldorf.material.v1.') && key.endsWith('.' + designId)) sessionStorage.removeItem(key)
+    }
+  }, id)
+  await page.goto('/fabric?designId=' + id)
+  await expect(page.getByLabel('Cotton percentage', { exact: true })).toHaveValue('60')
+  await page.getByRole('tab', { name: 'Pattern Atelier' }).click()
+  const restored = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export PNG' }).click()
+  const restoredPng = await restored
+  const restoredTexture = await readFile(await restoredPng.path())
+  expect(restoredTexture.equals(originalTexture)).toBe(true)
   await page.reload()
   await expect(page.getByLabel('Cotton percentage', { exact: true })).toHaveValue('60')
   await page.getByLabel('Design name').fill('Denim study revised')
@@ -89,6 +106,22 @@ test('sign-in, permitted fibers, 60/40 blend, evidence, render, revision and rec
   const requestedMatch = page.waitForResponse(response => response.url().endsWith('/api/v1/matches/material') && response.ok())
   await page.getByRole('button', { name: 'Find matches', exact: true }).click()
   expect((await requestedMatch).request().postDataJSON().spec.composition).toEqual(versions[0].snapshot.spec.composition)
+  await page.goto('/runway?designId=' + id)
+  await page.getByRole('button', { name: 'Skip curtain' }).click()
+  const mannequin = page.locator('.mannequin')
+  await expect(mannequin.getByText(/3D garment proxy|Showing the 2D garment/)).toBeVisible()
+  const flatView = mannequin.getByRole('button', { name: 'Use 2D view' })
+  if (await flatView.isVisible()) await flatView.click()
+  await expect(mannequin.getByRole('img')).toHaveCount(1)
+  const silhouette = mannequin.getByRole('img', { name: /2D dress silhouette/ })
+  const camera = page.getByRole('combobox', { name: 'Camera preset' })
+  const portrait = await silhouette.boundingBox()
+  await camera.selectOption('wide')
+  await expect.poll(async () => (await silhouette.boundingBox()).width).toBeLessThan(portrait.width)
+  await camera.selectOption('detail')
+  await expect.poll(async () => (await silhouette.boundingBox()).width).toBeGreaterThan(portrait.width)
+  await camera.selectOption('portrait')
+  await expect.poll(async () => (await silhouette.boundingBox()).width).toBeCloseTo(portrait.width)
 })
 
 test('mobile keyboard navigation, recoverable draft and missing source', async ({ page, request }) => {

@@ -126,7 +126,20 @@
 }
 
 .material-garment { min-width: 0; }
+/* Runway currently sets the preset on the wrapper. An explicit prop takes precedence. */
+.mannequin[data-camera="wide"] > .material-garment:not([data-camera]),
+.material-garment[data-camera="wide"] { --material-framing: 0.8; }
+.mannequin[data-camera="detail"] > .material-garment:not([data-camera]),
+.material-garment[data-camera="detail"] { --material-framing: 1.3; }
+.material-garment-stage > :is(.material-webgl, .material-silhouette) {
+  transform: scale(var(--material-framing, 1));
+}
+/* Keep the platform schematic available while loading or after a renderer error. */
+.mannequin:has(> .material-garment :is(.material-webgl canvas, .material-silhouette):not([hidden])) > .silhouette {
+  display: none;
+}
 .material-garment-stage {
+  overflow: hidden;
   display: grid;
   place-items: center;
   position: relative;

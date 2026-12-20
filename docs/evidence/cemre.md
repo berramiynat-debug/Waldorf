@@ -24,6 +24,14 @@ Owner scope C0-C7. Foundation `baseline-v1` and `dev/integration` were verified 
 
 ## Verification executed
 
+### 20 December 2026 review
+
+Tested Material changes based on `46bfe9b` with Platform `4f98027` and the updated Vision and Forensics sources from `8fb894c` in an isolated checkout. The selected Vitest run passed 147 tests across 10 files, including the client and server four-point boundaries, Photo mode, detector settings, Vision transfers and Material. Material lint and the combined production build passed.
+
+The four Material Playwright scenarios passed in Chrome with Express and a disposable MongoDB 8.0.12 replica set. The revision test removed the design-specific session draft and reopened the saved twill/plaid design through the API. Its exported PNG matched the pre-save bytes exactly at default offsets. The Runway check verified a single visible fallback silhouette, narrower wide framing, closer detail framing and restoration of portrait framing. This test measures the 2D fallback. Physical calibration and nonzero local phase offsets are outside the saved revision.
+
+PR #2 review at [8fb894c](https://github.com/berramiynat-debug/Waldorf/pull/2) remains blocked by the photo evidence issue. The reopen path restores scan settings and decisions. The export check in `Loomtrace.jsx` compares dimensions only, then passes the selected photo and its digest to `lib/report.js`. A same-size replacement can therefore supply crops and a digest for an older score. Require verified original identity before attaching evidence, otherwise export the stored result without a photo. Recheck the original and a different same-size image after the owner fix. This finding is from code review. The original reproduction was supplied by Çağlar.
+
 | Scope | Recorded result |
 | --- | --- |
 | Published baseline of PR #1, commit `0c00686` | [Waldorf CI](https://github.com/berramiynat-debug/Waldorf/actions/runs/48970640342) passed ownership, dependency audit, `npm run check` and `npm run test:e2e`. |

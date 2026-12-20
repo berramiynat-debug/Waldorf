@@ -36,11 +36,11 @@ function Silhouette({ spec, modelId, offsets }) {
   }, [spec, offsets, modelId])
   if (!Object.hasOwn(silhouettes, modelId)) return <p role="status">This garment model is unavailable.</p>
   return <>{error && <p role="status">{error}</p>}
-    <canvas className="material-silhouette" ref={canvas} width="280" height="340" role="img"
+    <canvas className="material-silhouette" ref={canvas} hidden={Boolean(error)} width="280" height="340" role="img"
       aria-label={'2D ' + modelId + ' silhouette in the current fabric'} /></>
 }
 
-export function GarmentPreview({ spec, modelId = spec?.modelId, lighting = 'day', interactive = true, offsets }) {
+export function GarmentPreview({ spec, modelId = spec?.modelId, lighting = 'day', camera, interactive = true, offsets }) {
   const host = useRef(null)
   const drag = useRef(null)
   const [flat, setFlat] = useState(false)
@@ -79,7 +79,7 @@ export function GarmentPreview({ spec, modelId = spec?.modelId, lighting = 'day'
   }, [use3d, engine, angle, zoom])
 
   if (!known) return <p role="status">Choose an available garment model and valid fabric pattern.</p>
-  return <div className="material-garment stack">
+  return <div className="material-garment stack" data-camera={camera}>
     <div className="material-garment-stage">
       {use3d ? <div ref={host} className="material-webgl" role="img"
         aria-label={engine ? '3D ' + modelId + ' garment preview' : 'Loading garment preview'}
