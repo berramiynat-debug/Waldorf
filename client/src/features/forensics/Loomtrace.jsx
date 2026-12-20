@@ -10,6 +10,7 @@ import QualityTable from './QualityTable.jsx'
 import { useScan } from './useScan.js'
 import { calibratePixelsPerMm, checkPerspective, DEFAULT_PROFILE_ID, DEFECT_TYPES, reviewComplete, segmentCoverage } from './lib/geometry.js'
 import { downloadQualityReport } from './lib/report.js'
+import { matchesSource, readSource, rememberSource } from './lib/evidence.js'
 import { detectorSettings, restoreDetectorSettings, STORES_DETECTOR } from './lib/support.js'
 import { MAX_FLATTEN_RADIUS } from './lib/detect.js'
 import './forensics.css'
@@ -98,6 +99,9 @@ export default function Loomtrace() {
   const [photo, setPhoto] = useState(null)
   const [imageSize, setImageSize] = useState(null)
   const [fileError, setFileError] = useState('')
+  const [readingPhoto, setReadingPhoto] = useState(false)
+  const [sourceHash, setSourceHash] = useState(null)
+  const fileInput = useRef(null)
   const [regions, setRegions] = useState({ roi: null, reference: null })
   const [mode, setMode] = useState('roi')
   const [rulers, setRulers] = useState({ ruler: { px: '', mm: '', line: null }, ruler2: { px: '', mm: '', line: null } })
@@ -160,9 +164,11 @@ export default function Loomtrace() {
   }
 
   async function chooseFile(file) {
+    if (!file) return
     setFileError('')
     const current = ++fileRun.current
-    if (!file) return
+    setReadingPhoto(true)
+    setStatus('')
     setPhoto(null)
     if (saved) scan.reset()
     else {
@@ -176,9 +182,10 @@ export default function Loomtrace() {
       if (current !== fileRun.current) return
       if (image.canvas.width < 32 || image.canvas.height < 32) throw new RangeError('Choose a photo of at least 32 × 32 pixels.')
       const size = { w: image.originalWidth, h: image.originalHeight }
-      if (saved && (saved.imageSize.w !== size.w || saved.imageSize.h !== size.h)) {
-        setStatus(`This photo is ${size.w} × ${size.h} px but the open inspection used ${saved.imageSize.w} × ${saved.imageSize.h} px. Start a new inspection to analyse it.`)
-        return
+      if (saved && !matchesSource(saved, image, sourceHash)) {
+        throw new Error(sourceHash
+          ? 'This file does not match the original photo. Choose the original file or start a new inspection.'
+          : 'This tab cannot verify the original photo. Start a new inspection to analyse this file.')
       }
       setPhoto(image)
       if (!saved) {
@@ -192,11 +199,17 @@ export default function Loomtrace() {
     } catch (error) {
       if (current !== fileRun.current) return
       setFileError(error.message)
+    } finally {
+      if (current === fileRun.current) setReadingPhoto(false)
     }
   }
 
   function newInspection() {
     fileRun.current++
+    fileInput.current.value = ''
+    setReadingPhoto(false)
+    setSourceHash(null)
+    setFileError('')
     setSaved(null)
     setPhoto(null)
     setImageSize(null)
@@ -319,15 +332,21 @@ export default function Loomtrace() {
   }
 
   async function save() {
+    const current = fileRun.current
     setBusy('save')
     setProblem(null)
     try {
       const body = saved ? Object.fromEntries(Object.entries(input).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(saved[key]))) : input
       const revision = saved?.revision === undefined ? '' : '?revision=' + saved.revision
       const result = saved ? await api('/inspections/' + saved.id + revision, { method: 'PATCH', body }) : await api('/inspections', { method: 'POST', body })
+      // Only creation can bind a new file. Edits carry forward the existing source.
+      const digest = saved ? sourceHash : photo?.sha256
+      rememberSource(result, digest)
+      setListVersion(value => value + 1)
+      if (current !== fileRun.current) return
+      setSourceHash(digest)
       setSaved(result)
       setPlan(null)
-      setListVersion(value => value + 1)
       setStatus(saved ? 'Inspection updated. Any earlier score was invalidated.' : 'Inspection saved (geometry and decisions only, no image).')
     } catch (error) {
       report(error)
@@ -337,10 +356,13 @@ export default function Loomtrace() {
   }
 
   async function score() {
+    const current = fileRun.current
     setBusy('score')
     setProblem(null)
     try {
       const result = await api('/inspections/' + saved.id + '/score', { method: 'POST', body: { profileVersion: profile.id } })
+      rememberSource(result, sourceHash)
+      if (current !== fileRun.current) return
       setSaved(result)
       setStatus(`Server score: ${round(result.result.score100)} points per 100 yd², ${result.result.grade} (profile ${profile.id}, threshold ${profile.reviewThreshold}).`)
     } catch (error) {
@@ -358,9 +380,8 @@ export default function Loomtrace() {
       if (current.updatedAt !== saved.updatedAt || current.revision !== saved.revision || !current.result) {
         throw new Error('This inspection changed. Reopen the saved inspection before exporting.')
       }
-      const matching = photo && photo.originalWidth === current.imageSize.w && photo.originalHeight === current.imageSize.h
-      await downloadQualityReport({ inspection: current, profile, operator, photo: matching ? photo : null,
-        photoSha256: matching ? photo.sha256 : null, plan })
+      await downloadQualityReport({ inspection: current, profile, operator, photo: sourceHash ? photo : null,
+        photoSha256: photo ? sourceHash : null, plan })
       setStatus('Quality report PDF created on this device.')
     } catch (error) {
       report(error)
@@ -371,6 +392,11 @@ export default function Loomtrace() {
 
   function open(item) {
     fileRun.current++
+    fileInput.current.value = ''
+    setReadingPhoto(false)
+    setFileError('')
+    const digest = readSource(item)
+    setSourceHash(digest)
     setSaved(item)
     setDetector(item.detector ?? null)
     setAnalysed(true)
@@ -397,7 +423,8 @@ export default function Loomtrace() {
     setPlan(null)
     scan.reset()
     setPhoto(null)
-    setStatus(`Opened ${item.rollId}. Load the original ${item.imageSize.w} × ${item.imageSize.h} px photo to see overlays and evidence.`
+    setStatus(`Opened ${item.rollId}. ` + (digest ? 'Load the original photo to see overlays and evidence.'
+      : 'No verified photo in this tab. Reports will omit photo evidence.')
       + (item.detector && !restored ? ' The stored scan settings could not be read, so check them before any re-scan.' : ''))
   }
 
@@ -406,9 +433,10 @@ export default function Loomtrace() {
     if (!input.rollId) inputProblems.push('Enter a roll ID.')
     if (!(input.segment.widthMm > 0) || !(input.segment.lengthMm > 0) || !(input.segment.startMm >= 0)) inputProblems.push('Enter the segment width, length and start in mm.')
   }
-  const ready = !scan.running && (!photo || analysed)
-  const canSave = user && input && ready && !inputProblems.length && dirty && !busy
-  const canScore = user && saved && ready && !dirty && !busy && !pending
+  const ready = !scan.running && analysed
+  const photoBlocked = readingPhoto || Boolean(fileError)
+  const canSave = user && input && ready && !photoBlocked && !inputProblems.length && dirty && !busy
+  const canScore = user && saved && ready && !photoBlocked && !dirty && !busy && !pending
 
   return <PageShell room="sage" className="lt-room">
     <RoomHeader title="Forensics" description="Loomtrace. Rule-based textile inspection: a sound reference, robust pixel statistics, operator decisions,
@@ -419,9 +447,14 @@ export default function Loomtrace() {
           {(saved || photo) && <Button variant="quiet" onClick={newInspection}>New inspection</Button>}</div>
         <p>Use uniform light, a flat camera directly above the fabric and a ruler on the same plane. Shadows, folds and perspective imitate defects.</p>
         <Field label="Fabric photo (PNG, JPEG or WebP up to 10 MB and 16 MP)" id={id + 'file'} error={fileError}>
-          <input id={id + 'file'} type="file" accept="image/png,image/jpeg,image/webp" aria-describedby={fileError ? id + 'file-error' : undefined}
+          <input ref={fileInput} id={id + 'file'} type="file" disabled={Boolean(busy)} accept="image/png,image/jpeg,image/webp" aria-describedby={fileError ? id + 'file-error' : undefined}
             onChange={event => chooseFile(event.target.files[0])} />
         </Field>
+        {saved && fileError && <Button variant="quiet" onClick={() => {
+          fileInput.current.value = ''
+          setFileError('')
+        }}>Continue without photo</Button>}
+        {saved && !photo && !analysed && <p>Complete a scan of the selected fabric before saving or scoring this photo.</p>}
         <label className="lt-check"><input type="checkbox" checked={patterned} onChange={event => setPatterned(event.target.checked)} />
           Patterned fabric (stripe, plaid, print)</label>
         {patterned && <p className="lt-note" role="note">Choose a reference covering whole pattern repeats in the same phase as the region. A mismatched phase is reported as a warning.</p>}
@@ -570,10 +603,11 @@ export default function Loomtrace() {
           <Field label="Operator name for the report" id={id + 'operator'}><input id={id + 'operator'} maxLength={80} value={operator}
             onChange={event => setOperator(event.target.value)} /></Field>
         </div>
-        <div className="actions"><Button onClick={exportPdf} disabled={Boolean(busy)}>{busy === 'pdf' ? 'Preparing PDF…' : 'Download PDF report'}</Button></div>
+        {(!photo || !sourceHash) && <p className="lt-note">The PDF will omit photo evidence until the original file is verified.</p>}
+        <div className="actions"><Button onClick={exportPdf} disabled={Boolean(busy) || photoBlocked}>{busy === 'pdf' ? 'Preparing PDF…' : 'Download PDF report'}</Button></div>
       </Panel>}
 
-      {regions.roi && <GhostCut inspection={saved && !dirty ? saved : input} serverReady={Boolean(ready && saved && !dirty && reviewComplete(saved))}
+      {regions.roi && <GhostCut inspection={saved && !dirty ? saved : input} serverReady={Boolean(ready && !photoBlocked && saved && !dirty && reviewComplete(saved))}
         user={user} onPlan={setPlan} plan={plan} />}
 
       {user && <Panel aria-labelledby={id + 'saved'} className="lt-wide">

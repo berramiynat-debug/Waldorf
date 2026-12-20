@@ -1,5 +1,25 @@
 # Çağlar completion report — Forensics, Vision & Textile Quality
 
+## 2026-12-20 follow-up to 8fb894c — photo verification, review pending
+
+The review request to Cemre was made on PR #2 at `8fb894c`. This follow-up also needs human review. The base at the time of testing was `e87cb51`. The other four feature heads were unchanged.
+
+**I06 source photo regression.** In isolated Chrome, create a synthetic 800 × 600 weave, approve a hole, save, score, reload and open the original. Then substitute an unrelated solid blue PNG of the same size. Before the fix, the second PDF kept the inspection ID, approved candidate and 1720.43 points per 100 yd² but replaced the source digest and evidence. The UI regression failed. A separate unit test reached font loading instead of rejecting the mismatch (16 passed, 1 failed).
+
+After the fix the original file restored the review. A substituted file disabled scoring and PDF export. Choosing **Continue without photo** allowed a report without evidence. Clearing the tab association and reopening also prevented unverified evidence. Text extraction from the three local PDFs confirmed the same test score and candidate, with the source digest present only on the verified report. Changing a region still requires a scan. See [the API notes](../api/forensics.md#local-photo-verification-on-reopen) for session limits.
+
+**I02 photographed label — partial.** [Cryptic clothing label](https://commons.wikimedia.org/wiki/File:Cryptic_clothing_label.jpg) by 邰秉宥 (Wm Jas), [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/), was tested locally in Chrome. The original file was kept outside Git. The app downscaled it and used monochrome OCR. Both local language files returned HTTP 200. The full image (mean confidence 37%) and a manual preview crop at x=350, y=222, w=282, h=82 (52%) both failed to read the 100% cotton composition exactly. The signed-out trial did not reach import. In the signed-in flow manual correction to the visible composition, row confirmation and final review produced 100% cotton in Fabric Lab. Transfer stayed disabled until both confirmations. This is manual recovery on one English photo. A photographed Turkish label and controlled textile captures remain unverified.
+
+| Local Node 22.22.0 checks | Result |
+| --- | --- |
+| `node node_modules/vitest/vitest.mjs run client/src/features/forensics/tests/boundaries.test.js` | 19 passed |
+| `node node_modules/vitest/vitest.mjs run client/src/features/forensics client/src/features/vision server/src/modules/forensics` | 152 passed, 2 skipped |
+| `node node_modules/eslint/bin/eslint.js client/src/features/forensics` | Passed |
+| Five-branch isolated copy, `npm run check` | Lint and build passed, 348 tests passed, 1 skipped, 13 contract tests passed |
+| Five-branch copy, `PLAYWRIGHT_CHANNEL=chrome` and `node node_modules/@playwright/test/cli.js test tests/e2e/loomtrace.spec.js` with a separate output directory | One passed, including design passport download. Windows teardown stalled after the test. Stopping the two temporary servers produced a Vite shutdown error and Playwright exited 0. |
+
+All database runs used local test replica sets. The combined check does not include the full browser suite. No new production, live Gemini, controlled capture or full release acceptance is claimed.
+
 ## 2026-12-20 Photo mode evaluation and reopen fix — PARTIAL
 
 Pushed to feat/caglar-forensics-vision (PR #2) on top of ec526db, together with the 2026-12-18 local review changes below. No human approval is implied. No production DB, paid API or photo upload was used. Node 22.22.0, isolated MongoDB 8.0.12 test replica sets.

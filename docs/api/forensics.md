@@ -102,3 +102,11 @@ v2 gives the same layout as v1 for single rectangles.
 
 - In: Berra Foundation (auth, `api()`, `ok`, `ApiError`, rate limits, Mongoose connection), Berra `sourceManifests.inspectionProfile`, Berra `/fonts/NotoSans-Regular.ttf` (PDF; on `feat/berra-platform`), shared UI kit.
 - Out: inspection/cut-plan DTOs and services for Berra Passport/Wardrobe (linked through `references` on `feat/berra-platform`) and Deniz's Dorota registry (`getOwnedInspection`, `getOwnedCuttingPlan` from `fb992a8`). Vision hand-offs to Cemre: see `vision.md`.
+
+## Local photo verification on reopen
+
+When an operator creates an inspection, Loomtrace keeps the original file's SHA-256 digest in memory and tries to retain it in the current tab's session storage. The lookup uses the owner and inspection IDs, with the revision (when present) and server update time checked on read. A successful edit or score carries the known digest forward. A file selected after reopening cannot establish or replace this association. No file bytes, EXIF, digest or extra fields are sent to the server.
+
+Reloading a file requires both the original dimensions and the same file digest. A mismatch or a missing association blocks attaching the photo, scoring and PDF export until the operator selects the verified original, chooses **Continue without photo** or starts a new inspection. The PDF builder checks the file again and omits both crops and the hash for a report without evidence. An original file edited or re-encoded elsewhere can have a different digest.
+
+When browser storage is unavailable, the open inspection can still use its in-memory digest. After the tab session ends, for older records or when SHA-256 is unavailable, the operator can use a photo-free report. This client-side check prevents accidental substitutions. It provides no independent proof of authenticity or cross-device verification.

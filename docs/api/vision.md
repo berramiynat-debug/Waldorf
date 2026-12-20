@@ -1,5 +1,7 @@
 # Vision panels (Mirror, Label Decoder, Chromatic Extraction)
 
+**Photographed labels.** Check every extracted value against the label, especially when a line is tilted or blurred. The local English photo trial on 2026-12-20 needed a manual correction even after cropping. OCR confidence is not proof of composition. Confirm each row and the full review before importing. See [the recorded run](../evidence/caglar.md).
+
 Owner: Çağlar. Client-only module `client/src/features/vision`; `index.js` exports `MirrorPanel`, `LabelDecoderPanel` and `ChromaticExtractionPanel` (props: none). Discovery mounts them lazily inside its dialog. There is no vision server route; `server/src/modules/vision` is unchanged.
 
 ## Hand-off to Fabric Lab

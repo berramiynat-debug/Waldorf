@@ -1,5 +1,11 @@
 # Requests from Çağlar
 
+## 2026-12-20 follow-up
+
+- Cemre, review was requested for #2 at `8fb894c`. Please also check the follow-up for photo evidence on reopen.
+- Berra, the PDF fix verifies the original file within a browser tab. No shared schema change is needed for that scope. Cross-device verification would need a separate decision on source identity, privacy and retention.
+- The licensed FabriD and BDFD9 downloads are complete. One photographed English care label required manual correction. A photographed Turkish example, independently annotated controlled fabric photos and an approved free-tier live Mirror run are still pending. See [current evidence](../../evidence/caglar.md).
+
 Updated 2026-12-18 against Berra `4f98027`, Cemre `46bfe9b`, Deniz `fb992a8` and Berkan `ccdf455`.
 
 ## To Berra (platform / Foundation)

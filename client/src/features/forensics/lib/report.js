@@ -1,6 +1,7 @@
 // LOOMTRACE quality report PDF. Built in the browser with jsPDF; the photo never leaves the device.
 // Turkish glyphs need an embedded Unicode font: the shared licensed Noto Sans TTF served at /fonts (OFL, Platform-owned).
 import { cutMetrics, defectRows, pieceQuantity, pieceShape, scoreInspection, STRIP_POLICY } from './geometry.js'
+import { matchesSource } from './evidence.js'
 
 const FONT_URL = '/fonts/NotoSans-Regular.ttf'
 let fontData
@@ -51,6 +52,9 @@ export async function buildQualityReport({ inspection, profile, operator, photo,
     throw new Error('The saved score is out of date. Score the inspection again before exporting.')
   }
   if (plan && plan.inspectionId !== inspection.id) throw new Error('This cut plan belongs to another inspection.')
+  if ((photo || photoSha256) && !matchesSource(inspection, photo, photoSha256)) {
+    throw new Error('The original photo could not be verified. Export without photo evidence.')
+  }
   const { jsPDF } = await import('jspdf')
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
   pdf.addFileToVFS('NotoSans-Regular.ttf', await loadFont())
@@ -124,7 +128,7 @@ export async function buildQualityReport({ inspection, profile, operator, photo,
       y = Math.max(y + crop.h * scale + 3, top + 8)
     }
   }
-  if (!photo) line('Evidence images omitted: the original photo was not loaded on this device when the report was made.')
+  if (!photo) line('Evidence images omitted. No verified original photo was available when the report was made.')
 
   if (plan) {
     heading('Ghost Cut')
