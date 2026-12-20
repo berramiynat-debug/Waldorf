@@ -10,7 +10,7 @@ import QualityTable from './QualityTable.jsx'
 import { useScan } from './useScan.js'
 import { calibratePixelsPerMm, checkPerspective, DEFAULT_PROFILE_ID, DEFECT_TYPES, reviewComplete, segmentCoverage } from './lib/geometry.js'
 import { downloadQualityReport } from './lib/report.js'
-import { matchesSource, readSource, rememberSource } from './lib/evidence.js'
+import { matchesSource, readSource, rememberSource, sameInspectionVersion } from './lib/evidence.js'
 import { detectorSettings, restoreDetectorSettings, STORES_DETECTOR } from './lib/support.js'
 import { MAX_FLATTEN_RADIUS } from './lib/detect.js'
 import './forensics.css'
@@ -149,6 +149,7 @@ export default function Loomtrace() {
   const pending = boxes.filter(box => box.status === 'pending').length
 
   function report(error) {
+    if (error.code === 'CONFLICT') setListVersion(value => value + 1)
     setStatus('')
     setProblem(error)
   }
@@ -337,8 +338,8 @@ export default function Loomtrace() {
     setProblem(null)
     try {
       const body = saved ? Object.fromEntries(Object.entries(input).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(saved[key]))) : input
-      const revision = saved?.revision === undefined ? '' : '?revision=' + saved.revision
-      const result = saved ? await api('/inspections/' + saved.id + revision, { method: 'PATCH', body }) : await api('/inspections', { method: 'POST', body })
+      const version = saved && (saved.revision === undefined ? '?updatedAt=' + encodeURIComponent(saved.updatedAt) : '?revision=' + saved.revision)
+      const result = saved ? await api('/inspections/' + saved.id + version, { method: 'PATCH', body }) : await api('/inspections', { method: 'POST', body })
       // Only creation can bind a new file. Edits carry forward the existing source.
       const digest = saved ? sourceHash : photo?.sha256
       rememberSource(result, digest)
@@ -360,13 +361,19 @@ export default function Loomtrace() {
     setBusy('score')
     setProblem(null)
     try {
-      const result = await api('/inspections/' + saved.id + '/score', { method: 'POST', body: { profileVersion: profile.id } })
-      rememberSource(result, sourceHash)
+      const body = { profileVersion: profile.id, revision: saved.revision, updatedAt: saved.updatedAt }
+      const result = await api('/inspections/' + saved.id + '/score', { method: 'POST', body })
       if (current !== fileRun.current) return
+      // Scoring never creates a revision or transfers the photo binding to another one.
+      if (!sameInspectionVersion(saved, result)) {
+        setListVersion(value => value + 1)
+        throw new Error('The inspection changed. Reopen it before scoring.')
+      }
       setSaved(result)
+      setListVersion(value => value + 1)
       setStatus(`Server score: ${round(result.result.score100)} points per 100 yd², ${result.result.grade} (profile ${profile.id}, threshold ${profile.reviewThreshold}).`)
     } catch (error) {
-      report(error)
+      if (current === fileRun.current) report(error)
     } finally {
       setBusy('')
     }
@@ -377,7 +384,7 @@ export default function Loomtrace() {
     setProblem(null)
     try {
       const current = await api('/inspections/' + saved.id)
-      if (current.updatedAt !== saved.updatedAt || current.revision !== saved.revision || !current.result) {
+      if (!sameInspectionVersion(saved, current) || !current.result) {
         throw new Error('This inspection changed. Reopen the saved inspection before exporting.')
       }
       await downloadQualityReport({ inspection: current, profile, operator, photo: sourceHash ? photo : null,
@@ -392,6 +399,7 @@ export default function Loomtrace() {
 
   function open(item) {
     fileRun.current++
+    setProblem(null)
     fileInput.current.value = ''
     setReadingPhoto(false)
     setFileError('')

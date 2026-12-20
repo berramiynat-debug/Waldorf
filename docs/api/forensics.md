@@ -25,9 +25,9 @@ Envelopes `{ data, meta }`; errors `{ error: { code, message, details, requestId
 | GET | `/inspections?page=&limit=` | own `Inspection[]`, newest first |
 | POST | `/inspections` | `InspectionInput` → 201 `Inspection` (`result: null`) |
 | GET | `/inspections/:id` | `Inspection` |
-| PATCH | `/inspections/:id` | partial `InspectionInput` → `Inspection`, clears `result`/`profileVersion`. Optional module query `?revision=0` checks the last read revision. 409 `CONFLICT` on stale edits or `REFERENCED` while cut plans exist. |
+| PATCH | `/inspections/:id` | partial `InspectionInput` → `Inspection`, clears `result`/`profileVersion`. Loomtrace sends `?revision=0` or, for DTOs without a revision, `?updatedAt=<encoded ISO timestamp>`. 409 `CONFLICT` on stale edits or `REFERENCED` while cut plans exist. |
 | DELETE | `/inspections/:id` | 204; 409 `REFERENCED` while cut plans exist |
-| POST | `/inspections/:id/score` | `{ profileVersion }` → `Inspection` with server `result` (30/min) |
+| POST | `/inspections/:id/score` | `{ profileVersion, revision?, updatedAt? }` → `Inspection` with server `result` (30/min). A stale version returns 409 `CONFLICT` without writing a score. |
 | GET | `/cut-plans?inspectionId=` | own `CutPlan[]` |
 | POST | `/cut-plans` | `CutPlanInput` → 201 `CutPlan`, recomputed on the server (30/min) |
 | GET / DELETE | `/cut-plans/:id` | `CutPlan` / 204 |
@@ -105,7 +105,9 @@ v2 gives the same layout as v1 for single rectangles.
 
 ## Local photo verification on reopen
 
-When an operator creates an inspection, Loomtrace keeps the original file's SHA-256 digest in memory and tries to retain it in the current tab's session storage. The lookup uses the owner and inspection IDs, with the revision (when present) and server update time checked on read. A successful edit or score carries the known digest forward. A file selected after reopening cannot establish or replace this association. No file bytes, EXIF, digest or extra fields are sent to the server.
+When an operator creates an inspection, Loomtrace keeps the original file's SHA-256 digest in memory and tries to retain it in the current tab's session storage. The lookup uses the owner and inspection IDs, with the revision (when present) and server update time checked on read. Only a successful edit in that tab carries the known digest forward. Scoring never writes a photo association. A file selected after reopening cannot establish or replace this association. No file bytes, EXIF or digest are sent to the server.
+
+Loomtrace sends the saved `updatedAt` string unchanged and includes the numeric `revision` whenever available, including zero. The server checks both supplied values against the owner's record before computing the score and checks the stored version again during the atomic write. Older callers that omit both fields still request a score for the latest stored version. They have no protection against edits that precede the request. The UI checks the returned owner, ID, revision and timestamp before using a score or exporting a PDF. On a scoring conflict, reopen the latest row in **Saved inspections** and review its decisions before retrying.
 
 Reloading a file requires both the original dimensions and the same file digest. A mismatch or a missing association blocks attaching the photo, scoring and PDF export until the operator selects the verified original, chooses **Continue without photo** or starts a new inspection. The PDF builder checks the file again and omits both crops and the hash for a report without evidence. An original file edited or re-encoded elsewhere can have a different digest.
 

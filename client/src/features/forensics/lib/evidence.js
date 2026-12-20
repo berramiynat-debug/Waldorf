@@ -4,6 +4,11 @@ const validDigest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(
 const key = item => 'waldorf:inspection-source:' + item.ownerId + ':' + item.id
 const version = item => [item.revision ?? '', item.updatedAt].join('/')
 
+export function sameInspectionVersion(opened, returned) {
+  return opened.id === returned.id && opened.ownerId === returned.ownerId &&
+    opened.revision === returned.revision && opened.updatedAt === returned.updatedAt
+}
+
 export function rememberSource(item, digest) {
   if (!validDigest(digest)) return
   try {

@@ -1,5 +1,19 @@
 # Çağlar completion report — Forensics, Vision & Textile Quality
 
+## 2026-12-20 — I06 cross-tab scoring review of `e2ae260`
+
+Cemre reported a stale photo association. In two Chrome tabs signed in as the same test owner, A saved a calibrated synthetic 800 × 600 weave at revision 0. B opened it, changed the roll ID and saved revision 1. A then clicked **Score on server** without reopening. Before the fix, the request returned 200, stored a score on revision 1 and associated A's original digest with revision 1.
+
+After the fix the same browser scenario returned 409 `CONFLICT`. A GET showed a null result, and A's stored digest and version stayed unchanged. A reopened revision 1 from the refreshed list and got 200 on a fresh score. Selecting A's old file then blocked photo export. The previous original-file, same-size replacement and photo-free PDF browser checks also passed. These runs used local Chrome, a disposable MongoDB replica set, a fixture profile and no external requests.
+
+| Node 22.22.0 check | Result |
+| --- | --- |
+| `node node_modules/vitest/vitest.mjs run server/src/modules/forensics/tests/inspections.test.js client/src/features/forensics/tests/boundaries.test.js` | Before: 3 failed, 27 passed, 2 skipped. After: 30 passed, 2 skipped. |
+| `npm run check` on the feature branch, base `e87cb51` | Lint and build passed, 158 tests passed, 2 skipped (detector and quantity require Platform contracts), 3 contract tests passed |
+| `npm run check` in the local five-branch integration copy | Lint and build passed, 351 tests passed, 1 skipped, 13 contract tests passed |
+
+Older API callers that omit both version fields still score the latest record. The updated Loomtrace client always sends the saved timestamp. Human re-review is pending.
+
 ## 2026-12-20 follow-up to 8fb894c — photo verification, review pending
 
 The review request to Cemre was made on PR #2 at `8fb894c`. This follow-up also needs human review. The base at the time of testing was `e87cb51`. The other four feature heads were unchanged.

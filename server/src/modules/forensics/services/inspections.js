@@ -12,7 +12,11 @@ import { loadInspectionProfile } from './profile.js'
 import { DEFECT_TYPES, inside, reviewComplete, scoreInspection, ScoringError, segmentCoverage } from './scoring.js'
 
 export const LIMITS = Object.freeze({ candidates: 500, confirmed: 500, imageSide: 20_000 })
-const ScoreInput = z.strictObject({ profileVersion: z.string().trim().min(1).max(120) })
+const ScoreInput = z.strictObject({
+  profileVersion: z.string().trim().min(1).max(120),
+  revision: z.int().nonnegative().optional(),
+  updatedAt: z.iso.datetime().optional(),
+})
 
 const domain = (message, code = 'INVALID_VALUE', details) => new ApiError(422, code, message, details)
 
@@ -100,13 +104,14 @@ const changed = () => new ApiError(409, 'CONFLICT', 'The inspection changed. Rel
 // Old documents may predate the revision field.
 const versionFilter = doc => ({ revision: doc.revision ?? { $exists: false }, updatedAt: doc.updatedAt })
 
-export async function updateInspection(id, input, ctx, expectedRevision) {
+export async function updateInspection(id, input, ctx, expectedRevision, expectedUpdatedAt) {
   const filter = owned(id, ctx)
   const patch = z.strictObject(InspectionInput.shape).partial().parse(input)
   if (!Object.keys(patch).length) throw domain('Supply a change.')
   const current = await InspectionModel.findOne(filter).lean()
   if (!current) throw notFound()
   if (expectedRevision !== undefined && expectedRevision !== String(current.revision ?? 0)) throw changed()
+  if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== current.updatedAt.toISOString()) throw changed()
   const merged = { ...inspectionDto(current), ...patch }
   const values = validateGeometry(InspectionInput.parse(Object.fromEntries(
     Object.keys(InspectionInput.shape).filter(key => merged[key] !== undefined).map(key => [key, merged[key]]))))
@@ -140,10 +145,13 @@ export async function deleteInspection(id, ctx) {
 /** POST /inspections/:id/score — recomputes the result from stored geometry; the client never sends a score. */
 export async function scoreStoredInspection(id, input, ctx) {
   const filter = owned(id, ctx)
-  const { profileVersion } = ScoreInput.parse(input)
-  const profile = await loadInspectionProfile(profileVersion)
+  const { profileVersion, revision, updatedAt } = ScoreInput.parse(input)
   const doc = await InspectionModel.findOne(filter).lean()
   if (!doc) throw notFound()
+  // Reject edits made before this request. The atomic versionFilter below covers later edits.
+  if (revision !== undefined && revision !== (doc.revision ?? 0)) throw changed()
+  if (updatedAt !== undefined && updatedAt !== doc.updatedAt.toISOString()) throw changed()
+  const profile = await loadInspectionProfile(profileVersion)
   const current = inspectionDto(doc)
   let result
   try {

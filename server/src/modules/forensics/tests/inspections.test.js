@@ -73,6 +73,33 @@ test('the server computes the score, PATCH invalidates it and partial segments g
   expect((await route('post', '/inspections/' + id + '/score').send({ profileVersion: 'four-point-ignou-v1' }).expect(422)).body.error.code).toBe('UNCALIBRATED')
 })
 
+test('a score from a stale tab cannot write to a newer inspection revision', async () => {
+  const created = (await route('post', '/inspections').send(inspection({ rollId: 'TEST-SCORE-A' })).expect(201)).body.data
+  const path = '/inspections/' + created.id
+  const score = (version, token) => route('post', path + '/score', token).send({ profileVersion: IGNOU_PROFILE.id, ...version })
+  const edited = (await route('patch', path + '?revision=0').send({ rollId: 'TEST-SCORE-B' }).expect(200)).body.data
+  const stale = await score({ revision: 0 }).expect(409)
+  expect(stale.body.error.code).toBe('CONFLICT')
+  await score({ revision: 0 }, other).expect(404)
+  await score({ revision: '1' }).expect(400)
+  await score({ revision: 1, updatedAt: created.updatedAt }).expect(409)
+  expect((await route('get', path).expect(200)).body.data).toMatchObject({ result: null, profileVersion: null })
+  const fresh = (await score({ revision: 1, updatedAt: edited.updatedAt }).expect(200)).body.data
+  expect(fresh).toMatchObject({ updatedAt: edited.updatedAt, result: { rawPoints: 2 } })
+  expect((await InspectionModel.findById(created.id).lean()).revision).toBe(1)
+})
+
+test('the update timestamp protects scoring and editing when the DTO has no revision', async () => {
+  const created = (await route('post', '/inspections').send(inspection({ rollId: 'TEST-TIME' })).expect(201)).body.data
+  const path = '/inspections/' + created.id
+  const stale = '2000-01-01T00:00:00.000Z'
+  await route('patch', path).query({ updatedAt: stale }).send({ rollId: 'STALE' }).expect(409)
+  const score = updatedAt => route('post', path + '/score').send({ profileVersion: IGNOU_PROFILE.id, updatedAt })
+  await score(stale).expect(409)
+  expect((await route('get', path).expect(200)).body.data.result).toBeNull()
+  await score(created.updatedAt).expect(200)
+})
+
 test('the stored profile is served read-only and a missing or invalid one blocks scoring', async () => {
   expect((await http.get('/api/v1/inspection-profiles/four-point-ignou-v1').expect(200)).body.data).toMatchObject({
     id: 'four-point-ignou-v1', lengthBreakpointsMm: [76.2, 152.4, 228.6], reviewThreshold: 40 })

@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { matchesSource, readSource, rememberSource } from '../lib/evidence.js'
+import { matchesSource, readSource, rememberSource, sameInspectionVersion } from '../lib/evidence.js'
 import * as preview from '../lib/geometry.js'
 import { buildQualityReport } from '../lib/report.js'
 import * as server from '../../../../../server/src/modules/forensics/services/scoring.js'
@@ -58,6 +58,14 @@ test('a different file of the same dimensions cannot supply evidence for an exis
   const photo = { originalWidth: 800, originalHeight: 600, sha256: 'b'.repeat(64) }
   await expect(buildQualityReport({ inspection, profile, photo, photoSha256: 'a'.repeat(64) }))
     .rejects.toThrow(/original photo/i)
+})
+
+test('scoring and export accept only the inspection version the operator opened', () => {
+  const opened = { id: 'a', ownerId: 'owner', updatedAt: 'v1', revision: 0 }
+  expect(sameInspectionVersion(opened, { ...opened, result: { rawPoints: 1 } })).toBe(true)
+  for (const change of [{ id: 'b' }, { ownerId: 'other' }, { revision: 1 }, { revision: undefined }, { updatedAt: 'v2' }]) {
+    expect(sameInspectionVersion(opened, { ...opened, ...change })).toBe(false)
+  }
 })
 
 test('photo verification needs the exact file and the same saved inspection version', () => {
