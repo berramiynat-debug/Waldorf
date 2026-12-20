@@ -41,12 +41,25 @@ export function selectToolsForTurn(allDeclarations, input, context = {}) {
     const extractStyle = byName.get('extractStyle')
     return extractStyle ? [extractStyle] : []
   }
+  const messageText = String(input?.message ?? '').toLowerCase()
   const haystack = [
     input?.message,
     input?.route,
     context?.route,
     context?.feature,
   ].filter(Boolean).join(' ').toLowerCase()
+  const climatePattern = /climate|weather|forecast|temperature|rain|hava|iklim|sıcaklık|sicaklik|yağmur|yagmur/
+  const forensicsPattern = /forensic|inspection|inspect|cutting|cut plan|cut-plan|loomtrace|inceleme|kesim|\bcut\b/
+  const discoveryPattern = /discovery|fabric|fiber|fibre|product|library|kumaş|kumas|elyaf|ürün|urun|mağaza|magaza/
+  const wardrobePattern = /\b(wardrobe|designs?|dolap\w*|tasarım\w*|tasarim\w*|koleksiyon\w*|saved|kayıtlı|kayitli)\b/
+  const fragrancePattern = /perfume|fragrance|scent|parfüm|parfum|koku|\bnote\b|\bnotes\b|nota|accord|akor|twin|constellation|signature|\bdna\b|preference|tercih|imza/
+
+  const msgClimate = climatePattern.test(messageText)
+  const msgForensics = forensicsPattern.test(messageText)
+  const msgDiscovery = discoveryPattern.test(messageText)
+  const msgWardrobe = wardrobePattern.test(messageText)
+  const msgFragrance = fragrancePattern.test(messageText)
+
   const selected = []
   const add = name => {
     if (selected.length >= MAX_TOOLS_PER_TURN) return false
@@ -54,6 +67,27 @@ export function selectToolsForTurn(allDeclarations, input, context = {}) {
     selected.push(name)
     return true
   }
+
+  const singleMessageDomainCount = [msgClimate, msgForensics, msgDiscovery, msgWardrobe].filter(Boolean).length
+  if (!msgFragrance && singleMessageDomainCount === 1) {
+    if (msgForensics) {
+      add('getOwnedInspection')
+      add('getOwnedCuttingPlan')
+    } else if (msgClimate) {
+      add('getForecast')
+    } else if (msgDiscovery) {
+      for (const name of ['searchProducts', 'matchFabric', 'reverseProduct', 'getFiber']) add(name)
+    } else if (msgWardrobe) {
+      add('listOwnedDesigns')
+    }
+    if (selected.length > 0) {
+      return selected.slice(0, MAX_TOOLS_PER_TURN).map(name => byName.get(name))
+    }
+  }
+
+  const hasClimate = climatePattern.test(haystack)
+  const hasForensics = forensicsPattern.test(haystack)
+  const hasDiscovery = discoveryPattern.test(haystack)
   for (const name of CORE_TOOL_NAMES) add(name)
 
   const contextual = []
@@ -62,13 +96,13 @@ export function selectToolsForTurn(allDeclarations, input, context = {}) {
       if (!contextual.includes(name)) contextual.push(name)
     }
   }
-  if (/climate|weather|forecast|temperature|rain|hava|iklim|sıcaklık|sicaklik|yağmur|yagmur/.test(haystack)) {
+  if (hasClimate) {
     addContextual('getForecast')
   }
-  if (/forensic|inspection|inspect|cutting|cut plan|cut-plan|loomtrace|inceleme|kesim|\bcut\b/.test(haystack)) {
+  if (hasForensics) {
     addContextual('getOwnedInspection', 'getOwnedCuttingPlan')
   }
-  if (/discovery|fabric|fiber|fibre|product|library|kumaş|kumas|elyaf|ürün|urun|mağaza|magaza/.test(haystack)) {
+  if (hasDiscovery) {
     addContextual('searchProducts', 'matchFabric', 'reverseProduct', 'getFiber')
   }
   let contextualCount = 0
@@ -444,6 +478,15 @@ function reconcileGrounding(text, verified) {
   }
 }
 
+function summarizeMirrorProposal(args) {
+  const parts = [`Visible style suggestion: pattern ${args.pattern}`]
+  if (args.category) parts.push(`category ${args.category}`)
+  if (Array.isArray(args.styleTags) && args.styleTags.length > 0) {
+    parts.push(`style tags ${args.styleTags.join(', ')}`)
+  }
+  return `${parts.join(', ')}. Review and confirm before applying.`
+}
+
 function synthesizeFromVerified(verified, reason) {
   const parts = []
   if (verified.perfumes.length > 0) {
@@ -590,28 +633,45 @@ async function runDeterministic({ input, ctx, registry, verified, env, options }
     return result
   }
 
-  const searchArgs = { limit: 5 }
-  if (term) searchArgs.q = term
-  const perfumeResult = await call('searchPerfumes', searchArgs)
-  await call('searchNotes', searchArgs)
+  const wantsFabricMatch = /\b(match fabric|fabric match|material match|fabric twin|kumaş eşleştir\w*|kumaş eşleş\w*)\b/i.test(lower) ||
+    (Boolean(context.fabricDraft) && /\b(match|twin|similar|benzer\w*|eşleştir\w*)\b/i.test(lower))
+  const wantsMatch = /\b(twin|twinning|match|matches|similar|dupe|duplicate|clone|equivalent|benzer|benzeri|ikiz|eşleş\w*|eşdeğer)\b/i.test(lower) &&
+    !wantsFabricMatch
+  const wantsDna = /\b(signature|dna|preference|preferences|profile|imza\w*|tercih\w*)\b/i.test(lower)
+  const wantsWardrobe = /\b(wardrobe|designs?|dolap\w*|tasarım\w*|koleksiyon\w*|saved|kayıtlı)\b/i.test(lower)
+  const wantsClimate = /\b(climate|weather|forecast|temperature|rain|hava\w*|iklim\w*|sıcaklık\w*|yağmur\w*)\b/i.test(lower)
+  const wantsGeneralForensics = /\b(forensic\w*|loomtrace)\b/i.test(lower)
+  const wantsInspection = wantsGeneralForensics || /\b(inspection\w*|inspect\w*|defect\w*|inceleme\w*|kusur\w*)\b/i.test(lower)
+  const wantsCuttingPlan = wantsGeneralForensics || /\b(cutting|cut[\s-]?plan\w*|ghost[\s-]?cut|kesim\w*)\b/i.test(lower)
+  const wantsLibrary = /\b(library|fiber\w*|fibre\w*|textile\w*|kütüphane\w*|elyaf\w*|kumaş\w*)\b/i.test(lower)
+  const wantsProducts = /\b(discovery|products?|shop\w*|shopping|market\w*|brand\w*|ürün\w*|mağaza\w*|marka\w*|fiyat\w*|price)\b/i.test(lower)
+  const wantsReverse = /\b(reverse|image search|görsel ara\w*|fotoğrafla)\b/i.test(lower)
+  const wantsFragranceCatalog = /\b(perfume\w*|fragrance\w*|scent\w*|parfüm\w*|koku\w*|note\w*|nota\w*|accord\w*|akor\w*|house\w*|bergamot|rose|cedar|amber|vanilla|oud|musk|jasmine|vetiver|sandalwood|lavender|citrus|floral|woody|oriental|spicy)\b/i.test(lower)
+  const hasSpecificIntent = wantsMatch || wantsDna || wantsWardrobe || wantsClimate ||
+    wantsInspection || wantsCuttingPlan || wantsLibrary || wantsFabricMatch || wantsProducts || wantsReverse
+  const shouldSearchFragranceCatalog = wantsFragranceCatalog || !hasSpecificIntent
 
-  const wantsMatch = /\b(twin|twinning|match|matches|similar|dupe|duplicate|clone|equivalent|benzer|benzeri|ikiz|eşleş\w*|eşdeğer)\b/i.test(lower)
+  let perfumeResult = null
+  if (shouldSearchFragranceCatalog) {
+    const searchArgs = { limit: 5 }
+    if (term) searchArgs.q = term
+    perfumeResult = await call('searchPerfumes', searchArgs)
+    await call('searchNotes', searchArgs)
+  }
+
   if (wantsMatch && context.fragranceDraft) {
     matchResult = await call('matchFragrance', { spec: context.fragranceDraft, limit: 5 })
   }
 
-  const wantsDna = /\b(signature|dna|preference|preferences|profile|imza\w*|tercih\w*)\b/i.test(lower)
   if (wantsDna) {
     dnaResult = await call('getSignatureDna', { limit: 5 })
   }
 
-  const wantsWardrobe = /\b(wardrobe|designs?|dolap\w*|tasarım\w*|koleksiyon\w*|saved|kayıtlı)\b/i.test(lower)
   if (wantsWardrobe) {
     roomKeys.add('wardrobe')
     designsResult = await call('listOwnedDesigns', { limit: 10 })
   }
 
-  const wantsClimate = /\b(climate|weather|forecast|temperature|rain|hava\w*|iklim\w*|sıcaklık\w*|yağmur\w*)\b/i.test(lower)
   if (wantsClimate) {
     roomKeys.add('climate')
     const city = extractCityFromMessage(message)
@@ -625,21 +685,17 @@ async function runDeterministic({ input, ctx, registry, verified, env, options }
     }
   }
 
-  const wantsForensics = /\b(forensic\w*|inspection\w*|inspect\w*|defect\w*|cutting|cut plan|loomtrace|inceleme\w*|kesim\w*)\b/i.test(lower)
-  if (wantsForensics) {
+  if (wantsInspection || wantsCuttingPlan) {
     roomKeys.add('forensics')
-    inspectionResult = await call('getOwnedInspection', { limit: 5 })
-    cuttingPlanResult = await call('getOwnedCuttingPlan', { limit: 5 })
+    if (wantsInspection) inspectionResult = await call('getOwnedInspection', { limit: 5 })
+    if (wantsCuttingPlan) cuttingPlanResult = await call('getOwnedCuttingPlan', { limit: 5 })
   }
 
-  const wantsLibrary = /\b(library|fiber\w*|fibre\w*|textile\w*|kütüphane\w*|elyaf\w*|kumaş\w*)\b/i.test(lower)
   if (wantsLibrary) {
     roomKeys.add('library')
     fiberResult = await call('getFiber', { limit: 10 })
   }
 
-  const wantsFabricMatch = /\b(match fabric|fabric match|material match|fabric twin|kumaş eşleştir\w*|kumaş eşleş\w*)\b/i.test(lower) ||
-    (Boolean(context.fabricDraft) && /\b(match|twin|similar|benzer\w*|eşleştir\w*)\b/i.test(lower))
   if (wantsFabricMatch) {
     roomKeys.add('discovery')
     const args = { limit: 5 }
@@ -650,8 +706,6 @@ async function runDeterministic({ input, ctx, registry, verified, env, options }
     fabricMatchResult = await call('matchFabric', args)
   }
 
-  const wantsProducts = /\b(discovery|products?|shop\w*|shopping|market\w*|brand\w*|ürün\w*|mağaza\w*|marka\w*|fiyat\w*|price)\b/i.test(lower)
-  const wantsReverse = /\b(reverse|image search|görsel ara\w*|fotoğrafla)\b/i.test(lower)
   if (wantsProducts) {
     roomKeys.add('discovery')
     const args = { limit: 5 }
@@ -666,17 +720,19 @@ async function runDeterministic({ input, ctx, registry, verified, env, options }
   }
 
   const lines = ['[Deterministic Mode]']
-  if (verified.perfumes.length > 0) {
-    lines.push(`Verified catalog fragrances: ${verified.perfumes.slice(0, 5)
-      .map(item => `${item.name} (${item.house || 'unknown house'}) [${item.id}]`).join('; ')}.`)
-  } else {
-    lines.push(`No matching catalog fragrance was found for "${term}".`)
-  }
-  if (verified.notes.length > 0) {
-    lines.push(`Verified catalog notes: ${verified.notes.slice(0, 5)
-      .map(item => `${item.name} [${item.id}]${item.family ? ` (${item.family})` : ''}`).join('; ')}.`)
-  } else {
-    lines.push('No matching catalog note was found.')
+  if (shouldSearchFragranceCatalog) {
+    if (verified.perfumes.length > 0) {
+      lines.push(`Verified catalog fragrances: ${verified.perfumes.slice(0, 5)
+        .map(item => `${item.name} (${item.house || 'unknown house'}) [${item.id}]`).join('; ')}.`)
+    } else {
+      lines.push(`No matching catalog fragrance was found for "${term}".`)
+    }
+    if (verified.notes.length > 0) {
+      lines.push(`Verified catalog notes: ${verified.notes.slice(0, 5)
+        .map(item => `${item.name} [${item.id}]${item.family ? ` (${item.family})` : ''}`).join('; ')}.`)
+    } else {
+      lines.push('No matching catalog note was found.')
+    }
   }
   if (matchResult && matchResult.status === 'ok') {
     const items = Array.isArray(matchResult.data?.items) ? matchResult.data.items : []
@@ -720,7 +776,7 @@ async function runDeterministic({ input, ctx, registry, verified, env, options }
       const data = result.data
       const items = Array.isArray(data) ? data : data?.items ?? data?.matches ?? data?.data ?? data?.fibers
       if (Array.isArray(items) && items.length > 0) {
-        lines.push(`${label}: ${items.slice(0, 3).map(item => item.name ?? item.id ?? 'record').join(', ')}.`)
+        lines.push(`${label}: ${items.slice(0, 3).map(item => item.name ?? item.rollId ?? item.id ?? 'record').join(', ')}.`)
       } else if (typeof data?.message === 'string' && data.message) {
         lines.push(`${label}: ${sanitizeText(data.message, 240)}`)
       } else {
@@ -874,6 +930,10 @@ async function runAiMode({ input, ctx, registry, verified, options, env, convers
         ...(result?.status === 'error' && result?.code ? { code: result.code } : {}),
       })
       results.push({ name: call.name, result })
+    }
+    if (isMirror && proposals.length > 0) {
+      finalText = text || summarizeMirrorProposal(proposals[0].args)
+      break
     }
     if (cycleDetected) {
       finalText = text || synthesizeFromVerified(verified, 'a repeated tool call cycle was detected')

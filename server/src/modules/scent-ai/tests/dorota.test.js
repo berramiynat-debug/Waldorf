@@ -911,7 +911,7 @@ describe('DOROTA integration hardening', () => {
           args: { pattern: 'plaid', category: 'shirt', styleTags: ['casual'] },
         }],
       })
-      .mockResolvedValueOnce({ text: 'Visible style suggestion ready.' })
+      .mockResolvedValueOnce({ text: 'Must not be called after a valid extractStyle proposal.' })
     const result = await chatWithDorota({
       message: 'Use extractStyle to suggest only visible pattern, garment category and style. Do not infer fibre composition.',
       context: { feature: 'mirror' },
@@ -919,7 +919,10 @@ describe('DOROTA integration hardening', () => {
       imageBase64,
       conversationId: 'mirror-conv',
     }, ctx(), { aiRunner, env: baseEnv })
-    expect(aiRunner).toHaveBeenCalledTimes(2)
+    expect(aiRunner).toHaveBeenCalledTimes(1)
+    const imageBearingCalls = aiRunner.mock.calls.filter(([req]) =>
+      req.messages?.some(message => message.parts?.some(part => Boolean(part.inlineData))))
+    expect(imageBearingCalls).toHaveLength(1)
     const request = aiRunner.mock.calls[0][0]
     expect(request.purpose).toBe('mirror')
     expect(request.consent).toBe(true)
@@ -934,11 +937,32 @@ describe('DOROTA integration hardening', () => {
       tool: 'extractStyle',
       args: { pattern: 'plaid', category: 'shirt', styleTags: ['casual'] },
     }])
+    expect(result.reply).toMatch(/pattern plaid/i)
+    expect(result.reply).not.toMatch(/cotton|wool|silk|linen|polyester/i)
     const stored = await mongoose.connection.db.collection('dorotaConversations').findOne({
       _id: `${ownerA}:mirror-conv`,
     })
     expect(stored).toBeTruthy()
     expect(JSON.stringify(stored)).not.toContain(imageBase64)
+
+    const mockGatewayRun = vi.fn().mockResolvedValueOnce({
+      data: '',
+      toolCalls: [{ name: 'extractStyle', args: { pattern: 'stripe', category: 'jacket', styleTags: ['tailored'] } }],
+      usage: { promptTokenCount: 10, candidatesTokenCount: 8, totalTokenCount: 18 },
+      model: 'gemini-free-test',
+    })
+    const gateway = createAiGateway({ env: baseEnv, berraGateway: { runAI: mockGatewayRun } })
+    const gatewayResult = await chatWithDorota({
+      message: 'Use extractStyle to suggest visible style.',
+      context: { feature: 'mirror' },
+      consentImage: true,
+      imageBase64,
+    }, ctx(), { aiRunner: gateway, env: baseEnv })
+    expect(mockGatewayRun).toHaveBeenCalledTimes(1)
+    expect(gatewayResult.proposals).toEqual([{
+      tool: 'extractStyle',
+      args: { pattern: 'stripe', category: 'jacket', styleTags: ['tailored'] },
+    }])
 
     const registry = createToolRegistry({ disableDynamicImports: true })
     const cleaned = await registry.executeToolCall('extractStyle', {
@@ -951,5 +975,54 @@ describe('DOROTA integration hardening', () => {
       tool: 'extractStyle',
       args: { pattern: 'plaid', category: 'shirt', styleTags: ['casual'] },
     })
+  })
+
+  test('scopes tools and warnings by context so "show my inspections" does not search perfumes or notes', async () => {
+    const registry = createToolRegistry({
+      disableDynamicImports: true,
+      ports: {
+        getOwnedInspection: async (_args, requestCtx) => ({
+          data: [{ id: 'insp-1', name: 'ROLL-1', ownerId: requestCtx.userId }],
+          meta: { total: 1 },
+        }),
+      },
+    })
+    const deterministic = await chatWithDorota({
+      message: 'show my inspections',
+      mode: 'deterministic',
+      route: '/perfume',
+      context: { feature: 'perfume', route: '/perfume' },
+    }, ctx(), { aiRunner: vi.fn(), registry, env: baseEnv })
+    expect(deterministic.toolCalls.map(call => call.name)).toEqual(['getOwnedInspection'])
+    expect(deterministic.reply).toMatch(/Owned inspection: ROLL-1/)
+    expect(deterministic.reply).not.toMatch(/No matching catalog fragrance/i)
+    expect(deterministic.reply).not.toMatch(/No matching catalog note/i)
+    expect(deterministic.references).toContainEqual({
+      kind: 'room',
+      id: 'forensics',
+      label: 'Forensics',
+      path: '/forensics',
+    })
+
+    const aiRunner = vi.fn().mockResolvedValueOnce({ text: 'You have 1 inspection.' })
+    await chatWithDorota({
+      message: 'show my inspections',
+      mode: 'ai',
+      route: '/perfume',
+      context: { feature: 'perfume', route: '/perfume' },
+    }, ctx(), { aiRunner, registry, env: baseEnv })
+    const offeredTools = aiRunner.mock.calls[0][0].tools.map(tool => tool.name)
+    expect(offeredTools).toEqual(['getOwnedInspection', 'getOwnedCuttingPlan'])
+    expect(offeredTools).not.toContain('searchPerfumes')
+    expect(offeredTools).not.toContain('searchNotes')
+
+    const weatherOnly = await chatWithDorota({
+      message: 'what is the weather',
+      mode: 'deterministic',
+    }, ctx(), { aiRunner: vi.fn(), registry, env: baseEnv })
+    expect(weatherOnly.toolCalls).toEqual([])
+    expect(weatherOnly.reply).toMatch(/specify a city/i)
+    expect(weatherOnly.reply).not.toMatch(/No matching catalog fragrance/i)
+    expect(weatherOnly.reply).not.toMatch(/No matching catalog note/i)
   })
 })

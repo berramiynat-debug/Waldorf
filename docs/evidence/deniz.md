@@ -30,6 +30,17 @@
 
 ---
 
+## Verification Evidence (2026-12-20)
+
+Updated `server/src/modules/scent-ai/services/dorota.js` and `server/src/modules/scent-ai/tests/dorota.test.js`:
+- **Mirror `extractStyle` single image call:** `runAiMode` now breaks out of the tool loop immediately after a valid `extractStyle` proposal is accepted, returning the model text or a sanitized plain-text summary (`summarizeMirrorProposal`). Verified via both direct `aiRunner` and `createAiGateway` + mock gateway that only 1 image-bearing request (`inlineData`) is sent.
+- **Context-scoped tools and warnings:** `runDeterministic` no longer runs `searchPerfumes`/`searchNotes` or emits unrelated catalog-not-found warnings for non-fragrance domain queries such as `"show my inspections"` or `"what is the weather"` (even when called from `/perfume`). `selectToolsForTurn` scopes single-domain non-fragrance turns in AI mode to that domain's tools (e.g. `['getOwnedInspection', 'getOwnedCuttingPlan']`).
+
+| Command | Scope | Result |
+|---|---|---|
+| `npm run check` | `eslint .` + `vitest run` + `vite build` + `vitest run --mode=contracts` | **PASS**: ESLint 0 errors; Vitest 7 files / 82 tests passed (`fragranceUtils.test.js` 10, `constellation.test.js` 10, `similarity.test.js` 14, `signature.test.js` 6, `dorota.test.js` 29, `api.test.js` 10, `auth.test.js` 3); Vite build succeeded; Contract tests 2 files / 8 tests passed (`shared.contract.test.js` 3, `scent-ai.contract.test.js` 5). |
+| `GITHUB_HEAD_REF=feat/deniz-scent-ai DIFF_BASE_SHA=e87cb51 node scripts/check-ownership.js` | CI path ownership enforcement | **PASS** (`OWNERSHIP_OK`, exit code 0). |
+
 ## Verification Evidence (2026-12-15)
 
 | Command | Scope | Result |
