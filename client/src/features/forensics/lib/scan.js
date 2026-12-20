@@ -7,6 +7,8 @@ export function scanImage(input, { signal, onProgress = () => {} } = {}) {
     const worker = new Worker(new URL('./detect.worker.js', import.meta.url), { type: 'module' });
     function finish(callback, payload) {
       signal?.removeEventListener('abort', abort);
+      worker.onmessage = null;
+      worker.onerror = null;
       worker.terminate();
       callback(payload);
     }

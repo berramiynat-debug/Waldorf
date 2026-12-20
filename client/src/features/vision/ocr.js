@@ -13,22 +13,27 @@ export async function recognizeLabel(canvas, { onProgress, signal, createWorker 
   try {
     worker = await create(['tur', 'eng'], 1, {
       workerPath, corePath, langPath: TESSDATA_URL, cacheMethod: 'none', workerBlobURL: false,
-      logger: ({ progress, status }) => onProgress?.({ progress, status }),
+      logger: ({ progress, status }) => { if (!signal?.aborted) onProgress?.({ progress, status }) },
     })
   } catch (error) {
     throw new Error('Local OCR could not start. The Turkish/English language files may be missing at ' + TESSDATA_URL +
       '. You can type the label text instead. (' + (error?.message ?? error) + ')')
   }
-  const abort = () => worker.terminate()
-  signal?.addEventListener('abort', abort, { once: true })
+  // Terminating Tesseract alone may leave recognize() pending. Reject our wait too.
+  let abort
   try {
-    const { data } = await worker.recognize(canvas, {}, { text: true, blocks: true })
+    if (signal?.aborted) throw new DOMException('OCR cancelled.', 'AbortError')
+    const cancelled = new Promise((_, reject) => {
+      abort = () => reject(new DOMException('OCR cancelled.', 'AbortError'))
+      signal?.addEventListener('abort', abort, { once: true })
+    })
+    const { data } = await Promise.race([worker.recognize(canvas, {}, { text: true, blocks: true }), cancelled])
     if (signal?.aborted) throw new DOMException('OCR cancelled.', 'AbortError')
     const lines = (data.blocks ?? []).flatMap(block => block.paragraphs ?? []).flatMap(paragraph => paragraph.lines ?? [])
       .map(line => ({ text: line.text.trim(), confidence: line.confidence }))
     return { text: data.text, confidence: data.confidence, lines }
   } finally {
-    signal?.removeEventListener('abort', abort)
+    if (abort) signal?.removeEventListener('abort', abort)
     await worker.terminate().catch(() => {})
   }
 }

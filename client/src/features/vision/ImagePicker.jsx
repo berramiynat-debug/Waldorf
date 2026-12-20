@@ -14,6 +14,8 @@ export function useCroppedImage() {
     setError('')
     const current = ++run.current
     if (!file) return
+    setPhoto(null)
+    setRegion(null)
     try {
       const image = await openImage(file, 1024)
       // A newer selection wins; a slower earlier decode is discarded.

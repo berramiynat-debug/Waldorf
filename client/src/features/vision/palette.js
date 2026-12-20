@@ -1,14 +1,40 @@
 const MAX_SAMPLES = 50_000;
 
-export function extractPalette(rgba, limit = 5) {
+// Stratify the full crop into equal ranges of adjacent pairs. A fixed xorshift32
+// seed jitters each selection independently of the pattern's period. Sampling
+// both neighbours balances alternating pixels. Filter alpha only after selection.
+function samplePixels(rgba, limit) {
   if (!(rgba instanceof Uint8ClampedArray) || rgba.length % 4 !== 0 || !Number.isInteger(limit) || limit < 1 || limit > 12) {
     throw new RangeError('Invalid palette input.');
   }
+  const samples = []
+  const pixels = rgba.length / 4
+  const sampledCount = Math.min(pixels, MAX_SAMPLES)
+  const take = i => { if (rgba[i + 3] >= 128) samples.push(i) }
+  if (pixels <= MAX_SAMPLES) {
+    for (let i = 0; i < rgba.length; i += 4) take(i)
+  } else {
+    let seed = 0x9e3779b9
+    for (let pair = 0; pair < MAX_SAMPLES / 2; pair++) {
+      seed ^= seed << 13
+      seed ^= seed >>> 17
+      seed ^= seed << 5
+      const offset = Math.floor((pair + (seed >>> 0) / 2 ** 32) * pixels / MAX_SAMPLES) * 8
+      take(offset)
+      take((offset + 4) % rgba.length)
+    }
+  }
+  return { samples, sampledCount }
+}
+
+export function extractPalette(rgba, limit = 5) {
+  return histogram(rgba, samplePixels(rgba, limit).samples, limit)
+}
+
+function histogram(rgba, samples, limit) {
   const bins = new Map();
-  const stride = Math.max(1, Math.ceil(rgba.length / 4 / MAX_SAMPLES)) * 4;
-  let count = 0;
-  for (let i = 0; i < rgba.length; i += stride) {
-    if (rgba[i + 3] < 128) continue;
+  const count = samples.length
+  for (const i of samples) {
     const [r, g, b] = rgba.subarray(i, i + 3);
     const key = (r >> 5) * 64 + (g >> 5) * 8 + (b >> 5);
     const bin = bins.get(key) ?? { r: 0, g: 0, b: 0, count: 0, key };
@@ -17,7 +43,6 @@ export function extractPalette(rgba, limit = 5) {
     bin.b += b;
     bin.count++;
     bins.set(key, bin);
-    count++;
   }
   const ordered = [...bins.values()].sort((a, b) => b.count - a.count || a.key - b.key);
   const groups = ordered.slice(0, limit).map(bin => ({ ...bin }));
@@ -62,21 +87,15 @@ const hexOf = rgb => '#' + rgb.map(value => Math.round(value).toString(16).padSt
 
 /**
  * PaletteResult (Çağlar spec V2). Deterministic k-means in L*a*b* (D65): seeded from the stable histogram
- * palette above, at most `maxIterations` Lloyd steps (early stop when no label changes) over an evenly
- * strided sample of opaque pixels (alpha ≥ 128). Clusters closer than `mergeDeltaE` ΔE76 are merged.
+ * palette above, at most `maxIterations` Lloyd steps (early stop when no label changes) over the same
+ * stratified sample (alpha ≥ 128). Clusters closer than `mergeDeltaE` ΔE76 are merged.
  * The display hex is the mean sRGB of the member pixels. Sorted by population, ties by hex.
  */
 export function extractPaletteResult(rgba, { k = 5, maxIterations = 20, mergeDeltaE = MERGE_DELTA_E76 } = {}) {
   if (!Number.isInteger(k) || k < 2 || k > 12) throw new RangeError('Use 2 to 12 colors.')
   if (!Number.isInteger(maxIterations) || maxIterations < 1 || maxIterations > 20) throw new RangeError('Use 1 to 20 iterations.')
-  const seeds = extractPalette(rgba, k)
-  const stride = Math.max(1, Math.ceil(rgba.length / 4 / MAX_SAMPLES)) * 4
-  const samples = []
-  let sampledCount = 0
-  for (let i = 0; i < rgba.length; i += stride) {
-    sampledCount++
-    if (rgba[i + 3] >= 128) samples.push(i)
-  }
+  const { samples, sampledCount } = samplePixels(rgba, k)
+  const seeds = histogram(rgba, samples, k)
   const empty = { colors: [], sampledCount, validCount: samples.length, method: PALETTE_METHOD, k, iterations: 0, mergeDeltaE }
   if (!seeds.length) return empty
   const labs = samples.map(offset => srgbToLab(rgba[offset], rgba[offset + 1], rgba[offset + 2]))

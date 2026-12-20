@@ -1,17 +1,31 @@
 // Optional contract fields (scan settings, quantity, outline) are only offered when the shared schema accepts them,
 // so this room works before and after the Platform contract change.
 import { CutPlanInput, InspectionInput } from '@waldorf/contracts'
+import { MAX_FLATTEN_RADIUS } from './detect.js'
 
 export const STORES_DETECTOR = 'detector' in InspectionInput.shape
 const piece = CutPlanInput.shape.pieces.element.shape
 export const PLANS_OUTLINES = 'quantity' in piece && 'polygonMm' in piece
 
 /** Settings stored with an inspection. The optional aids have no field of their own, so the version names them. */
-export function detectorSettings({ threshold, minArea, scaleX, scaleY, flattenRadius, chroma }) {
+export function detectorSettings({ threshold, minArea, scaleX, scaleY, flattenRadius, chroma, photoMode }) {
   return {
-    algorithmVersion: 'loomtrace-robust-z-v1' + (flattenRadius ? '+flat' + flattenRadius : '') + (chroma ? '+chroma' : ''),
+    algorithmVersion: (photoMode ? 'loomtrace-local-v2' : 'loomtrace-robust-z-v1')
+      + (flattenRadius ? '+flat' + flattenRadius : '') + (chroma ? '+chroma' : ''),
     threshold, minArea, analysisScale: Math.min(1, 1 / Math.max(scaleX, scaleY)),
   }
+}
+
+const STORED_VERSION = /^loomtrace-(robust-z-v1|local-v2)(?:\+flat([1-9]\d*))?(\+chroma)?$/
+
+/** Scan settings of a stored inspection, so a reopened one is re-scanned the same way. Null when they cannot be read. */
+export function restoreDetectorSettings(detector) {
+  const match = STORED_VERSION.exec(detector?.algorithmVersion ?? '')
+  const flattenRadius = Number(match?.[2] ?? 0)
+  if (!match || flattenRadius > MAX_FLATTEN_RADIUS || !(detector.threshold > 0)
+    || !Number.isInteger(detector.minArea) || detector.minArea < 1) return null
+  return { photoMode: match[1] === 'local-v2', flattenRadius, chroma: Boolean(match[3]),
+    threshold: detector.threshold, minArea: detector.minArea }
 }
 
 /**

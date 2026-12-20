@@ -87,15 +87,23 @@ export function normalizeProfile(raw) {
   })
 }
 
+// Only collapse round-off from the scale, length and area divisions at a decision boundary.
+// Never round measured lengths to display precision before scoring.
+function atBoundary(value, limit) {
+  return Math.abs(value - limit) <= 4 * Number.EPSILON * Math.abs(limit) ? limit : value
+}
+
 export function defectPoints(type, lengthMm, profile) {
   if (!positive(lengthMm)) throw new ScoringError('INVALID_GEOMETRY', 'Defect length must be positive.')
-  if (type === 'hole') return lengthMm <= profile.holeBreakpointMm ? profile.holePoints[0] : profile.holePoints[1]
-  return profile.lengthPoints[profile.lengthBreakpointsMm.filter(limit => lengthMm > limit).length]
+  const exceeds = limit => atBoundary(lengthMm, limit) > limit
+  if (type === 'hole') return profile.holePoints[exceeds(profile.holeBreakpointMm) ? 1 : 0]
+  return profile.lengthPoints[profile.lengthBreakpointsMm.filter(exceeds).length]
 }
 
 /** Linear-yard strip index of a confirmed box, counted from the roll start. */
 export function stripIndex(boxPx, { roi, pixelsPerMm, segment }, profile) {
-  return Math.floor((segment.startMm + (boxPx.y - roi.y) / pixelsPerMm) / profile.linearYardMm)
+  const yards = (segment.startMm + (boxPx.y - roi.y) / pixelsPerMm) / profile.linearYardMm
+  return Math.floor(atBoundary(yards, Math.round(yards)))
 }
 
 /**
@@ -157,7 +165,7 @@ export function scoreInspection(input, profile) {
     strips.set(strip, (strips.get(strip) ?? 0) + points)
   }
   const cappedPoints = [...strips.values()].reduce((sum, points) => sum + Math.min(points, profile.capPerLinearYard), 0)
-  const score100 = cappedPoints / areaYd2 * profile.reportAreaYd2
+  const score100 = atBoundary(cappedPoints / areaYd2 * profile.reportAreaYd2, profile.reviewThreshold)
   const grade = score100 <= profile.reviewThreshold ? GRADES.within : GRADES.above
   return { rawPoints, cappedPoints, areaYd2, score100, grade }
 }

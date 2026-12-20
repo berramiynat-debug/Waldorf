@@ -71,6 +71,57 @@ describe('LOOMTRACE detector (K-T01)', () => {
   })
 })
 
+describe('LOOMTRACE local contrast on photographs', () => {
+  test('preserves the original stain and thread in full-resolution coordinates', () => {
+    const result = detectDefects({ ...base(), scaleX: 4, scaleY: 2.5, photoMode: true, chroma: true })
+    const expected = truth.map(b => ({ x: 4 * b.x, y: 2.5 * b.y, w: 4 * b.w, h: 2.5 * b.h }))
+    expect(evaluateDetections(result.candidates.map(c => c.boxPx), expected)).toMatchObject({ tp: 2, fp: 0, fn: 0 })
+  })
+
+  test('keeps small holes on a full preview and suppresses repeated weave', () => {
+    const box = { x: 402, y: 320, w: 5, h: 5, value: 15 }
+    const input = { width: 800, height: 600, roi: { x: 40, y: 30, w: 720, h: 540 },
+      reference: { x: 64, y: 48, w: 120, h: 90 }, photoMode: true, chroma: true }
+    const result = detectDefects({ ...input, rgba: fabric(800, 600, [box]) })
+    expect(evaluateDetections(result.candidates.map(c => c.boxPx), [box])).toMatchObject({ tp: 1, fp: 0 })
+    expect(detectDefects({ ...input, rgba: fabric(800, 600, []) }).candidates).toEqual([])
+  })
+
+  test('keeps a small spot and a three-pixel thread on shaded weave without marking the shadow', () => {
+    const boxes = [{ x: 120, y: 45, w: 5, h: 5, value: 35 }, truth[1]]
+    const rgba = fabric(width, height, boxes)
+    for (let i = 0; i < width * height; i++) {
+      const shadow = (i % width) * 0.4
+      for (let c = 0; c < 3; c++) rgba[i * 4 + c] -= shadow
+    }
+    const progress = []
+    const result = detectDefects({ ...base(), rgba, photoMode: true }, p => progress.push(p))
+    expect(evaluateDetections(result.candidates.map(c => c.boxPx), boxes)).toMatchObject({ tp: 2, fp: 0, fn: 0 })
+    expect(result.warnings.map(w => w.code)).toContain('UNEVEN_LIGHT')
+    expect(progress).toEqual([...progress].sort((a, b) => a - b))
+    expect(progress.at(-1)).toBe(1)
+  })
+
+  test('rejects invalid settings and hidden RGB near the local window', () => {
+    expect(() => detectDefects({ ...base(), photoMode: 'false' })).toThrow(/settings/)
+    const input = base()
+    input.rgba[4 * (80 * width + 6) + 3] = 0
+    expect(() => detectDefects({ ...input, photoMode: true })).toThrow(/Transparent/)
+  })
+
+  test('warns about a smoother reference even when weave is suppressed in the mask', () => {
+    const input = base()
+    const rgba = fabric(width, height, [])
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      if (x > 55 || y > 55) continue
+      for (let c = 0; c < 3; c++) rgba[(y * width + x) * 4 + c] = 150 + (x + y) % 2
+    }
+    const result = detectDefects({ ...input, rgba, photoMode: true })
+    expect(result.warnings.map(w => w.code)).toContain('REFERENCE_MISMATCH')
+    expect(result.candidates).toEqual([])
+  })
+})
+
 describe('evaluation metrics', () => {
   test('IoU, matching and empty sets', () => {
     expect(iou({ x: 0, y: 0, w: 10, h: 10 }, { x: 5, y: 0, w: 10, h: 10 })).toBeCloseTo(1 / 3)
@@ -170,6 +221,8 @@ describe('LOOMTRACE optional capture aids', () => {
     expect(evaluateDetections(detectDefects(settings).candidates.map(c => c.boxPx), [box], 0.5).tp).toBe(0)
     const scores = evaluateDetections(detectDefects({ ...settings, chroma: true }).candidates.map(c => c.boxPx), [box], 0.5)
     expect(scores).toMatchObject({ tp: 1, fp: 0 })
+    const local = detectDefects({ ...settings, chroma: true, photoMode: true })
+    expect(evaluateDetections(local.candidates.map(c => c.boxPx), [box])).toMatchObject({ tp: 1, fp: 0 })
   })
 
   test('rejects invalid aid settings', () => {
@@ -184,4 +237,38 @@ describe('LOOMTRACE optional capture aids', () => {
     const b = detectDefects({ ...base(), flattenRadius: 0, chroma: false })
     expect(b.candidates).toEqual(a.candidates)
   })
+})
+
+test.each(['roi', 'reference'])('transparent %s cannot produce an empty clean scan', part => {
+  const input = base()
+  const box = input[part]
+  for (let y = box.y; y < box.y + box.h; y++) {
+    for (let x = box.x; x < box.x + box.w; x++) input.rgba[4 * (y * width + x) + 3] = 0
+  }
+  expect(() => detectDefects(input)).toThrow(/transparent/i)
+})
+
+test('late worker progress cannot overwrite the next scan after cancellation', async () => {
+  const { scanImage } = await import('../lib/scan.js')
+  let worker
+  globalThis.Worker = class {
+    constructor() { worker = this }
+    postMessage() {}
+    terminate() {}
+  }
+  try {
+    const controller = new AbortController()
+    const values = []
+    const running = scanImage(base(), { signal: controller.signal, onProgress: n => values.push(n) })
+    controller.abort()
+    worker.onmessage?.({ data: { progress: 0.8 } })
+    await expect(running).rejects.toMatchObject({ name: 'AbortError' })
+    expect(values).toEqual([])
+  } finally { delete globalThis.Worker }
+})
+
+test('an opaque blank ROI cannot be validated by a separate textured reference', () => {
+  const roi = { x: 90, y: 70, w: 50, h: 40 }
+  const rgba = fabric(width, height, [{ ...roi, value: 255 }])
+  expect(() => detectDefects({ ...base(), rgba, roi })).toThrow(/no visible texture/i)
 })

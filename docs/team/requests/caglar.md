@@ -20,3 +20,11 @@ Delivered on `feat/berra-platform` and checked in a trial merge, thank you: OCR 
 ## Open data need
 
 A fair K-T07 needs labelled photos taken flat, in even light and with a ruler. The three FabricSpotDefect photos are hand-held garment shots (evidence file).
+
+## Follow-up from the December 18 isolated run
+
+- Berra, please review the optional inspection PATCH revision query for OpenAPI documentation. Confirm Atlas application reads, refresh catalogue and deployment evidence, and align design create/update with Material validation.
+- Deniz, the mock runner received inline image data twice for one successful Mirror proposal. Stop after a validated extractStyle result. Scope fragrance lookup and grounding messages to the requested tools.
+- Cemre and Berra, the three Runway presets changed the SVG height while the WebGL matrix update counter stayed unchanged. Confirm the camera and fallback interface, including what physical repeat data belongs in a saved revision.
+- Berkan and Berra, separate public route tests from authenticated Climate tests and distinguish absent Platform from an empty real design list. Keep plan storage gated.
+- Still needed for Çağlar: licensed controlled defect photos with independent annotations, a photographed care label and an approved free-tier live Mirror check. No photos were sent to a provider.

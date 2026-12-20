@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, EmptyState, ErrorState } from '../../ui/index.jsx'
 import ImagePicker, { useCroppedImage } from './ImagePicker.jsx'
@@ -16,6 +16,13 @@ export default function ChromaticExtractionPanel() {
   const [status, setStatus] = useState('')
   const [k, setK] = useState(5)
   const [meta, setMeta] = useState(null)
+
+  useEffect(() => {
+    setColors([])
+    setMeta(null)
+    setStatus('')
+    setError('')
+  }, [image.photo, image.region])
 
   function extract() {
     setError('')

@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useWorkspace } from '../../app/WorkspaceProvider.jsx'
 import { api } from '../../services/apiClient.js'
@@ -31,23 +31,36 @@ export default function MirrorPanel() {
   const [stats, setStats] = useState(null)
   const controller = useRef(null)
 
+  useEffect(() => {
+    setConsent(false)
+    setStats(null)
+    setSuggestion(empty)
+    setOrigin('manual')
+    setBusy(false)
+    setStatus('')
+    setError(null)
+    return () => controller.current?.abort()
+  }, [image.photo, image.region])
+
   async function ask() {
     setError(null)
     setBusy(true)
-    controller.current = new AbortController()
+    const current = new AbortController()
+    controller.current = current
     try {
-      const data = await requestMirror({ api, consent, imageBase64: mirrorImage(image.crop()), signal: controller.current.signal })
+      const data = await requestMirror({ api, consent, imageBase64: mirrorImage(image.crop()), signal: current.signal })
+      if (current.signal.aborted) return
       const proposal = readStyleProposal(data)
       if (!proposal) throw new Error('Dorota returned no style proposal. Continue in manual mode.')
       setSuggestion({ pattern: proposal.pattern ?? '', category: proposal.category ?? '', styleTags: proposal.styleTags.join(', ') })
       setOrigin('dorota')
       setStatus('Dorota suggestion loaded. Edit anything before using it.')
     } catch (problem) {
-      if (problem.name === 'AbortError') return
+      if (current.signal.aborted || problem.name === 'AbortError') return
       const unavailable = [0, 408, 429, 503].includes(problem.status)
       setError(unavailable ? `The AI assistant is unavailable right now (${problem.code ?? 'network'}). Manual mode still works.` : problem)
     } finally {
-      setBusy(false)
+      if (controller.current === current) setBusy(false)
     }
   }
 

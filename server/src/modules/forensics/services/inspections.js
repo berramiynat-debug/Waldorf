@@ -96,12 +96,17 @@ export function createInspection(input, ctx) {
   })
 }
 
-export async function updateInspection(id, input, ctx) {
+const changed = () => new ApiError(409, 'CONFLICT', 'The inspection changed. Reload it before trying again.')
+// Old documents may predate the revision field.
+const versionFilter = doc => ({ revision: doc.revision ?? { $exists: false }, updatedAt: doc.updatedAt })
+
+export async function updateInspection(id, input, ctx, expectedRevision) {
   const filter = owned(id, ctx)
   const patch = z.strictObject(InspectionInput.shape).partial().parse(input)
   if (!Object.keys(patch).length) throw domain('Supply a change.')
   const current = await InspectionModel.findOne(filter).lean()
   if (!current) throw notFound()
+  if (expectedRevision !== undefined && expectedRevision !== String(current.revision ?? 0)) throw changed()
   const merged = { ...inspectionDto(current), ...patch }
   const values = validateGeometry(InspectionInput.parse(Object.fromEntries(
     Object.keys(InspectionInput.shape).filter(key => merged[key] !== undefined).map(key => [key, merged[key]]))))
@@ -111,17 +116,20 @@ export async function updateInspection(id, input, ctx) {
     }
     await assertNoOverlap(filter.ownerId, values, session, filter._id)
     // Any change invalidates the server-computed score and counts as a new revision.
-    const doc = await InspectionModel.findOneAndUpdate(filter, { $set: { ...values, profileVersion: null, result: null }, $inc: { revision: 1 } },
+    const doc = await InspectionModel.findOneAndUpdate({ ...filter, ...versionFilter(current) },
+      { $set: { ...values, profileVersion: null, result: null }, $inc: { revision: 1 } },
       { session, returnDocument: 'after' }).lean()
-    if (!doc) throw notFound()
+    if (!doc) throw changed()
     return inspectionDto(doc)
   })
 }
 
 export async function deleteInspection(id, ctx) {
   const filter = owned(id, ctx)
-  await mongoose.connection.transaction(async session => {
-    if (!(await InspectionModel.exists(filter).session(session))) throw notFound()
+  const current = await InspectionModel.findOne(filter).lean()
+  if (!current) throw notFound()
+  await rollWrite(filter.ownerId, [current.rollId], async session => {
+    if (!(await InspectionModel.exists({ ...filter, ...versionFilter(current) }).session(session))) throw changed()
     if (await CutPlanModel.exists({ inspectionId: filter._id, ownerId: filter.ownerId }).session(session)) {
       throw new ApiError(409, 'REFERENCED', 'Delete the cut plans of this inspection first.')
     }
@@ -149,7 +157,7 @@ export async function scoreStoredInspection(id, input, ctx) {
       ? 'The inspected region covers only part of the declared segment, so no normalized segment score is produced.'
       : 'Calibrate the image before scoring.', coverage.calibrated ? 'PARTIAL_SEGMENT' : 'UNCALIBRATED', coverage)
   }
-  const updated = await InspectionModel.findOneAndUpdate({ ...filter, updatedAt: doc.updatedAt },
+  const updated = await InspectionModel.findOneAndUpdate({ ...filter, ...versionFilter(doc) },
     { $set: { profileVersion, result } }, { returnDocument: 'after', timestamps: false }).lean()
   if (!updated) throw new ApiError(409, 'CONFLICT', 'The inspection changed while scoring. Reload and try again.')
   return inspectionDto(updated)
@@ -183,11 +191,17 @@ export async function createCutPlan(input, ctx) {
   } catch (error) {
     throw fromScoring(error)
   }
-  const doc = await CutPlanModel.create({
-    ...values, ownerId, positions: plan.positions, unplaced: plan.unplaced,
-    utilization: plan.utilization, algorithmVersion: plan.algorithmVersion,
+  // Compute outside the transaction, then recheck under the same lock used by edits and deletion.
+  return rollWrite(ownerId, [inspection.rollId], async session => {
+    const current = await InspectionModel.findOne({ _id: values.inspectionId, ownerId }).session(session).lean()
+    if (!current) throw notFound()
+    if (current.revision !== inspectionDoc.revision || +current.updatedAt !== +inspectionDoc.updatedAt) throw changed()
+    const [doc] = await CutPlanModel.create([{
+      ...values, ownerId, positions: plan.positions, unplaced: plan.unplaced,
+      utilization: plan.utilization, algorithmVersion: plan.algorithmVersion,
+    }], { session })
+    return cutPlanDto(doc.toObject())
   })
-  return cutPlanDto(doc.toObject())
 }
 
 export async function deleteCutPlan(id, ctx) {

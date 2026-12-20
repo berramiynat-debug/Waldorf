@@ -10,7 +10,7 @@ import QualityTable from './QualityTable.jsx'
 import { useScan } from './useScan.js'
 import { calibratePixelsPerMm, checkPerspective, DEFAULT_PROFILE_ID, DEFECT_TYPES, reviewComplete, segmentCoverage } from './lib/geometry.js'
 import { downloadQualityReport } from './lib/report.js'
-import { detectorSettings, STORES_DETECTOR } from './lib/support.js'
+import { detectorSettings, restoreDetectorSettings, STORES_DETECTOR } from './lib/support.js'
 import { MAX_FLATTEN_RADIUS } from './lib/detect.js'
 import './forensics.css'
 
@@ -105,10 +105,15 @@ export default function Loomtrace() {
   const [patterned, setPatterned] = useState(false)
   const [threshold, setThreshold] = useState(3)
   const [minArea, setMinArea] = useState(10)
-  // Optional capture aids (off by default): shading correction radius and opponent colour channels.
+  // Keep the reference workflow intact. Photo mode starts with colour contrast enabled.
   const [flattenRadius, setFlattenRadius] = useState(0)
-  const [chroma, setChroma] = useState(false)
+  const [photoMode, setPhotoMode] = useState(false)
+  const [referenceColour, setReferenceColour] = useState(false)
+  const [photoColour, setPhotoColour] = useState(true)
+  const chroma = photoMode ? photoColour : referenceColour
   const [detector, setDetector] = useState(null) // settings of the last scan, stored with the inspection
+  // True while the candidates belong to the current regions: after a scan or when a saved inspection is opened.
+  const [analysed, setAnalysed] = useState(false)
   const [layer, setLayer] = useState('boxes')
   const [zoom, setZoom] = useState(1)
   const [candidates, setCandidates] = useState([])
@@ -146,6 +151,7 @@ export default function Loomtrace() {
 
   function resetAnalysis() {
     scan.reset()
+    setAnalysed(false)
     setDetector(null)
     setCandidates([])
     setDecisions({})
@@ -157,18 +163,25 @@ export default function Loomtrace() {
     setFileError('')
     const current = ++fileRun.current
     if (!file) return
+    setPhoto(null)
+    if (saved) scan.reset()
+    else {
+      setRegions({ roi: null, reference: null })
+      resetAnalysis()
+      setSamePlane(false)
+      setRulers({ ruler: { px: '', mm: '', line: null }, ruler2: { px: '', mm: '', line: null } })
+    }
     try {
       const image = await openImage(file)
       if (current !== fileRun.current) return
       if (image.canvas.width < 32 || image.canvas.height < 32) throw new RangeError('Choose a photo of at least 32 × 32 pixels.')
       const size = { w: image.originalWidth, h: image.originalHeight }
-      setPhoto(image)
       if (saved && (saved.imageSize.w !== size.w || saved.imageSize.h !== size.h)) {
         setStatus(`This photo is ${size.w} × ${size.h} px but the open inspection used ${saved.imageSize.w} × ${saved.imageSize.h} px. Start a new inspection to analyse it.`)
         return
       }
+      setPhoto(image)
       if (!saved) {
-        resetAnalysis()
         setImageSize(size)
         setRegions({
           roi: workerRegion({ x: size.w * 0.05, y: size.h * 0.05, w: size.w * 0.9, h: size.h * 0.9 }, image).original,
@@ -177,11 +190,13 @@ export default function Loomtrace() {
       }
       setStatus(`${size.w} × ${size.h} px photo loaded locally (analysed at ${image.canvas.width} × ${image.canvas.height}). It is not uploaded.`)
     } catch (error) {
+      if (current !== fileRun.current) return
       setFileError(error.message)
     }
   }
 
   function newInspection() {
+    fileRun.current++
     setSaved(null)
     setPhoto(null)
     setImageSize(null)
@@ -206,10 +221,8 @@ export default function Loomtrace() {
     if (mode === 'defect') addManual(rect)
     else {
       setRegions(value => ({ ...value, [mode]: workerRegion(rect, photo).original }))
-      if (mode === 'roi' && candidates.length) {
-        resetAnalysis()
-        setStatus('The inspection region changed, so earlier candidates were cleared.')
-      }
+      resetAnalysis()
+      setStatus('The region changed. Scan the new selection before saving.')
     }
   }
 
@@ -235,9 +248,10 @@ export default function Loomtrace() {
     const rgba = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
     setPlan(null)
     const result = await scan.run({ rgba, width: canvas.width, height: canvas.height, roi: roi.preview, reference: reference.preview,
-      threshold, minArea, scaleX, scaleY, flattenRadius, chroma })
+      threshold, minArea, scaleX, scaleY, flattenRadius, chroma, photoMode })
     if (!result) return
-    setDetector(detectorSettings({ threshold, minArea, scaleX, scaleY, flattenRadius, chroma }))
+    setDetector(detectorSettings({ threshold, minArea, scaleX, scaleY, flattenRadius, chroma, photoMode }))
+    setAnalysed(true)
     // Manual boxes survive a re-scan; detector candidates are replaced.
     setCandidates(value => [...value.filter(item => item.id.startsWith('manual-')), ...result.candidates.map(
       ({ id: cid, boxPx, areaPx, typeHint, deviation }) => ({ id: cid, boxPx, areaPx, typeHint, deviation }))])
@@ -309,7 +323,8 @@ export default function Loomtrace() {
     setProblem(null)
     try {
       const body = saved ? Object.fromEntries(Object.entries(input).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(saved[key]))) : input
-      const result = saved ? await api('/inspections/' + saved.id, { method: 'PATCH', body }) : await api('/inspections', { method: 'POST', body })
+      const revision = saved?.revision === undefined ? '' : '?revision=' + saved.revision
+      const result = saved ? await api('/inspections/' + saved.id + revision, { method: 'PATCH', body }) : await api('/inspections', { method: 'POST', body })
       setSaved(result)
       setPlan(null)
       setListVersion(value => value + 1)
@@ -339,8 +354,12 @@ export default function Loomtrace() {
     setBusy('pdf')
     setProblem(null)
     try {
-      const matching = photo && photo.originalWidth === saved.imageSize.w && photo.originalHeight === saved.imageSize.h
-      await downloadQualityReport({ inspection: saved, profile, operator, photo: matching ? photo : null,
+      const current = await api('/inspections/' + saved.id)
+      if (current.updatedAt !== saved.updatedAt || current.revision !== saved.revision || !current.result) {
+        throw new Error('This inspection changed. Reopen the saved inspection before exporting.')
+      }
+      const matching = photo && photo.originalWidth === current.imageSize.w && photo.originalHeight === current.imageSize.h
+      await downloadQualityReport({ inspection: current, profile, operator, photo: matching ? photo : null,
         photoSha256: matching ? photo.sha256 : null, plan })
       setStatus('Quality report PDF created on this device.')
     } catch (error) {
@@ -351,8 +370,20 @@ export default function Loomtrace() {
   }
 
   function open(item) {
+    fileRun.current++
     setSaved(item)
     setDetector(item.detector ?? null)
+    setAnalysed(true)
+    // A later re-scan uses the stored settings instead of whatever the form showed.
+    const restored = restoreDetectorSettings(item.detector)
+    if (restored) {
+      setPhotoMode(restored.photoMode)
+      if (restored.photoMode) setPhotoColour(restored.chroma)
+      else setReferenceColour(restored.chroma)
+      setThreshold(restored.threshold)
+      setMinArea(restored.minArea)
+      setFlattenRadius(restored.flattenRadius)
+    }
     setImageSize(item.imageSize)
     setRegions({ roi: item.roi, reference: item.reference })
     setCandidates(item.candidates)
@@ -365,8 +396,9 @@ export default function Loomtrace() {
     setSamePlane(item.pixelsPerMm !== null)
     setPlan(null)
     scan.reset()
-    if (photo && (photo.originalWidth !== item.imageSize.w || photo.originalHeight !== item.imageSize.h)) setPhoto(null)
-    setStatus(`Opened ${item.rollId}. Load the original ${item.imageSize.w} × ${item.imageSize.h} px photo to see overlays and evidence.`)
+    setPhoto(null)
+    setStatus(`Opened ${item.rollId}. Load the original ${item.imageSize.w} × ${item.imageSize.h} px photo to see overlays and evidence.`
+      + (item.detector && !restored ? ' The stored scan settings could not be read, so check them before any re-scan.' : ''))
   }
 
   const inputProblems = []
@@ -374,8 +406,9 @@ export default function Loomtrace() {
     if (!input.rollId) inputProblems.push('Enter a roll ID.')
     if (!(input.segment.widthMm > 0) || !(input.segment.lengthMm > 0) || !(input.segment.startMm >= 0)) inputProblems.push('Enter the segment width, length and start in mm.')
   }
-  const canSave = user && input && !inputProblems.length && dirty && !busy
-  const canScore = user && saved && !dirty && !busy && !pending
+  const ready = !scan.running && (!photo || analysed)
+  const canSave = user && input && ready && !inputProblems.length && dirty && !busy
+  const canScore = user && saved && ready && !dirty && !busy && !pending
 
   return <PageShell room="sage" className="lt-room">
     <RoomHeader title="Forensics" description="Loomtrace. Rule-based textile inspection: a sound reference, robust pixel statistics, operator decisions,
@@ -424,6 +457,7 @@ export default function Loomtrace() {
               const value = Number(event.target.value)
               if (!Number.isFinite(value)) return
               const rect = clampRegion({ ...regions[name], [axis]: value }, imageSize)
+              resetAnalysis()
               setRegions(current => ({ ...current, [name]: photo ? workerRegion(rect, photo).original : rect }))
             }} /></Field>)}
         </fieldset>)}
@@ -441,6 +475,10 @@ export default function Loomtrace() {
 
       {photo && regions.roi && <Panel aria-labelledby={id + 'scan'}>
         <h2 id={id + 'scan'}>3 · Pixel analysis</h2>
+        <label className="lt-check"><input type="checkbox" checked={photoMode} disabled={scan.running}
+          onChange={event => setPhotoMode(event.target.checked)} />Photo mode (local contrast)</label>
+        {photoMode && <p className="lt-note">Use on unevenly lit fabric to reduce false alarms. Faint or broad defects can be missed.
+          Check the entire region and add missing boxes manually. An empty scan does not establish that the fabric is clear.</p>}
         <div className="lt-grid2">
           <Field label={'Sensitivity threshold z = ' + threshold} id={id + 'z'}><input id={id + 'z'} type="range" min="1.5" max="8" step="0.5" value={threshold}
             onChange={event => setThreshold(Number(event.target.value))} /></Field>
@@ -449,16 +487,19 @@ export default function Loomtrace() {
           <Field label="Shading correction radius (preview px, 0 = off)" id={id + 'flatten'}><input id={id + 'flatten'} type="number" min="0"
             max={MAX_FLATTEN_RADIUS} step="1" value={flattenRadius}
             onChange={event => setFlattenRadius(Math.min(MAX_FLATTEN_RADIUS, Math.max(0, Math.round(Number(event.target.value) || 0))))} /></Field>
-          <label className="lt-check"><input type="checkbox" checked={chroma} onChange={event => setChroma(event.target.checked)} />
+          <label className="lt-check"><input type="checkbox" checked={chroma} disabled={scan.running}
+            onChange={event => (photoMode ? setPhotoColour : setReferenceColour)(event.target.checked)} />
             Colour channels (coloured stains on pale fabric)</label>
         </div>
         <p className="lt-note">Shading correction subtracts the local mean brightness, which reduces folds and uneven light but also weakens
-          large uniform stains. Both aids are optional; on hand-held garment photos the detector stays weak, so review every box.</p>
+          large uniform stains. Changes apply on the next scan. Review every box, especially near seams, prints and folds.</p>
+        {analysed && detector && <p className="lt-mono">Last scan · {detector.algorithmVersion} · z {detector.threshold} · minimum {detector.minArea} px</p>}
         <div className="actions">
           <Button onClick={runScan} disabled={scan.running}>{candidates.length ? 'Re-scan' : 'Scan region'}</Button>
           <Button variant="quiet" onClick={scan.cancel} disabled={!scan.running}>Cancel</Button>
           <progress max="1" value={scan.progress} aria-label="Scan progress">{Math.round(scan.progress * 100)}%</progress>
         </div>
+        {!ready && !scan.running && <p>Complete a scan of the selected fabric before saving or scoring this photo.</p>}
         {scan.error && <ErrorState error={scan.error} />}
         {scan.result?.warnings.map(warning => <p key={warning.code} className="lt-warning" role="alert">{warning.message}</p>)}
       </Panel>}
@@ -522,7 +563,7 @@ export default function Loomtrace() {
         <p aria-live="polite" className="lt-status">{status}</p>
       </Panel>}
 
-      {saved?.result && !dirty && <Panel aria-labelledby={id + 'result'} className="lt-wide">
+      {saved?.result && !dirty && ready && <Panel aria-labelledby={id + 'result'} className="lt-wide">
         <h2 id={id + 'result'}>6 · Quality report</h2>
         <QualityTable inspection={saved} profile={profile} />
         <div className="lt-grid2">
@@ -532,7 +573,7 @@ export default function Loomtrace() {
         <div className="actions"><Button onClick={exportPdf} disabled={Boolean(busy)}>{busy === 'pdf' ? 'Preparing PDF…' : 'Download PDF report'}</Button></div>
       </Panel>}
 
-      {regions.roi && <GhostCut inspection={saved && !dirty ? saved : input} serverReady={Boolean(saved && !dirty && reviewComplete(saved))}
+      {regions.roi && <GhostCut inspection={saved && !dirty ? saved : input} serverReady={Boolean(ready && saved && !dirty && reviewComplete(saved))}
         user={user} onPlan={setPlan} plan={plan} />}
 
       {user && <Panel aria-labelledby={id + 'saved'} className="lt-wide">

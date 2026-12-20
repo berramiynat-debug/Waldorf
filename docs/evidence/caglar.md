@@ -1,5 +1,62 @@
 # Çağlar completion report — Forensics, Vision & Textile Quality
 
+## 2026-12-20 Photo mode evaluation and reopen fix — PARTIAL
+
+Pushed to feat/caglar-forensics-vision (PR #2) on top of ec526db, together with the 2026-12-18 local review changes below. No human approval is implied. No production DB, paid API or photo upload was used. Node 22.22.0, isolated MongoDB 8.0.12 test replica sets.
+
+Photo mode (`loomtrace-local-v2`, see docs/api/forensics.md) is opt-in. The reference mode stays the default, and this work does not change its detections. The operator still approves every box.
+
+Data, both CC BY 4.0: [FabriD v1](https://data.mendeley.com/datasets/vncdwps24r/1) (Tahmina Islam, Sabbir Ahmed, Ismam Ahmed, Nishat Mahzabin) and [BDFD9 v3](https://data.mendeley.com/datasets/z49cc7zvfc/3) (Prious Chandra Nath, Farhin Zahra, Aminul Islam, MD. Meraz Ahasan Shah, M. Saef Ullah Miah, M. Mostafizur Rahman). Both archive SHA-256 values match the published ones. The full BDFD9 archive (770 948 880 bytes) passes a ZIP CRC test, and all 142 test images and label counts match it.
+
+Protocol: Chrome decode at most 1024 px, default ROI (5 %, 90 %) and reference (8 %, 15 %), z = 3, minimum area 10, one-to-one class-agnostic IoU ≥ 0.5 matching, all boxes. Settings were chosen on 120 FabriD train images taken in SHA-256 path order, excluding shots within ±10 s of any test shot. No image hash overlaps between calibration and test. Test images were not used for tuning. Zero decode errors.
+
+| Set (TP/FP/FN) | Reference mode | Photo mode + colour |
+| --- | --- | --- |
+| Calibration, 120 FabriD train | 23/20 563/103 | 33/316/93 |
+| FabriD test, 358 | 21/60 908/372 | 53/850/340 |
+| BDFD9 test, 142 | 12/51 393/150 | 10/82/152 |
+| Test total, 500 | 33/112 301/522 | 63/932/492 |
+| Earlier FabricSpotDefect, 3 | 1/397/12 | 0/19/13 |
+
+On the 500 test images, precision is 0.029 % → 6.33 %, recall 5.95 % → 11.35 % and F1 0.058 % → 8.13 %. Detector p50/p95 is 35.1/123.3 → 32.8/120.4 ms. Peak Node process RSS is 126.4 → 86.9 MiB, which is not browser memory.
+
+Regressions and false alarms: BDFD9 TP fell from 12 to 10 (class 4: 3 → 0) and the three earlier images fell from 1 to 0. FabriD class 2 fell from 3 to 2. Of 88 FabriD test images with empty labels, 40 still raise at least one alarm (87 before), and an empty label does not prove the fabric is sound. Broad oil stains, faint lines, repeated needle holes and folds remain weak. One reason is that the region rule needs an RMS z of 2 × threshold or a peak of 6 × threshold. This is not final or industrial accuracy.
+
+The UI fix was shown first with failing checks and then fixed. Before the fix, opening a saved inspection and loading its original photo hid the quality report and disabled scoring until a re-scan. The re-scan reset every detector box to pending, and the stored scan settings were not restored. `Loomtrace.jsx` now tracks whether the candidates belong to the current regions. `restoreDetectorSettings` restores the stored settings, and changing a region still requires a scan. The new support test first failed with `restoreDetectorSettings is not a function`. The browser flow failed on "report and scoring stay available" and "stored scan settings restored". Both pass after the fix, and the reopened PDF keeps the approved hole and the photo SHA-256. The detector source changed only in a comment, and the rerun gives identical per-image predictions on all four sets.
+
+| Command (Node 22.22.0) | Observed |
+| --- | --- |
+| `node node_modules/vitest/vitest.mjs run client/src/features/forensics client/src/features/vision server/src/modules/forensics` | 149 passed, 2 skipped, in this repo and in the isolated foundation copy |
+| ESLint on the owned paths, `git diff --check` | Clean |
+| Combined clone `npm run check` | Lint and build passed, 345 passed, 1 skipped, 13 contracts passed |
+| Combined clone local Chrome flow with the reopen steps | All steps passed, including the worker cancel, transparent rejection, score, Ghost Cut, PDF/SVG and 375 px width |
+
+Next: improve faint, broad and small defects with a fresh calibration split and a new, unused blind split (for example BDFD9 train/valid), without tuning on the 500 test images. Controlled real capture remains BLOCKED until the labelled photos are supplied.
+
+## 2026-12-18 local review after ec526db — PARTIAL
+
+This section supersedes the earlier run summaries below for the local working copy. No publication or human approval is implied. The base remains e87cb51. In a separate clone the binary diffs against that base were applied in order 4f98027, 46bfe9b, ec526db, fb992a8, ccdf455, followed by the local owner changes. No production DB was used.
+
+| Command or scenario | Observed |
+| --- | --- |
+| Node 22.24.0, npm 10.9.11, `npm ci`, `npm audit --audit-level=high`, `npm run lint`, `npm test`, `npm run build`, `npm run test:contracts`, `npm run check` | All exited 0, audit reported zero vulnerabilities. Initial combined run 330 passed, 1 skipped and 13 contracts passed. |
+| Node 22.22.0 (.nvmrc), `npm run check` on final code | Foundation 146 passed, 2 Platform-only cases skipped, 3 contracts passed. Combined 339 passed, 1 absent-Platform Climate case skipped, 13 contracts passed. Both builds and lint passed. Local MongoDB 8.0.12 test replica sets. |
+| `node node_modules/vitest/vitest.mjs run client/src/features/vision client/src/features/forensics server/src/modules/forensics` | Initial regression set 32 failed and 103 passed. Later separate failures included orphaned plan creation (201 with deletion 204), malformed OCR and a blank ROI. Final expanded combined suite 145 passed. |
+| `npm run test:e2e` (Chrome) | 8 passed including Loomtrace and Passport. 1 failure in foundation.spec.js for guest Climate, redirected to Sign in. |
+| `npx playwright test -c client/src/features/<module>/tests/playwright.config.js` | material 4/4, scent-ai 2/2, climate 3/4. Climate line 49 expects pending Platform even when integrated. Windows server teardown required local cleanup after tests. |
+
+Scoring uses four machine epsilons relative to each profile limit, integer strip boundary and review threshold. The 79 px / 76.2 mm API case changed from 80 to 40 points per 100 yd². The 117 px stain and 13 px hole at 65 px / 127 mm score 3 and 2. The PDF rechecks the stored result. Optional revision checks protect stale editors when the contract exposes revision. Legacy requests without it only get protection against racing writes during the server operation. The plan insert, delete and edit paths share roll locks.
+
+The 300 × 300 alternating red/blue result is exactly 50/50. Maximum observed absolute error among the specified periodic synthetic cases was 0.15 percentage points (5 colours). The test budget is 1 percentage point, about three times the worst-case standard error for 25,000 independent pair draws. It is a regression tolerance, not a guarantee for arbitrary crops. A 4000 × 4000 eight-colour case used 50,000 samples and took 16.49 ms for extraction in one local run.
+
+Local Chrome, disposable records and synthetic images: both same-origin OCR language requests returned 200. Turkish shell and English lining read correctly. Manual correction, stale OCR cancellation, palette/label transfer and Mirror transfer with an injected runner passed. 429/503 manual editing worked. No design was saved during these transfers. The runner saw two image-bearing turns per successful proposal. Live Gemini and photographed labels remain BLOCKED. The generated two-page quality report contained Turkish operator text, one 21 mm hole, 2 points, 1720.43 per 100 yd² and one placed piece. SVG, keyboard, drag, reload and 375 px width were checked.
+
+### K-T07 independent rerun
+
+Same licensed test split and attribution as below, all three file hashes checked. No calibration on these images. Chrome decode at 1024 px long side, default ROI (5%, 5%, 90%, 90%) and reference (8%, 8%, 15%, 15%), z=3, minArea=10, IoU ≥0.5. This protocol differs from the earlier manual reference. WA0075, WA0068, WA0071 gave TP/FP/FN of 0/4/1, 1/245/5 and 0/148/6. Pooled precision 0.00251, recall 0.07692, F1 0.00487. Matched IoU 0.611. Detector time 260/82/50 ms and process RSS changes +14.04/+8.86/+5.30 MiB, single Node runs excluding decode, not peak memory. With radius 16 and chroma enabled the totals were 0/433/13. No default change. Controlled real capture remains BLOCKED. Transparent feature windows, flat references and blank ROIs now fail explicitly. Real-world accuracy remains poor.
+
+## Earlier evidence and outstanding gates
+
 Spec §5 `docs/CAGLAR_COMPLETION_REPORT.md`; kept here because CI ownership allows only my paths (see `docs/team/requests/caglar.md`).
 
 Last updated 2026-12-18 (UTC run times below). Branch `feat/caglar-forensics-vision`, base `dev/integration` = Foundation `e87cb51c91c4a6dee922d55b48842d05bc49ce9d`. Windows 11, Node 24 (engine warning; repo targets 22). Binding inputs: `WALDORF_6_Master_Technical_Spec.md` (SHA-256 `04dc04d0…281b`, verified), `WALDORF_CAGLAR_Technical_Spec.md`, Rev.04 plan, WALDORF 6.0 proposal.

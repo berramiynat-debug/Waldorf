@@ -23,7 +23,8 @@ router.get('/inspection-profiles/:id', async (req, res) => ok(res, await loadIns
 router.get('/inspections', list(service.listInspections))
 router.post('/inspections', async (req, res) => ok(res, await service.createInspection(req.body, req.context), 201))
 router.get('/inspections/:id', async (req, res) => ok(res, await service.getInspection(req.params.id, req.context)))
-router.patch('/inspections/:id', async (req, res) => ok(res, await service.updateInspection(req.params.id, req.body, req.context)))
+router.patch('/inspections/:id', async (req, res) =>
+  ok(res, await service.updateInspection(req.params.id, req.body, req.context, req.query.revision)))
 router.delete('/inspections/:id', async (req, res) => {
   await service.deleteInspection(req.params.id, req.context)
   res.status(204).end()

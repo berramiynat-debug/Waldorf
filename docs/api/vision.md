@@ -15,7 +15,7 @@ All panels use Cemre's port: `navigate('/fabric', { state: { materialHandoff } }
 `extractPaletteResult(rgba, { k = 5, maxIterations = 20, mergeDeltaE = 6 })` in `palette.js` returns a PaletteResult: `{ colors: [{ hex, proportion, count, lab }], sampledCount, validCount, method: 'kmeans-lab-d65-v1', k, iterations, mergeDeltaE }`.
 
 - sRGB → CIE L*a*b* (D65) per pixel; k-means in Lab, K 2–12, ≤ 20 Lloyd iterations with early stop, seeded from a stable 512-bin histogram (deterministic, no randomness).
-- ≤ 50 000 pixels sampled with an even stride; pixels with alpha < 128 are ignored; an all-transparent crop returns `colors: []` (explicit no result).
+- Up to 50,000 pixels. Larger crops use 25,000 adjacent pairs with deterministic xorshift32 jitter across equal strata. Histogram and Lloyd steps share exactly the same offsets. Alpha below 128 is excluded. An all-transparent crop returns `colors: []`. Ratios estimate the visible sample, so sparse colours can be missed.
 - Clusters closer than ΔE76 6 are merged; display hex = mean sRGB of member pixels; sorted by population, ties by hex.
 - Proportions sum to 1; edited palettes are renormalized to 4 decimals for the hand-off. Colours describe the photo, not a calibrated colorimeter reading.
 
@@ -24,6 +24,8 @@ All panels use Cemre's port: `navigate('/fabric', { state: { materialHandoff } }
 `image.js`: PNG/JPEG/WebP only, checked by magic bytes (declared MIME must match; SVG rejected); ≤ 10 MiB; header width/height read before decoding (PNG IHDR, JPEG SOFn, WebP VP8/VP8L/VP8X) and limited to 16 MP; `createImageBitmap(..., { imageOrientation: 'from-image' })` applies EXIF orientation; preview ≤ 1024 px; SHA-256 of the file kept in memory for reports; metadata and pixels are never stored or uploaded. A newer file selection discards a slower earlier decode.
 
 ## Label Decoder
+
+Fibre names can precede either percentage syntax, including `Pamuk %60 Polyester %40` and `Cotton: 60% / Polyester: 40%`. Match full normalized aliases. Ambiguous fragments or unmatched percent signs require review. Source spans are zero-based, half-open UTF-16 offsets within the original line. Changing the crop or image invalidates OCR, row approval, palette output and Mirror consent. Typing cancels pending recognition.
 
 Optional OCR with Tesseract.js (crop, rotate 0/90/180/270°, grayscale contrast stretch, optional black/white threshold, cancel and retry) (`tur+eng`, language data from `VITE_TESSDATA_URL` or `/tessdata`) or typed text. Parser handles `%60 pamuk` and `60% cotton`, decimal commas, Turkish dotted capitals and the sections shell/ana kumaş, lining/astar, filling/dolgu. Terms are matched against `GET /library` fibre names and synonyms; unknown terms need a manual choice. Parts: shell, lining, filling, trim, other — never merged. Each row keeps its source line and character span; unknown terms stay as text with `fiberId: null`. `assessComposition(rows)` gives `complete` (all mapped, unique, exactly 100), `partial` (e.g. 70 + 20) or `unknown` (no rows) plus conflicts `UNMAPPED`, `DUPLICATE_FIBER`, `INVALID_PERCENT`, `OVER_100`. Each row needs operator confirmation and the whole label an explicit review; the result is labelled user_confirmed/observed, not verified. Only a complete shell is transferred. Care symbols are not interpreted. Label text is not persisted.
 

@@ -147,3 +147,33 @@ test.runIf('quantity' in CutPlanInput.shape.pieces.element.shape)('quantities an
   const refused = await send([{ ...piece, polygonMm: [[0, 0], [900, 0], [0, 900]] }]).expect(422)
   expect(refused.body.error.code).toBe('INVALID_POLYGON')
 })
+
+test('two editors saving revision zero cannot both overwrite the inspection', async () => {
+  const { id } = (await route('post', '/inspections').send(inspection({ rollId: 'CAS' })).expect(201)).body.data
+  const edit = rollId => route('patch', '/inspections/' + id + '?revision=0').send({ rollId })
+  const responses = await Promise.all([edit('CAS-A'), edit('CAS-B')])
+  expect(responses.map(response => response.status).sort()).toEqual([200, 409])
+  await edit('CAS-C').expect(409)
+  expect((await route('get', '/inspections/' + id)).body.data.rollId).toBe(responses.find(r => r.status === 200).body.data.rollId)
+})
+
+test('the API gives one point to a calibrated 79 px three-inch defect', async () => {
+  const pixelsPerMm = 79 / 76.2
+  const data = inspection({ rollId: 'LIMIT', pixelsPerMm, segment: { startMm: 0, widthMm: 914.4, lengthMm: 2286 },
+    roi: { x: 100, y: 50, w: 948, h: 2370 },
+    confirmed: [{ id: 'c1', boxPx: { x: 500, y: 250, w: 79, h: 40 }, type: 'stain', status: 'approved' }] })
+  const { id } = (await route('post', '/inspections').send(data).expect(201)).body.data
+  const scored = await route('post', '/inspections/' + id + '/score').send({ profileVersion: IGNOU_PROFILE.id }).expect(200)
+  expect(scored.body.data.result).toMatchObject({ score100: 40, grade: 'within-review-threshold', rawPoints: 1 })
+})
+
+test('deleting an inspection and planning it concurrently cannot orphan a plan', async () => {
+  const pieces = [{ id: 'part', wMm: 100, hMm: 50, grain: 'any', rotate90: false }]
+  const { id } = (await route('post', '/inspections').send(inspection({ rollId: 'RACE' })).expect(201)).body.data
+  const [plan, deletion] = await Promise.all([
+    route('post', '/cut-plans').send({ inspectionId: id, pieces, marginMm: 5 }),
+    route('delete', '/inspections/' + id),
+  ])
+  expect([[201, 409], [404, 204]]).toContainEqual([plan.status, deletion.status])
+  if (plan.status === 201) await route('delete', '/cut-plans/' + plan.body.data.id, other).expect(404)
+})

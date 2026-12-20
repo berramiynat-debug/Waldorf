@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { InspectionInput } from '@waldorf/contracts'
 import { planCut, pieceShape } from '../lib/geometry.js'
 import { cutPlanSvg } from '../lib/report.js'
-import { detectorSettings, parseOutline, STORES_DETECTOR } from '../lib/support.js'
+import { detectorSettings, parseOutline, restoreDetectorSettings, STORES_DETECTOR } from '../lib/support.js'
 
 test('outline text is read, moved to 0, 0 and measured', () => {
   expect(parseOutline(' 10,20 310,20; 10,420\n')).toEqual({ polygonMm: [[0, 0], [300, 0], [0, 400]], wMm: 300, hMm: 400 })
@@ -16,6 +16,27 @@ test('scan settings name the optional aids and fit the shared schema', () => {
   expect(all).toMatchObject({ algorithmVersion: 'loomtrace-robust-z-v1+flat128+chroma', analysisScale: 0.25 })
   expect(all.algorithmVersion.length).toBeLessThanOrEqual(40)
   if (STORES_DETECTOR) expect(InspectionInput.shape.detector.parse(all)).toEqual(all)
+  const local = detectorSettings({ ...plain, photoMode: true, flattenRadius: 128, chroma: true })
+  expect(local.algorithmVersion).toBe('loomtrace-local-v2+flat128+chroma')
+  if (STORES_DETECTOR) expect(InspectionInput.shape.detector.parse(local)).toEqual(local)
+})
+
+test('a reopened inspection gets back the settings of its stored scan', () => {
+  const cases = [
+    { photoMode: false, flattenRadius: 0, chroma: false, threshold: 3, minArea: 10 },
+    { photoMode: true, flattenRadius: 0, chroma: true, threshold: 4.5, minArea: 25 },
+    { photoMode: true, flattenRadius: 128, chroma: false, threshold: 2, minArea: 1 },
+    { photoMode: false, flattenRadius: 16, chroma: true, threshold: 8, minArea: 300 },
+  ]
+  for (const settings of cases) {
+    expect(restoreDetectorSettings(detectorSettings({ ...settings, scaleX: 2, scaleY: 2 }))).toEqual(settings)
+  }
+  for (const stored of [null, undefined, {}, { algorithmVersion: 'loomtrace-local-v3', threshold: 3, minArea: 10 },
+    { algorithmVersion: 'loomtrace-local-v2+flat129', threshold: 3, minArea: 10 },
+    { algorithmVersion: 'loomtrace-local-v2', threshold: 0, minArea: 10 },
+    { algorithmVersion: 'loomtrace-local-v2', threshold: 3, minArea: 1.5 }]) {
+    expect(restoreDetectorSettings(stored)).toBeNull()
+  }
 })
 
 test('the SVG export draws outlines and escapes names', () => {

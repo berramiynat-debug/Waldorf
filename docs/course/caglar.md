@@ -26,3 +26,9 @@ Course slides and the rubric file are **not present locally** (only the Rev.04 p
 | Testing | Vitest unit/API (`*.test.js`), parity test client ↔ server, Playwright flow | `npm run check`, `npm run test:e2e` (Edge) |
 
 Team-level items (five-person approval, full slide coverage) remain pending and are not claimed here.
+
+## Additional evidence, 2026-12-18
+
+- Floating-point boundaries, yard assignment, report integrity and the Ghost Cut work budget are exercised in `client/src/features/forensics/tests/boundaries.test.js`.
+- `vision/tests/periodic.test.js` checks stratified sampling, alpha and proportions. `vision.test.js` covers bilingual source spans, exact totals and incomplete OCR. `ocr.test.js` covers cancellation during startup and worker shutdown.
+- `server/src/modules/forensics/tests/inspections.test.js` reproduces two editors saving revision zero and concurrent deletion versus cut-plan creation on a disposable replica set. See the [run record](../evidence/caglar.md).

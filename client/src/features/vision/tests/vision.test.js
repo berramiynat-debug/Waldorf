@@ -96,3 +96,31 @@ describe('The Mirror', () => {
     expect(calls).toEqual([['fabric', { ...draft, pattern: { ...draft.pattern, kind: 'dot' } }]])
   })
 })
+
+test.each([
+  '%60 Pamuk %40 Polyester', '60% Pamuk 40% Polyester', 'Pamuk %60 Polyester %40',
+  'Pamuk 60% Polyester 40%', 'Cotton 60% Polyester 40%', '60% Cotton 40% Polyester',
+  'ANA KUMAŞ: %60 PAMUK %40 POLYESTER', 'Pamuk %60, Polyester %40', 'Cotton: 60% / Polyester: 40%',
+])('preserves fibre order in %s', text => {
+  expect(parseComposition(text, fibers).shell.map(r => [r.fiberId, r.pct])).toEqual([['cotton', 60], ['polyester', 40]])
+})
+
+test('multiline labels keep source offsets including decomposed Turkish accents', () => {
+  const lines = ['%60,5 Pamuk %39.5 Polyester', 'ASTAR: %100 VİSKON', 'DOLGU: %100 YÜN', 'Trim: Yu\u0308n %30, Pamuk %70']
+  const parts = parseComposition(lines.join('\r\n'), fibers)
+  expect(parts.shell.map(r => r.pct)).toEqual([60.5, 39.5])
+  expect(parts.lining[0]).toMatchObject({ line: 1, fiberId: 'viscose', pct: 100 })
+  expect(parts.filling[0]).toMatchObject({ line: 2, fiberId: 'wool', pct: 100 })
+  expect(parts.trim.map(r => lines[r.line].slice(...r.span))).toEqual(['Yu\u0308n %30', 'Pamuk %70'])
+})
+
+test.each(['-100% Cotton', 'Cotton %-100', 'Pamuk %0 Polyester %100', '%1O0 cotton',
+  '99% cotton', '101% cotton', '%60 Pamuk %40 Pamuk', 'Cotton %60 Polyester %40 Wool',
+  'Cotton 100% Polyester', '100% cott0n', '100% wool cotton'])('does not accept uncertain or invalid %s', text => {
+  expect(() => validateShell(parseComposition(text, fibers).shell, fibers)).toThrow()
+})
+
+test.each(['100% cotton %4O polyester', '100% cotton %4O', '100% cotton / unknown', '−100% Cotton',
+  'Cotton - 100%', '%100 Pamuk %', '100% cotton + yak'])('OCR ambiguity stays unresolved in %s', text => {
+  expect(() => validateShell(parseComposition(text, fibers).shell, fibers)).toThrow()
+})

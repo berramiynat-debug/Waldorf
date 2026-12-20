@@ -33,7 +33,25 @@ export default function LabelDecoderPanel() {
   const [rotate, setRotate] = useState(0)
   const [binarize, setBinarize] = useState(false)
   const controller = useRef(null)
-  useEffect(() => () => controller.current?.abort(), [])
+  function stopOcr() {
+    controller.current?.abort()
+    controller.current = null
+    setOcr({ running: false, progress: 0, status: '', confidence: null })
+  }
+
+  useEffect(() => {
+    stopOcr()
+    setText('')
+    setRows([])
+    setLines([])
+    setReviewed(false)
+    setCapturedAt(null)
+    setError('')
+    return () => {
+      controller.current?.abort()
+      controller.current = null
+    }
+  }, [image.photo, image.region])
 
   async function runOcr() {
     setError('')
@@ -44,12 +62,14 @@ export default function LabelDecoderPanel() {
     try {
       const result = await recognizeLabel(image.crop(true, { rotate, threshold: binarize ? 140 : null }), { signal: current.signal,
         onProgress: ({ progress, status }) => setOcr(value => ({ ...value, progress: progress ?? 0, status })) })
+      if (controller.current !== current || current.signal.aborted) return
       setText(result.text)
       setLines(result.lines)
       setCapturedAt(new Date())
       setOcr({ running: false, progress: 1, status: 'Done', confidence: result.confidence })
       parse(result.text)
     } catch (problem) {
+      if (controller.current !== current) return
       setOcr({ running: false, progress: 0, status: '', confidence: null })
       if (current.signal.aborted) setError('OCR cancelled. You can retry or type the text.')
       else setError(problem.message)
@@ -111,7 +131,7 @@ export default function LabelDecoderPanel() {
     </div>}
     <Field label="Label text (OCR result or typed)" id={id + 'text'}>
       <textarea id={id + 'text'} rows={5} maxLength={4000} value={text} placeholder={'Ana kumaş: %60 pamuk, %40 polyester\nAstar: 100% viscose'}
-        onChange={event => { setText(event.target.value); setRows([]); setLines([]); setReviewed(false) }} />
+        onChange={event => { stopOcr(); setText(event.target.value); setRows([]); setLines([]); setReviewed(false) }} />
     </Field>
     <div className="actions"><Button variant="quiet" onClick={() => parse()} disabled={!text.trim()}>Parse composition</Button></div>
     {error && <ErrorState error={error} />}
