@@ -57,19 +57,33 @@ export function summaryOf(draft) {
   }
 }
 
+// Mirror sends a complete FabricSpec with only the motif changed. Retain local
+// metadata when the payload matches the current blend in every other field.
+function receiveDraft(spec, previous) {
+  const current = previous && draftSpec(previous).spec
+  if (current && sameWorkspaceSpec({ ...current, pattern: { ...current.pattern, kind: spec.pattern.kind } }, spec)) {
+    return { ...previous, pattern: spec.pattern }
+  }
+  return newDraft(spec)
+}
+
 export function startDraftHistory({ workspace, saved, loaded, replayed }) {
   if (!loaded && workspace && (!saved || !replayed)) {
-    return { past: saved ? [saved.draft] : [], next: [], draft: newDraft(workspace), workspaceReceipt: workspace }
+    return { past: saved ? [saved.draft] : [], next: [], draft: receiveDraft(workspace, saved?.draft), workspaceReceipt: workspace }
   }
   const draft = saved?.draft ?? newDraft(loaded?.spec, loaded?.name)
   return { past: [], next: [], draft: loaded ? { ...draft, catalogOrigin: loaded.spec.catalogOrigin ?? null } : draft,
     workspaceReceipt: loaded ? null : saved?.workspaceReceipt ?? null }
 }
 
+export function sameWorkspaceSpec(left, right) {
+  return JSON.stringify(left ?? null) === JSON.stringify(right ?? null)
+}
+
 export function isWorkspaceReplay(incoming, previous, receipt) {
   if (!incoming) return false
   if (previous) return incoming === previous
-  return Boolean(receipt && JSON.stringify(incoming) === JSON.stringify(receipt))
+  return Boolean(receipt && sameWorkspaceSpec(incoming, receipt))
 }
 
 export function historyReducer(state, action) {
@@ -82,8 +96,12 @@ export function historyReducer(state, action) {
     return { ...state, past: [...state.past, state.draft], draft: state.next[0], next: state.next.slice(1) }
   }
   if (action.type === 'receive') {
-    return { past: [...state.past.slice(1 - draftLimit), state.draft], draft: newDraft(action.spec),
+    return { past: [...state.past.slice(1 - draftLimit), state.draft], draft: receiveDraft(action.spec, state.draft),
       next: [], workspaceReceipt: action.spec }
+  }
+  if (action.type === 'published') {
+    // Sharing one's own draft is not an edit and must not add an Undo step.
+    return sameWorkspaceSpec(state.workspaceReceipt, action.spec) ? state : { ...state, workspaceReceipt: action.spec }
   }
   const draft = typeof action.change === 'function' ? action.change(state.draft) : { ...state.draft, ...action.change }
   if (draft === state.draft) return state

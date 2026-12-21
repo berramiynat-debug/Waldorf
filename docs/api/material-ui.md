@@ -6,6 +6,8 @@ Use the repository Node version and lockfile. Once Berra's Platform has merged, 
 
 Fabric Lab imports new workspace transfers, including another transfer from the same catalog product. After a transfer, the Studio restores subsequent local edits on reload. The transferred design remains available in the shared workspace for Discovery, Wardrobe and Vision. Opening an owned design by ID keeps that design separate from new transfers.
 
+Once the permitted Textile Library is available, the unsaved Studio draft shares its current valid canonical FabricSpec through the shared workspace provider, including when navigating to Discovery from the menu. Incomplete or invalid blends withdraw their previous shared snapshot while retaining local inputs. Mirror's motif-only transfer preserves the local design name, locked blend rows, local measurements, offsets and evidence. A genuinely different transferred specification starts a new working draft with Undo available. Self-publishing does not add to Undo history. Owned design revisions still require the explicit Open Material DNA action to share a copy.
+
 Use `node client/src/features/material/tests/material-unit.mjs` for the dependency-free checks. Run `npm run check` for the shared build and suite. With Platform and Vision available, run `npx playwright test --config client/src/features/material/tests/playwright.config.js`. Add `--grep-invert "Mirror handoff"` to run the Studio scenarios on a Platform-only snapshot. The browser config starts the shared disposable Mongo replica set and uses the published Textile Library seed path. Required read-only production catalogue verification is a separate gate.
 
 ## REST and persistence

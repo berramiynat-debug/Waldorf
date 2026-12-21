@@ -18,6 +18,7 @@ test('a fresh workspace transfer wins over an older local draft without discardi
     const replayed = isWorkspaceReplay(incoming, previous, saved.workspaceReceipt)
     const state = startDraftHistory({ workspace: incoming, saved, replayed })
     expect(state.draft.pattern.kind).toBe('plaid')
+    expect(state.draft.name).toBe('Prior draft')
     expect(state.draft.catalogOrigin).toEqual(catalogOrigin ?? null)
     expect(historyReducer(state, { type: 'undo' }).draft.name).toBe('Prior draft')
   }
@@ -43,6 +44,25 @@ test('an active Studio imports an updated workspace snapshot and saves the recei
   const undone = historyReducer(received, { type: 'undo' })
   expect(undone.draft.pattern.kind).toBe('solid')
   expect(undone.workspaceReceipt).toBe(next)
+})
+
+test('motif-only handoffs preserve the working name and local-only details, but a different blend starts a new draft', () => {
+  const draft = { ...newDraft(initialSpec, 'Working cloth'), widthMm: '1200', density: '20', finish: 'Matte',
+    offsets: { offsetX: 0.2, offsetY: -0.3 }, composition: [{ ...newDraft(initialSpec).composition[0], locked: true }] }
+  const incoming = withPattern(initialSpec, 'floral')
+  const state = startDraftHistory({ workspace: incoming, saved: { draft }, replayed: false })
+  expect(state.draft).toEqual({ ...draft, pattern: incoming.pattern })
+  const published = historyReducer(state, { type: 'published', spec: incoming })
+  expect(published).toBe(state)
+  const next = withPattern(incoming, 'stripe')
+  const received = historyReducer(state, { type: 'receive', spec: next })
+  expect(received.draft).toEqual({ ...draft, pattern: next.pattern })
+  const different = { ...next, composition: [{ fiberId: 'wool', pct: 100 }] }
+  expect(historyReducer(received, { type: 'receive', spec: different }).draft).toEqual(newDraft(different))
+  const withdrawn = historyReducer(received, { type: 'published', spec: null })
+  expect(withdrawn.past).toBe(received.past)
+  expect(withdrawn.draft).toBe(received.draft)
+  expect(withdrawn.workspaceReceipt).toBeNull()
 })
 
 test('local draft validation preserves partial edits and rejects obsolete shapes and invalid source data', () => {

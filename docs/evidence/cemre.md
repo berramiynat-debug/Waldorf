@@ -50,3 +50,17 @@ The standalone delivery includes a Git patch against the exact Foundation baseli
 No production database or provider access was attempted. No Atlas data was modified. A future authorized read-only probe needs the existing deployment or a scoped `MONGODB_URI`. The deterministic module has no provider key requirement. The mandatory browser test uses the shared disposable replica fixture server and tests ownership and conflicts without production data.
 
 See [handoff, API examples and source limits](../api/material-ui.md), [course traceability](../course/cemre.md) and [Platform and consumer requests](../team/requests/cemre.md).
+
+## Mirror follow-up, 21 December 2026
+
+The two findings from Çağlar's review of Material `bbf720e` were reproduced by inspection and addressed within Material-owned files. Motif-only imports retain the name and draft-only fields. The permitted, valid unsaved blend is shared automatically with Discovery and Vision; incomplete edits withdraw the previous shared spec. A different catalog transfer still starts a new draft with Undo, and owned revisions remain isolated.
+
+Verification used the disposable combined snapshot of Platform `4f98027`, Material `bbf720e` plus this patch, and Forensics/Vision `29e6c89`, on integration `e87cb51`. Node 22.17.1, Windows, local Chrome and an isolated MongoDB replica set with synthetic records.
+
+- `node node_modules/vitest/vitest.mjs run client/src/features/material/tests/material.test.js server/src/modules/material/tests/material.contract.test.js`: 22 passed.
+- Scoped ESLint for the four changed source and test files passed.
+- `node client/node_modules/vite/bin/vite.js build client`: passed.
+- `node material-real-browser-runner.mjs` (local disposable fixture launcher for the repository Material Playwright config): 5/5 passed, including direct menu navigation, retained name, latest blend, invalid blend withdrawal, reload and the existing explicit Material DNA path.
+- `node review21-run.mjs` (local combined-fixture launcher, filtered to Reverse Alchemy and label/palette handoffs): 2/2 passed. Original 65/30/5 catalog provenance survived save and reopen, and label and palette transfers retained the existing draft name and blend.
+
+No live provider or Atlas was used. This does not replace the final integrated `npm ci`, `npm run check`, and `npm run test:e2e` after Platform merges. The common write validation exports and camera forwarding remain Platform dependencies.

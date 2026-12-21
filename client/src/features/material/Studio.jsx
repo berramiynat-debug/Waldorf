@@ -5,7 +5,7 @@ import { useAuth } from '../../app/AuthProvider.jsx'
 import { useWorkspace } from '../../app/WorkspaceProvider.jsx'
 import { api } from '../../services/apiClient.js'
 import { Button, EmptyState, ErrorState, LoadingState, PageShell, RoomHeader } from '../../ui/index.jsx'
-import { draftKey, draftSpec, getLocalDraft, historyReducer, isWorkspaceReplay, newDraft, previewSpec,
+import { draftKey, draftSpec, getLocalDraft, historyReducer, isWorkspaceReplay, newDraft, previewSpec, sameWorkspaceSpec,
   startDraftHistory, storeLocalDraft } from './draft.js'
 import { Fibers } from './Fibers.jsx'
 import { parseLabelHandoff, parsePaletteHandoff } from './ports.js'
@@ -117,14 +117,31 @@ function StudioWorkspace({ actorId, design, library, reload }) {
     setStorageIssue(!storeLocalDraft(key, version, draft, saved ? null : workspaceReceipt))
   }, [key, version, draft, saved, workspaceReceipt])
   useEffect(() => {
-    if (!incoming || leavingForDiscovery.current) return
-    // The shared provider retains the draft for Discovery, Wardrobe, and Vision.
-    // Its stable state setter scopes object identity to this provider's lifetime.
+    // Only the unsaved workspace draft is shared automatically. An owned
+    // revision remains independent and can be copied through Open Material DNA.
+    if (saved || leavingForDiscovery.current) return
+    const observed = observedWorkspace.get(setActiveLook)
+    if (seen.current !== incoming) {
+      seen.current = incoming
+      const ownPublication = observed?.actorId === actorId && observed.published &&
+        sameWorkspaceSpec(incoming, observed.spec)
+      observedWorkspace.set(setActiveLook, { actorId, spec: incoming })
+      if (incoming && !ownPublication) {
+        dispatch({ type: 'receive', spec: incoming })
+        return
+      }
+    }
     observedWorkspace.set(setActiveLook, { actorId, spec: incoming })
-    if (seen.current === incoming) return
-    seen.current = incoming
-    dispatch({ type: 'receive', spec: incoming })
-  }, [actorId, incoming, setActiveLook])
+    // Wait for the permitted Textile Library, and withdraw an outdated shared
+    // snapshot while the local blend is incomplete or invalid.
+    if (!libraryData) return
+    const spec = validation.spec ?? null
+    if (sameWorkspaceSpec(incoming, spec)) return
+    observedWorkspace.set(setActiveLook, { actorId, spec, published: true })
+    dispatch({ type: 'published', spec })
+    storeLocalDraft(key, version, draft, spec)
+    setDraft('fabric', spec)
+  }, [actorId, incoming, setActiveLook, setDraft, saved, libraryData, validation, key, version, draft])
   useEffect(() => () => currentRequest.current?.abort(), [])
 
   function edit(change) {
