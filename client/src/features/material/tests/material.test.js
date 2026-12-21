@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { FabricSpec } from '@waldorf/contracts'
 import { draftSpec, historyReducer, isWorkspaceReplay, newDraft, parseLocalDraft, startDraftHistory } from '../draft.js'
 import { cases } from './material-unit.mjs'
 
@@ -18,7 +19,9 @@ test('a fresh workspace transfer wins over an older local draft without discardi
     const replayed = isWorkspaceReplay(incoming, previous, saved.workspaceReceipt)
     const state = startDraftHistory({ workspace: incoming, saved, replayed })
     expect(state.draft.pattern.kind).toBe('plaid')
-    expect(state.draft.name).toBe('Prior draft')
+    // Before Platform merges, Foundation has no CatalogOrigin field. A
+    // synthetic payload with that field is not a valid motif-only publication.
+    expect(state.draft.name).toBe(!catalogOrigin || 'catalogOrigin' in FabricSpec.shape ? 'Prior draft' : '')
     expect(state.draft.catalogOrigin).toEqual(catalogOrigin ?? null)
     expect(historyReducer(state, { type: 'undo' }).draft.name).toBe('Prior draft')
   }

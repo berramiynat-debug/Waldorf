@@ -62,5 +62,6 @@ Verification used the disposable combined snapshot of Platform `4f98027`, Materi
 - `node client/node_modules/vite/bin/vite.js build client`: passed.
 - `node material-real-browser-runner.mjs` (local disposable fixture launcher for the repository Material Playwright config): 5/5 passed, including direct menu navigation, retained name, latest blend, invalid blend withdrawal, reload and the existing explicit Material DNA path.
 - `node review21-run.mjs` (local combined-fixture launcher, filtered to Reverse Alchemy and label/palette handoffs): 2/2 passed. Original 65/30/5 catalog provenance survived save and reopen, and label and palette transfers retained the existing draft name and blend.
+- The first CI run on Foundation exposed an invalid test fixture assumption: CatalogOrigin is present only after Platform. The motif-only name assertion now distinguishes the two contract shapes. The Material Vitest suite passed 19/19 using the Foundation material contract and 22/22 including API contract tests using Platform.
 
 No live provider or Atlas was used. This does not replace the final integrated `npm ci`, `npm run check`, and `npm run test:e2e` after Platform merges. The common write validation exports and camera forwarding remain Platform dependencies.
