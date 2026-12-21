@@ -30,6 +30,20 @@
 
 ---
 
+## Verification Evidence (2026-12-22)
+
+Resolved Berra's merge blocker on `server/src/modules/scent-ai/services/ai-gateway.js`:
+- Removed the standalone direct Gemini `fetch` fallback (`GEMINI_BASE` / `fetch`).
+- Production now delegates exclusively through the shared `server/src/services/data/index.js` (`runAI`) entrypoint.
+- When the shared gateway is absent or does not expose `runAI`, `ai-gateway.js` fails closed with typed `503 AI_GATEWAY_UNAVAILABLE` and never calls `fetch`.
+- Updated `server/src/modules/scent-ai/tests/dorota.test.js` to inject a fake gateway (`sharedGateway`) instead of a direct Gemini `fetcher`.
+
+| Command | Scope | Result |
+|---|---|---|
+| `npm run check` | `eslint .` + `vitest run` + `vite build` + `vitest run --mode=contracts` | **PASS**: ESLint 0 errors; Vitest 7 files / 80 tests passed (`dorota.test.js` 27/27); Vite build succeeded; Contract tests 2 files / 8 tests passed. |
+| `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost npx playwright test -c client/src/features/scent-ai/tests/playwright.config.js` | Scent-AI full browser E2E (desktop + mobile 375×812) | **PASS**: 2 passed (5.1s + 2.5s, 12.6s total). |
+| `GITHUB_HEAD_REF=feat/deniz-scent-ai DIFF_BASE_SHA=e87cb51 node scripts/check-ownership.js` | CI path ownership enforcement | **PASS** (`OWNERSHIP_OK`, exit code 0). |
+
 ## Verification Evidence (2026-12-21)
 
 Fixed the DOROTA drawer message overflow reported in `scent-ai.browser.spec.js` ("perfumery studio full journey"):

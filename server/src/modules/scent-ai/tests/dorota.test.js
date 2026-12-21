@@ -31,16 +31,6 @@ const makeSpec = ({ top = [], heart = [], base = [] } = {}) => ({
   sources: [],
 })
 
-const geminiJson = (text = 'Verified answer.', usage = {
-  promptTokenCount: 5,
-  candidatesTokenCount: 3,
-  totalTokenCount: 8,
-}) => Response.json({
-  modelVersion: 'gemini-test',
-  candidates: [{ finishReason: 'STOP', content: { parts: [{ text }] } }],
-  usageMetadata: usage,
-})
-
 const baseEnv = {
   AI_ENABLED: 'true',
   EXTERNAL_REQUESTS_ENABLED: 'true',
@@ -409,134 +399,103 @@ describe('DOROTA AI tool loop', () => {
   })
 })
 
-describe('AI gateway security and zero-cost budgets', () => {
-  test('disabled provider and paid provider gates fail cleanly', async () => {
-    const fetcher = vi.fn()
-    const disabled = createAiGateway({ env: {}, fetcher, berraGateway: null })
+describe('AI gateway security and shared-gateway enforcement', () => {
+  test('disabled provider, paid provider, and missing shared gateway fail cleanly with typed 503', async () => {
+    const fakeGateway = vi.fn()
+    const disabled = createAiGateway({ env: {}, sharedGateway: { runAI: fakeGateway } })
     await expect(disabled.runAI({ purpose: 'dorota', input: 'hello' }, ctx()))
       .rejects.toMatchObject({
         status: 503,
         code: 'AI_DISABLED',
         message: 'Live AI is disabled. Use deterministic mode or direct catalog tools.',
       })
-    const paid = createAiGateway({ env: { ...baseEnv, PROVIDER_PAID_ENABLED: 'true' }, fetcher, berraGateway: null })
+    const paid = createAiGateway({
+      env: { ...baseEnv, PROVIDER_PAID_ENABLED: 'true' },
+      sharedGateway: { runAI: fakeGateway },
+    })
     await expect(paid.runAI({ purpose: 'dorota', input: 'hello' }, ctx()))
       .rejects.toMatchObject({
         status: 503,
         code: 'AI_FREE_TIER_REQUIRED',
         message: 'Live AI requires a verified free-tier model and API key.',
       })
-    const wrongModel = createAiGateway({ env: { ...baseEnv, GEMINI_FREE_TIER_MODEL: 'other' }, fetcher, berraGateway: null })
+    const wrongModel = createAiGateway({
+      env: { ...baseEnv, GEMINI_FREE_TIER_MODEL: 'other' },
+      sharedGateway: { runAI: fakeGateway },
+    })
     await expect(wrongModel.runAI({ purpose: 'dorota', input: 'hello' }, ctx()))
       .rejects.toMatchObject({ status: 503, code: 'AI_FREE_TIER_REQUIRED' })
-    expect(fetcher).not.toHaveBeenCalled()
+    expect(fakeGateway).not.toHaveBeenCalled()
 
     await expect(chatWithDorota({ message: 'hello', mode: 'ai' }, ctx(), { env: {} }))
       .rejects.toMatchObject({ status: 503, code: 'AI_DISABLED' })
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    try {
+      const missingGateway = createAiGateway({ env: baseEnv, sharedGateway: null })
+      await expect(missingGateway.runAI({ purpose: 'dorota', input: 'hello' }, ctx()))
+        .rejects.toMatchObject({
+          status: 503,
+          code: 'AI_GATEWAY_UNAVAILABLE',
+          message: 'The shared AI gateway is unavailable in this build.',
+        })
+      const unmergedDefault = createAiGateway({ env: baseEnv })
+      await expect(unmergedDefault.runAI({ purpose: 'dorota', input: 'hello' }, ctx()))
+        .rejects.toMatchObject({ status: 503, code: 'AI_GATEWAY_UNAVAILABLE' })
+      expect(fetchSpy).not.toHaveBeenCalled()
+    } finally {
+      fetchSpy.mockRestore()
+    }
   })
 
-  test('enforces atomic daily run budget with zero upstream calls and no retry on 429', async () => {
-    const fetcher = vi.fn(async () => geminiJson('hello'))
-    const gateway = createAiGateway({
-      env: { ...baseEnv, AI_DAILY_RUNS: '1' },
-      fetcher,
-      berraGateway: null,
-      now: () => new Date('2026-12-15T10:00:00.000Z'),
+  test('propagates shared gateway 429 budget errors without retrying', async () => {
+    const fakeGateway = vi.fn(async () => {
+      throw new ApiError(429, 'PROVIDER_BUDGET', 'AI quota budget exhausted.', {
+        retryAfter: 30,
+        retryAfterSeconds: 30,
+        upstreamStatus: 429,
+      })
     })
-    const first = await gateway.runAI({ purpose: 'dorota', input: 'first', cacheEligible: false }, ctx())
-    expect(first.text).toBe('hello')
-    expect(fetcher).toHaveBeenCalledTimes(1)
-    await expect(gateway.runAI({ purpose: 'dorota', input: 'second', cacheEligible: false }, ctx()))
-      .rejects.toMatchObject({ status: 429, code: 'PROVIDER_BUDGET', message: 'AI quota budget exhausted.' })
-    expect(fetcher).toHaveBeenCalledTimes(1)
-    expect(await mongoose.connection.db.collection('providerUsage').countDocuments()).toBeGreaterThan(0)
-    expect(await mongoose.connection.db.collection('aiRuns').countDocuments({ status: 'completed' })).toBe(1)
-    const runs = await mongoose.connection.db.collection('aiRuns').find().toArray()
-    expect(JSON.stringify(runs)).not.toContain('first')
-    expect(JSON.stringify(runs)).not.toContain('fixture-only-secret-key')
-  })
-
-  test('concurrent calls cannot exceed budget and token exhaustion is rejected before fetch', async () => {
-    const fetcher = vi.fn(async () => geminiJson('concurrent'))
-    const gateway = createAiGateway({
-      env: { ...baseEnv, AI_DAILY_RUNS: '1' },
-      fetcher,
-      berraGateway: null,
-      now: () => new Date('2026-12-15T11:00:00.000Z'),
-    })
-    const outcomes = await Promise.allSettled([
-      gateway.runAI({ purpose: 'dorota', input: 'one', cacheEligible: false }, ctx(ownerA)),
-      gateway.runAI({ purpose: 'dorota', input: 'two', cacheEligible: false }, ctx(ownerA)),
-    ])
-    expect(outcomes.map(outcome => outcome.status).sort()).toEqual(['fulfilled', 'rejected'])
-    expect(outcomes.find(outcome => outcome.status === 'rejected').reason)
-      .toMatchObject({ status: 429, code: 'PROVIDER_BUDGET' })
-    expect(fetcher).toHaveBeenCalledTimes(1)
-
-    const tokenFetcher = vi.fn(async () => geminiJson('nope'))
-    const tokenLimited = createAiGateway({
-      env: { ...baseEnv, AI_DAILY_TOKENS: '1' },
-      fetcher: tokenFetcher,
-      berraGateway: null,
-      now: () => new Date('2026-12-15T12:00:00.000Z'),
-    })
-    await expect(tokenLimited.runAI({ purpose: 'dorota', input: 'token check', cacheEligible: false }, ctx(ownerB)))
-      .rejects.toMatchObject({ status: 429, code: 'PROVIDER_BUDGET' })
-    expect(tokenFetcher).not.toHaveBeenCalled()
-  })
-
-  test('actor-scoped cache isolates users and respects upstream Retry-After without retrying', async () => {
-    const fetcher = vi.fn(async () => geminiJson('cached text'))
-    const gateway = createAiGateway({
-      env: baseEnv,
-      fetcher,
-      berraGateway: null,
-      now: () => new Date('2026-12-15T13:00:00.000Z'),
-    })
-    const input = { purpose: 'dorota', input: 'same prompt' }
-    const first = await gateway.runAI(input, ctx(ownerA))
-    expect(first.cacheHit).toBe(false)
-    expect(first.text).toBe('cached text')
-    const second = await gateway.runAI(input, ctx(ownerA))
-    expect(second.cacheHit).toBe(true)
-    expect(fetcher).toHaveBeenCalledTimes(1)
-    const otherUser = await gateway.runAI(input, ctx(ownerB))
-    expect(otherUser.cacheHit).toBe(false)
-    expect(fetcher).toHaveBeenCalledTimes(2)
-    const cached = await mongoose.connection.db.collection('aiCache').find().toArray()
-    expect(cached).toHaveLength(2)
-    expect(new Set(cached.map(row => row.ownerId))).toEqual(new Set([ownerA, ownerB]))
-    expect(JSON.stringify(cached)).not.toContain('fixture-only-secret-key')
-
-    const retryFetcher = vi.fn(async () => new Response('{}', {
-      status: 429,
-      headers: { 'Retry-After': '30' },
-    }))
-    const retryGateway = createAiGateway({ env: { ...baseEnv, AI_DAILY_RUNS: '100' }, fetcher: retryFetcher, berraGateway: null })
-    await expect(retryGateway.runAI({ purpose: 'dorota', input: 'rate limited', cacheEligible: false }, ctx(ownerA)))
+    const gateway = createAiGateway({ env: baseEnv, sharedGateway: { runAI: fakeGateway } })
+    await expect(gateway.runAI({ purpose: 'dorota', input: 'rate limited', cacheEligible: false }, ctx(ownerA)))
       .rejects.toMatchObject({
         status: 429,
         code: 'PROVIDER_BUDGET',
         details: { retryAfter: 30, retryAfterSeconds: 30, upstreamStatus: 429 },
       })
-    expect(retryFetcher).toHaveBeenCalledTimes(1)
+    expect(fakeGateway).toHaveBeenCalledTimes(1)
   })
 
-  test('gateway timeout uses a bounded AbortSignal and does not leak the API key', async () => {
+  test('propagates AbortSignal to the shared gateway and never leaks the API key', async () => {
+    const controller = new AbortController()
     const calls = []
-    const fetcher = vi.fn(async (_url, init) => {
-      calls.push({ headers: init.headers, signal: init.signal })
-      return geminiJson('ok')
+    const fakeGateway = vi.fn(async (request, requestCtx, options) => {
+      calls.push({ request, requestCtx, signal: options?.signal })
+      return {
+        data: 'ok',
+        toolCalls: [],
+        usage: { promptTokenCount: 2, candidatesTokenCount: 1, totalTokenCount: 3 },
+        model: baseEnv.GEMINI_MODEL,
+      }
     })
-    const gateway = createAiGateway({
-      env: { ...baseEnv, AI_TIMEOUT_MS: '5' },
-      fetcher,
-      berraGateway: null,
-    })
-    const result = await gateway.runAI({ purpose: 'dorota', input: 'timeout check', cacheEligible: false }, ctx())
-    expect(calls[0].signal).toBeInstanceOf(AbortSignal)
-    expect(calls[0].headers['x-goog-api-key']).toBe(baseEnv.GEMINI_API_KEY)
+    const gateway = createAiGateway({ env: baseEnv, sharedGateway: { runAI: fakeGateway } })
+    const result = await gateway.runAI(
+      { purpose: 'dorota', input: 'signal check', cacheEligible: false },
+      ctx(),
+      { signal: controller.signal },
+    )
+    expect(calls).toHaveLength(1)
+    expect(calls[0].signal).toBe(controller.signal)
+    expect(JSON.stringify(calls[0].request)).not.toContain(baseEnv.GEMINI_API_KEY)
     expect(JSON.stringify(result)).not.toContain(baseEnv.GEMINI_API_KEY)
+
+    controller.abort()
+    await expect(gateway.runAI(
+      { purpose: 'dorota', input: 'already aborted' },
+      ctx(),
+      { signal: controller.signal },
+    )).rejects.toMatchObject({ status: 499, code: 'REQUEST_CANCELLED' })
+    expect(fakeGateway).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -671,12 +630,11 @@ describe('DOROTA proposals, grounding and persistence', () => {
 })
 
 describe('DOROTA integration hardening', () => {
-  test('standalone gateway blocks outbound fetch when EXTERNAL_REQUESTS_ENABLED is false or unset', async () => {
-    const fetcher = vi.fn(async () => geminiJson('must not be called'))
+  test('gateway blocks calls when EXTERNAL_REQUESTS_ENABLED is false or unset before delegating', async () => {
+    const fakeGateway = vi.fn(async () => ({ data: 'must not be called' }))
     const disabled = createAiGateway({
       env: { ...baseEnv, EXTERNAL_REQUESTS_ENABLED: 'false' },
-      fetcher,
-      berraGateway: null,
+      sharedGateway: { runAI: fakeGateway },
     })
     await expect(disabled.runAI({ purpose: 'dorota', input: 'hello', cacheEligible: false }, ctx()))
       .rejects.toMatchObject({
@@ -687,22 +645,22 @@ describe('DOROTA integration hardening', () => {
 
     const unsetEnv = { ...baseEnv }
     delete unsetEnv.EXTERNAL_REQUESTS_ENABLED
-    const unset = createAiGateway({ env: unsetEnv, fetcher, berraGateway: null })
+    const unset = createAiGateway({ env: unsetEnv, sharedGateway: { runAI: fakeGateway } })
     await expect(unset.runAI({ purpose: 'dorota', input: 'hello', cacheEligible: false }, ctx()))
       .rejects.toMatchObject({ status: 503, code: 'EXTERNAL_REQUESTS_DISABLED' })
 
     const disabledAiEnv = { ...unsetEnv, AI_ENABLED: 'false' }
-    await expect(createAiGateway({ env: disabledAiEnv, fetcher, berraGateway: null })
+    await expect(createAiGateway({ env: disabledAiEnv, sharedGateway: { runAI: fakeGateway } })
       .runAI({ purpose: 'dorota', input: 'hello' }, ctx()))
       .rejects.toMatchObject({ status: 503, code: 'AI_DISABLED' })
     const paidEnv = { ...unsetEnv, PROVIDER_PAID_ENABLED: 'true' }
-    await expect(createAiGateway({ env: paidEnv, fetcher, berraGateway: null })
+    await expect(createAiGateway({ env: paidEnv, sharedGateway: { runAI: fakeGateway } })
       .runAI({ purpose: 'dorota', input: 'hello' }, ctx()))
       .rejects.toMatchObject({ status: 503, code: 'AI_FREE_TIER_REQUIRED' })
-    expect(fetcher).not.toHaveBeenCalled()
+    expect(fakeGateway).not.toHaveBeenCalled()
   })
 
-  test('gateway always delegates to Berra when present, clamps tools, preserves consent, turn and inlineData', async () => {
+  test('gateway always delegates to shared runAI when present, clamps tools, preserves consent, turn and inlineData', async () => {
     const berraRun = vi.fn(async () => ({
       data: 'delegated answer',
       toolCalls: [],
@@ -711,51 +669,54 @@ describe('DOROTA integration hardening', () => {
       fetchedAt: '2026-12-15T13:00:00.000Z',
       runId: 'run-berra-1',
     }))
-    const fetcher = vi.fn(async () => geminiJson('standalone must not run'))
-    const gateway = createAiGateway({
-      env: baseEnv,
-      fetcher,
-      berraGateway: { runAI: berraRun },
-    })
-    const tools = Array.from({ length: 15 }, (_, index) => ({
-      name: `tool_${index}`,
-      description: `Tool ${index}`,
-      parametersJsonSchema: { type: 'object', properties: {} },
-    }))
-    const result = await gateway.runAI({
-      purpose: 'mirror',
-      consent: true,
-      input: 'hello',
-      tools,
-      limits: { outputTokens: 321, turn: 3 },
-    }, ctx())
-    expect(result.text).toBe('delegated answer')
-    expect(fetcher).not.toHaveBeenCalled()
-    expect(berraRun).toHaveBeenCalledTimes(1)
-    const delegatedRequest = berraRun.mock.calls[0][0]
-    expect(delegatedRequest.tools).toHaveLength(12)
-    expect(delegatedRequest.tools.map(tool => tool.name)).toEqual(
-      tools.slice(0, 12).map(tool => tool.name),
-    )
-    expect(delegatedRequest.consent).toBe(true)
-    expect(delegatedRequest.purpose).toBe('mirror')
-    expect(delegatedRequest.limits).toEqual({ outputTokens: 321, turn: 3 })
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    try {
+      const gateway = createAiGateway({
+        env: baseEnv,
+        sharedGateway: { runAI: berraRun },
+      })
+      const tools = Array.from({ length: 15 }, (_, index) => ({
+        name: `tool_${index}`,
+        description: `Tool ${index}`,
+        parametersJsonSchema: { type: 'object', properties: {} },
+      }))
+      const result = await gateway.runAI({
+        purpose: 'mirror',
+        consent: true,
+        input: 'hello',
+        tools,
+        limits: { outputTokens: 321, turn: 3 },
+      }, ctx())
+      expect(result.text).toBe('delegated answer')
+      expect(fetchSpy).not.toHaveBeenCalled()
+      expect(berraRun).toHaveBeenCalledTimes(1)
+      const delegatedRequest = berraRun.mock.calls[0][0]
+      expect(delegatedRequest.tools).toHaveLength(12)
+      expect(delegatedRequest.tools.map(tool => tool.name)).toEqual(
+        tools.slice(0, 12).map(tool => tool.name),
+      )
+      expect(delegatedRequest.consent).toBe(true)
+      expect(delegatedRequest.purpose).toBe('mirror')
+      expect(delegatedRequest.limits).toEqual({ outputTokens: 321, turn: 3 })
 
-    const imageData = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString('base64')
-    await gateway.runAI({
-      purpose: 'mirror',
-      consent: true,
-      messages: [{
-        role: 'user',
-        parts: [{ text: 'describe visible style' }, { inlineData: { mimeType: 'image/jpeg', data: imageData } }],
-      }],
-    }, ctx())
-    const imageRequest = berraRun.mock.calls[1][0]
-    expect(Array.isArray(imageRequest.input)).toBe(true)
-    expect(imageRequest.input[0].parts).toContainEqual({
-      inlineData: { mimeType: 'image/jpeg', data: imageData },
-    })
-    expect(fetcher).not.toHaveBeenCalled()
+      const imageData = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString('base64')
+      await gateway.runAI({
+        purpose: 'mirror',
+        consent: true,
+        messages: [{
+          role: 'user',
+          parts: [{ text: 'describe visible style' }, { inlineData: { mimeType: 'image/jpeg', data: imageData } }],
+        }],
+      }, ctx())
+      const imageRequest = berraRun.mock.calls[1][0]
+      expect(Array.isArray(imageRequest.input)).toBe(true)
+      expect(imageRequest.input[0].parts).toContainEqual({
+        inlineData: { mimeType: 'image/jpeg', data: imageData },
+      })
+      expect(fetchSpy).not.toHaveBeenCalled()
+    } finally {
+      fetchSpy.mockRestore()
+    }
   })
 
   test('DOROTA caps tools at 12 per turn and selects contextual tools deterministically', async () => {

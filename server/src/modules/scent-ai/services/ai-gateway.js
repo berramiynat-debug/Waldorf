@@ -1,24 +1,15 @@
-import { createHash, randomUUID } from 'node:crypto'
-import mongoose from 'mongoose'
 import { ApiError } from '../../../utils/http.js'
 import { requireOwner } from '../../../middleware/session.js'
 
-const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/'
-const PROVIDER = 'gemini'
-const BUDGET_MESSAGE = 'AI quota budget exhausted.'
 const TOOL_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/
 
-let berraModulePromise
+let sharedGatewayPromise
 
-function berraModule() {
-  if (!berraModulePromise) {
-    berraModulePromise = import('../../../services/data/ai.js').catch(() => null)
+function sharedGatewayModule() {
+  if (!sharedGatewayPromise) {
+    sharedGatewayPromise = import('../../../services/data/index.js').catch(() => null)
   }
-  return berraModulePromise
-}
-
-function quotaError() {
-  return new ApiError(429, 'PROVIDER_BUDGET', BUDGET_MESSAGE)
+  return sharedGatewayPromise
 }
 
 function integerEnv(env, name, fallback, min = 0, max = Number.MAX_SAFE_INTEGER) {
@@ -31,28 +22,6 @@ function integerEnv(env, name, fallback, min = 0, max = Number.MAX_SAFE_INTEGER)
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value))
-}
-
-function digest(value) {
-  return createHash('sha256').update(JSON.stringify(value)).digest('hex')
-}
-
-function canonical(value) {
-  if (Array.isArray(value)) return value.map(canonical)
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]))
-  }
-  return value
-}
-
-function db() {
-  const database = mongoose.connection.db
-  if (!database) throw new ApiError(503, 'DB_UNAVAILABLE', 'The database is not reachable.')
-  return database
-}
-
-function collection(name) {
-  return db().collection(name)
 }
 
 function assertAiConfigured(env) {
@@ -81,6 +50,18 @@ function assertExternalRequestsEnabled(env) {
   if (env?.EXTERNAL_REQUESTS_ENABLED !== 'true') {
     throw new ApiError(503, 'EXTERNAL_REQUESTS_DISABLED', 'Outbound external requests are disabled.')
   }
+}
+
+function gatewayUnavailableError() {
+  return new ApiError(
+    503,
+    'AI_GATEWAY_UNAVAILABLE',
+    'The shared AI gateway is unavailable in this build.',
+  )
+}
+
+function cancelledError() {
+  return new ApiError(499, 'REQUEST_CANCELLED', 'The request was cancelled.')
 }
 
 function isPlainObject(value) {
@@ -266,235 +247,14 @@ function normalizeRequest(rawInput, env) {
   }
 }
 
-function windowKey(now) {
-  return now.toISOString().slice(0, 10)
-}
-
-function counterDocument(unit, scope, window, limit, units, now, userId) {
-  const provider = PROVIDER
-  const key = [provider, unit, scope, 'day', window].join('|')
-  return {
-    key,
-    provider,
-    unit,
-    scope,
-    window,
-    limit,
-    units,
-    userId,
-    expiresAt: new Date(now.getTime() + 2 * 86_400_000),
-  }
-}
-
-async function reserveOne(counter) {
-  const providerUsage = collection('providerUsage')
-  const filter = { _id: counter.key, reserved: { $lte: counter.limit - counter.units } }
-  const update = {
-    $inc: { reserved: counter.units },
-    $set: {
-      provider: counter.provider,
-      unit: counter.unit,
-      scope: counter.scope,
-      window: counter.window,
-      limit: counter.limit,
-      expiresAt: counter.expiresAt,
-    },
-    $setOnInsert: { observed: 0 },
-  }
-  try {
-    const updated = await providerUsage.findOneAndUpdate(filter, update, {
-      upsert: true,
-      returnDocument: 'after',
-    })
-    if (!updated) throw quotaError()
-  } catch (error) {
-    if (error instanceof ApiError) throw error
-    if (error?.code !== 11000) throw error
-    const retried = await providerUsage.findOneAndUpdate(filter, {
-      $inc: { reserved: counter.units },
-      $set: update.$set,
-    }, { upsert: false, returnDocument: 'after' })
-    if (!retried) throw quotaError()
-  }
-}
-
-async function releaseCounters(counters) {
-  if (!counters.length) return
-  const providerUsage = collection('providerUsage')
-  await Promise.all(counters.map(counter => providerUsage.updateOne(
-    { _id: counter.key },
-    { $inc: { reserved: -counter.units } },
-  ).catch(() => null)))
-}
-
-async function reserveBudget({ env, userId, now, units, estimatedTokens }) {
-  const window = windowKey(now)
-  const runCounters = [
-    counterDocument('requests', 'global', window, integerEnv(env, 'AI_DAILY_RUNS', 100, 0, 1_000_000),
-      units, now, userId),
-    counterDocument('requests', `user:${userId}`, window,
-      integerEnv(env, 'AI_USER_DAILY_RUNS', 20, 0, 1_000_000), units, now, userId),
-  ]
-  const tokenCounters = [
-    counterDocument('tokens', 'global', window, integerEnv(env, 'AI_DAILY_TOKENS', 50_000, 0, 1_000_000_000),
-      estimatedTokens, now, userId),
-    counterDocument('tokens', `user:${userId}`, window,
-      integerEnv(env, 'AI_USER_DAILY_TOKENS', 10_000, 0, 1_000_000_000), estimatedTokens, now, userId),
-  ]
-  const reservedRuns = []
-  const reservedTokens = []
-  try {
-    for (const counter of [...runCounters].sort((a, b) => a.key.localeCompare(b.key))) {
-      if (counter.units > counter.limit) throw quotaError()
-      await reserveOne(counter)
-      reservedRuns.push(counter)
-    }
-  } catch (error) {
-    await releaseCounters(reservedRuns)
-    if (error instanceof ApiError && error.code === 'PROVIDER_BUDGET') throw error
-    if (error?.code === 11000 || error instanceof ApiError) throw quotaError()
-    throw error
-  }
-  try {
-    for (const counter of [...tokenCounters].sort((a, b) => a.key.localeCompare(b.key))) {
-      if (counter.units > counter.limit) throw quotaError()
-      await reserveOne(counter)
-      reservedTokens.push(counter)
-    }
-  } catch (error) {
-    await releaseCounters(reservedRuns)
-    await releaseCounters(reservedTokens)
-    if (error instanceof ApiError && error.code === 'PROVIDER_BUDGET') throw error
-    if (error?.code === 11000 || error instanceof ApiError) throw quotaError()
-    throw error
-  }
-  return { reservedRuns, reservedTokens }
-}
-
-async function reconcileTokens(reservations, actualTokens) {
-  if (!reservations.length || !Number.isSafeInteger(actualTokens) || actualTokens < 0) return
-  const reservedTotal = reservations.reduce((sum, item) => sum + item.units, 0)
-  const delta = reservedTotal - actualTokens
-  const providerUsage = collection('providerUsage')
-  const ids = reservations.map(item => item.key)
-  if (delta > 0) {
-    await providerUsage.updateMany({ _id: { $in: ids } }, { $inc: { reserved: -delta } }).catch(() => null)
-  } else if (delta < 0) {
-    await providerUsage.updateMany({ _id: { $in: ids } }, { $inc: { reserved: -delta } }).catch(() => null)
-  }
-}
-
-function estimateTokens(payload) {
-  return Math.max(1, Math.ceil(Buffer.byteLength(JSON.stringify(payload), 'utf8') / 4))
-}
-
-function buildCachePayload(request) {
-  return {
-    purpose: request.purpose,
-    systemInstruction: request.systemInstruction,
-    contents: request.contents,
-    tools: request.tools,
-    maxOutputTokens: request.maxOutputTokens,
-  }
-}
-
-function cacheKey({ userId, request, model }) {
-  const normalizedInput = canonical(buildCachePayload(request))
-  return digest([userId, request.purpose, model, request.dataVersion, normalizedInput])
-}
-
-function parseRetryAfter(header, now) {
-  if (header === null || header === undefined) return { raw: null, seconds: null }
-  const value = String(header).trim()
-  if (/^\d+$/.test(value)) return { raw: value, seconds: Number(value) }
-  const date = Date.parse(value)
-  if (Number.isFinite(date)) {
-    return { raw: value, seconds: Math.max(0, Math.ceil((date - now.getTime()) / 1000)) }
-  }
-  return { raw: value, seconds: null }
-}
-
-function upstreamError(status, response, now) {
-  if (status === 429) {
-    const header = response?.headers?.get?.('retry-after') ?? response?.headers?.['retry-after'] ?? null
-    const retryAfter = parseRetryAfter(header, now)
-    const error = new ApiError(429, 'PROVIDER_BUDGET', BUDGET_MESSAGE, {
-      retryAfter: retryAfter.seconds ?? retryAfter.raw,
-      retryAfterSeconds: retryAfter.seconds,
-      retryAfterHeader: retryAfter.raw,
-      upstreamStatus: 429,
-    })
-    error.retryAfter = retryAfter.seconds ?? retryAfter.raw
-    return error
-  }
-  return new ApiError(502, 'AI_PROVIDER_ERROR', 'The AI provider request failed.', {
-    upstreamStatus: status || null,
-  })
-}
-
-function invalidOutput() {
-  return new ApiError(503, 'AI_INVALID_OUTPUT', 'The provider output could not be validated.')
-}
-
-function cancelledError() {
-  return new ApiError(499, 'REQUEST_CANCELLED', 'The request was cancelled.')
-}
-
-function parseUpstreamResponse(raw, fallbackModel) {
-  if (!isPlainObject(raw)) throw invalidOutput()
-  const candidate = Array.isArray(raw.candidates) ? raw.candidates[0] : null
-  if (!isPlainObject(candidate) || !isPlainObject(candidate.content) ||
-      !Array.isArray(candidate.content.parts)) throw invalidOutput()
-  const parts = candidate.content.parts.filter(part => isPlainObject(part) && part.thought !== true)
-  const text = parts
-    .filter(part => typeof part.text === 'string')
-    .map(part => part.text)
-    .join('')
-    .slice(0, 32000)
-  const toolCalls = []
-  for (const part of parts) {
-    if (!isPlainObject(part.functionCall)) continue
-    const name = part.functionCall.name
-    if (typeof name !== 'string' || !name) continue
-    const args = isPlainObject(part.functionCall.args) ? cloneJson(part.functionCall.args) : {}
-    toolCalls.push({
-      name,
-      args,
-      ...(typeof part.functionCall.id === 'string' ? { id: part.functionCall.id.slice(0, 120) } : {}),
-    })
-  }
-  if (!text && toolCalls.length === 0) throw invalidOutput()
-  const usageRaw = isPlainObject(raw.usageMetadata) ? raw.usageMetadata : {}
-  const promptTokenCount = Number.isSafeInteger(usageRaw.promptTokenCount) && usageRaw.promptTokenCount >= 0
-    ? usageRaw.promptTokenCount
-    : 0
-  const candidatesTokenCount = Number.isSafeInteger(usageRaw.candidatesTokenCount) && usageRaw.candidatesTokenCount >= 0
-    ? usageRaw.candidatesTokenCount
-    : 0
-  const totalTokenCount = Number.isSafeInteger(usageRaw.totalTokenCount) && usageRaw.totalTokenCount >= 0
-    ? usageRaw.totalTokenCount
-    : promptTokenCount + candidatesTokenCount
-  return {
-    text,
-    toolCalls: toolCalls.slice(0, 32),
-    usage: { promptTokenCount, candidatesTokenCount, totalTokenCount },
-    model: typeof raw.modelVersion === 'string' && raw.modelVersion
-      ? raw.modelVersion.slice(0, 120)
-      : fallbackModel,
-  }
-}
-
-async function delegateToBerra({ mod, env, fetcher, request, ctx, signal }) {
+async function delegateToSharedGateway({ mod, env, request, ctx, signal }) {
   if (!mod) return null
-  let service = null
-  if (typeof mod.createAIService === 'function') {
-    service = mod.createAIService({ env, fetcher: fetcher ?? globalThis.fetch })
-  } else if (typeof mod === 'function') {
-    service = { runAI: mod }
-  } else if (typeof mod.runAI === 'function') {
-    service = mod
-  }
-  if (!service || typeof service.runAI !== 'function') return null
+  const run = typeof mod === 'function'
+    ? mod
+    : typeof mod.runAI === 'function'
+      ? mod.runAI.bind(mod)
+      : null
+  if (!run) return null
   const tools = request.tools.slice(0, 12)
   const contents = request.contents.slice(-14).map(message => ({
     role: message.role,
@@ -507,7 +267,7 @@ async function delegateToBerra({ mod, env, fetcher, request, ctx, signal }) {
   } else {
     input = contents
   }
-  const berraRequest = {
+  const sharedRequest = {
     purpose: request.purpose,
     input,
     consent: Boolean(request.consent),
@@ -519,7 +279,7 @@ async function delegateToBerra({ mod, env, fetcher, request, ctx, signal }) {
     ...(tools.length ? { tools } : {}),
     ...(request.callId ? { callId: request.callId } : {}),
   }
-  const result = await service.runAI(berraRequest, ctx, { signal })
+  const result = await run(sharedRequest, ctx, { signal })
   const text = typeof result?.data === 'string'
     ? result.data
     : result?.data === null || result?.data === undefined
@@ -550,254 +310,35 @@ async function delegateToBerra({ mod, env, fetcher, request, ctx, signal }) {
   }
 }
 
-export function createAiGateway({ env = process.env, fetcher, now, berraGateway } = {}) {
-  const clock = () => {
-    if (typeof now === 'function') return new Date(now())
-    if (now instanceof Date) return new Date(now.getTime())
-    return new Date()
-  }
+export function createAiGateway({ env = process.env, sharedGateway, berraGateway } = {}) {
+  const injectedGateway = sharedGateway !== undefined ? sharedGateway : berraGateway
 
-  async function resolveBerraModule() {
-    if (berraGateway === null) return null
-    if (berraGateway === undefined) return berraModule()
-    if (typeof berraGateway === 'function') return { runAI: berraGateway }
-    return berraGateway
+  async function resolveSharedGateway() {
+    if (injectedGateway === null) return null
+    if (injectedGateway === undefined) return sharedGatewayModule()
+    if (typeof injectedGateway === 'function') return { runAI: injectedGateway }
+    return injectedGateway
   }
 
   async function runAI(rawInput, ctx, options = {}) {
-    const userId = String(requireOwner(ctx))
+    requireOwner(ctx)
     const resolvedEnv = env ?? process.env
     assertAiConfigured(resolvedEnv)
-    const request = normalizeRequest(rawInput, resolvedEnv)
-    const model = resolvedEnv.GEMINI_MODEL
-    const signal = options?.signal
-    const nowDate = clock()
-
-    const mod = await resolveBerraModule()
-    if (mod) {
-      const delegated = await delegateToBerra({
-        mod,
-        env: resolvedEnv,
-        fetcher,
-        request,
-        ctx,
-        signal,
-      })
-      if (!delegated) {
-        throw new ApiError(503, 'AI_PROVIDER_UNAVAILABLE', 'The AI gateway is unavailable.')
-      }
-      return delegated
-    }
-
     assertExternalRequestsEnabled(resolvedEnv)
+    const request = normalizeRequest(rawInput, resolvedEnv)
+    const signal = options?.signal
     if (signal?.aborted) throw cancelledError()
 
-    const estimatedInput = estimateTokens({
-      systemInstruction: request.systemInstruction,
-      contents: request.contents,
-      tools: request.tools,
-    })
-    const reserveTokens = estimatedInput + request.maxOutputTokens
-    const reservations = await reserveBudget({
+    const mod = await resolveSharedGateway()
+    const delegated = await delegateToSharedGateway({
+      mod,
       env: resolvedEnv,
-      userId,
-      now: nowDate,
-      units: 1,
-      estimatedTokens: reserveTokens,
+      request,
+      ctx,
+      signal,
     })
-
-    const key = cacheKey({ userId, request, model })
-    if (request.cacheEligible) {
-      const cached = await collection('aiCache').findOne({
-        _id: key,
-        ownerId: userId,
-        expiresAt: { $gt: nowDate },
-      })
-      if (cached && isPlainObject(cached.data) &&
-          (typeof cached.data.text === 'string' || Array.isArray(cached.data.toolCalls))) {
-        await releaseCounters(reservations.reservedTokens)
-        const cachedText = typeof cached.data.text === 'string' ? cached.data.text : ''
-        const cachedCalls = Array.isArray(cached.data.toolCalls) ? cached.data.toolCalls : []
-        const cachedUsage = isPlainObject(cached.data.usage) ? cached.data.usage : {}
-        return {
-          status: 'ok',
-          text: cachedText,
-          data: cachedText || null,
-          toolCalls: cachedCalls,
-          model: cached.model ?? model,
-          usage: {
-            promptTokenCount: Number.isSafeInteger(cachedUsage.promptTokenCount) ? cachedUsage.promptTokenCount : 0,
-            candidatesTokenCount: Number.isSafeInteger(cachedUsage.candidatesTokenCount)
-              ? cachedUsage.candidatesTokenCount
-              : 0,
-            totalTokenCount: Number.isSafeInteger(cachedUsage.totalTokenCount) ? cachedUsage.totalTokenCount : 0,
-          },
-          cacheHit: true,
-          fetchedAt: cached.createdAt instanceof Date
-            ? cached.createdAt.toISOString()
-            : new Date(nowDate).toISOString(),
-          runId: null,
-        }
-      }
-    }
-
-    if (signal?.aborted) {
-      await releaseCounters([...reservations.reservedRuns, ...reservations.reservedTokens])
-      throw cancelledError()
-    }
-
-    const runId = randomUUID()
-    const aiRuns = collection('aiRuns')
-    await aiRuns.insertOne({
-      _id: runId,
-      ownerId: userId,
-      purpose: request.purpose,
-      model,
-      status: 'started',
-      createdAt: nowDate,
-      updatedAt: nowDate,
-      expiresAt: new Date(nowDate.getTime() + 14 * 86_400_000),
-    })
-
-    const body = {
-      contents: request.contents,
-      generationConfig: {
-        maxOutputTokens: request.maxOutputTokens,
-        candidateCount: 1,
-      },
-    }
-    if (request.systemInstruction) {
-      body.systemInstruction = { parts: [{ text: request.systemInstruction }] }
-    }
-    if (request.tools.length) {
-      body.tools = [{ functionDeclarations: request.tools }]
-    }
-
-    const timeoutMs = clamp(integerEnv(resolvedEnv, 'AI_TIMEOUT_MS', 12_000, 1000, 30_000), 1000, 30_000)
-    const controller = new AbortController()
-    let timedOut = false
-    const timer = setTimeout(() => {
-      timedOut = true
-      controller.abort(new Error('AI_TIMEOUT'))
-    }, timeoutMs)
-    timer.unref?.()
-    const abortHandler = () => controller.abort(signal?.reason)
-    if (signal) {
-      if (signal.aborted) controller.abort(signal.reason)
-      else signal.addEventListener('abort', abortHandler, { once: true })
-    }
-
-    try {
-      if (controller.signal.aborted) {
-        if (signal?.aborted) throw cancelledError()
-        throw new ApiError(504, 'AI_TIMEOUT', 'The AI provider timed out.')
-      }
-      const fetchImpl = fetcher ?? globalThis.fetch
-      if (typeof fetchImpl !== 'function') {
-        throw new ApiError(503, 'AI_PROVIDER_UNAVAILABLE', 'The AI provider is unavailable.')
-      }
-      const url = GEMINI_BASE + encodeURIComponent(model) + ':generateContent'
-      let response
-      try {
-        const fetchPromise = Promise.resolve().then(() => fetchImpl(url, {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            'x-goog-api-key': resolvedEnv.GEMINI_API_KEY,
-          },
-          body: JSON.stringify(body),
-          signal: controller.signal,
-        }))
-        const abortPromise = new Promise((_, reject) => {
-          const rejectAborted = () => {
-            reject(timedOut
-              ? new ApiError(504, 'AI_TIMEOUT', 'The AI provider timed out.')
-              : cancelledError())
-          }
-          if (controller.signal.aborted) rejectAborted()
-          else controller.signal.addEventListener('abort', rejectAborted, { once: true })
-        })
-        response = await Promise.race([fetchPromise, abortPromise])
-      } catch (error) {
-        if (error instanceof ApiError) throw error
-        if (timedOut) throw new ApiError(504, 'AI_TIMEOUT', 'The AI provider timed out.')
-        if (signal?.aborted || error?.name === 'AbortError') throw cancelledError()
-        throw new ApiError(503, 'AI_PROVIDER_UNAVAILABLE', 'The AI provider is unavailable.')
-      }
-      const status = Number.isInteger(response?.status) ? response.status : response?.ok ? 200 : 0
-      const okResponse = response?.ok === true || (status >= 200 && status < 300)
-      if (!okResponse) throw upstreamError(status, response, nowDate)
-      let parsedJson
-      try {
-        parsedJson = await response.json()
-      } catch {
-        throw invalidOutput()
-      }
-      const parsed = parseUpstreamResponse(parsedJson, model)
-      await aiRuns.updateOne(
-        { _id: runId },
-        {
-          $set: {
-            status: 'completed',
-            inputTokens: parsed.usage.promptTokenCount,
-            outputTokens: parsed.usage.candidatesTokenCount,
-            totalTokens: parsed.usage.totalTokenCount,
-            updatedAt: clock(),
-          },
-        },
-      )
-      await reconcileTokens(reservations.reservedTokens, parsed.usage.totalTokenCount)
-      if (request.cacheEligible) {
-        const ttlSeconds = clamp(integerEnv(resolvedEnv, 'AI_CACHE_SECONDS', 300, 0, 86_400), 0, 86_400)
-        if (ttlSeconds > 0) {
-          await collection('aiCache').updateOne(
-            { _id: key },
-            {
-              $set: {
-                ownerId: userId,
-                provider: PROVIDER,
-                data: {
-                  text: parsed.text,
-                  toolCalls: parsed.toolCalls,
-                  usage: parsed.usage,
-                },
-                model,
-                createdAt: nowDate,
-                expiresAt: new Date(nowDate.getTime() + ttlSeconds * 1000),
-              },
-            },
-            { upsert: true },
-          )
-        }
-      }
-      return {
-        status: 'ok',
-        text: parsed.text,
-        data: parsed.text || null,
-        toolCalls: parsed.toolCalls,
-        model: parsed.model ?? model,
-        usage: parsed.usage,
-        cacheHit: false,
-        fetchedAt: nowDate.toISOString(),
-        runId,
-      }
-    } catch (error) {
-      await aiRuns.updateOne(
-        { _id: runId },
-        {
-          $set: {
-            status: 'failed',
-            failureCode: error instanceof ApiError ? error.code : 'AI_FAILED',
-            updatedAt: clock(),
-          },
-        },
-      ).catch(() => null)
-      await releaseCounters(reservations.reservedTokens)
-      throw error
-    } finally {
-      clearTimeout(timer)
-      if (signal) signal.removeEventListener('abort', abortHandler)
-    }
+    if (!delegated) throw gatewayUnavailableError()
+    return delegated
   }
 
   return { runAI }
