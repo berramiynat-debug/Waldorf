@@ -1,0 +1,126 @@
+openapi: 3.1.0
+info:
+  title: Waldorf Material Studio
+  version: "1.0.0"
+servers:
+  - url: /api/v1
+security:
+  - Session: []
+paths:
+  /material/validate:
+    post:
+      operationId: validateMaterialStudio
+      summary: Validate a Studio fabric against the permitted Textile Library
+      requestBody:
+        $ref: '#/components/requestBodies/StudioSpec'
+      responses:
+        '200':
+          description: Canonical spec ready for the shared design API
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StudioSpec'
+        '400': { description: Malformed or invalid spec }
+        '401': { description: Sign-in required }
+        '413': { description: JSON exceeds 256 KiB }
+        '422': { description: Fiber lacks permitted library evidence }
+        '429': { description: Request limit reached }
+        '503': { description: Textile Library offline or awaiting integration }
+  /material/profile:
+    post:
+      operationId: profileMaterialStudio
+      summary: Compare permitted textile sample observations
+      requestBody:
+        $ref: '#/components/requestBodies/StudioSpec'
+      responses:
+        '200':
+          description: Observed evidence and unavailable metrics
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [propertyMetrics, comparedSamples, comparableCount]
+                    properties:
+                      propertyMetrics:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/PropertyMetric'
+                      comparedSamples:
+                        type: array
+                        maxItems: 12
+                        items:
+                          $ref: '#/components/schemas/Comparison'
+                      comparableCount:
+                        type: integer
+                        minimum: 0
+        '400': { description: Malformed or invalid spec }
+        '401': { description: Sign-in required }
+        '413': { description: JSON exceeds 256 KiB }
+        '422': { description: Fiber lacks permitted library evidence }
+        '429': { description: Request limit reached }
+        '503': { description: Textile Library offline or awaiting integration }
+components:
+  securitySchemes:
+    Session:
+      type: http
+      scheme: bearer
+  requestBodies:
+    StudioSpec:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/StudioSpec'
+  schemas:
+    StudioSpec:
+      type: object
+      additionalProperties: false
+      required: [spec]
+      properties:
+        spec:
+          type: object
+          description: Canonical FabricSpec from @waldorf/contracts, with positive fiber percentages, pattern scale 0.25–4, at most 16 repeats and targetGsm at most 6000.
+          required: [composition, structure, pattern, weave, targetGsm, use, modelId, sources]
+    PropertyMetric:
+      type: object
+      required: [key, value, unit, method, status, coverage, sampleCount, evidence]
+      properties:
+        key: { type: string }
+        value: { type: [number, 'null'] }
+        unit: { type: [string, 'null'] }
+        method: { type: [string, 'null'] }
+        status:
+          enum: [user_entered, observed, estimated, unavailable]
+        coverage: { type: [number, 'null'], minimum: 0, maximum: 1 }
+        sampleCount: { type: integer, minimum: 0 }
+        evidence:
+          type: array
+          maxItems: 12
+          items:
+            type: object
+            required: [sampleId, value, unit, method, status, source]
+            properties:
+              sampleId: { type: string }
+              value: { type: number }
+              unit: { type: string }
+              method: { type: [string, 'null'] }
+              status: { const: measured }
+              source: { type: object }
+    Comparison:
+      type: object
+      required: [id, name, structure, measuredGsm, source, distance]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        structure: { type: string }
+        measuredGsm: { type: [number, 'null'] }
+        source: { type: object, description: Shared Source DTO with permitted publication rights }
+        distance: { type: [number, 'null'], minimum: 0, maximum: 200 }
