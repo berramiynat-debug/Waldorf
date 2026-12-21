@@ -6,4 +6,8 @@ dist/
 playwright-report/
 test-results/
 .waldorf-mongodb/
+.waldorf-import/
+.waldorf-import-venv/
+__pycache__/
+*-credentials.env
 *.log

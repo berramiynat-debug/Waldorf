@@ -1,0 +1,671 @@
+{
+  "fibers": [
+    {
+      "id": "cotton",
+      "name": "Cotton",
+      "type": "natural",
+      "synonyms": [
+        "pamuk",
+        "cotton fiber",
+        "recycled cotton",
+        "geri dönüştürülmüş pamuk"
+      ],
+      "sources": [
+        {
+          "provider": "Wikidata",
+          "externalId": "Q11457",
+          "url": "https://www.wikidata.org/wiki/Q11457",
+          "fetchedAt": "2026-12-06T11:52:10Z",
+          "mode": "snapshot",
+          "license": "CC0 1.0",
+          "rights": "allowed"
+        }
+      ]
+    },
+    {
+      "id": "linen",
+      "name": "Linen (flax)",
+      "type": "natural",
+      "synonyms": [
+        "linen",
+        "flax",
+        "keten"
+      ],
+      "sources": [
+        {
+          "provider": "Wikidata",
+          "externalId": "Q1426327",
+          "url": "https://www.wikidata.org/wiki/Q1426327",
+          "fetchedAt": "2026-12-06T11:52:10Z",
+          "mode": "snapshot",
+          "license": "CC0 1.0",
+          "rights": "allowed"
+        }
+      ]
+    },
+    {
+      "id": "wool",
+      "name": "Wool",
+      "type": "natural",
+      "synonyms": [
+        "yün",
+        "merino",
+        "merino wool",
+        "lana"
+      ],
+      "sources": [
+        {
+          "provider": "Wikidata",
+          "externalId": "Q42329",
+          "url": "https://www.wikidata.org/wiki/Q42329",
+          "fetchedAt": "2026-12-06T11:52:10Z",
+          "mode": "snapshot",
+          "license": "CC0 1.0",
+          "rights": "allowed"
+        }
+      ]
+    },
+    {
+      "id": "silk",
+      "name": "Silk",
+      "type": "natural",
+      "synonyms": [
+        "ipek",
+        "tussah silk",
+        "tussar silk"
+      ],
+      "sources": [
+        {
+          "provider": "Wikidata",
+          "externalId": "Q37681",
+          "url": "https://www.wikidata.org/wiki/Q37681",
+          "fetchedAt": "2026-12-06T11:52:10Z",
+          "mode": "snapshot",
+          "license": "CC0 1.0",
+          "rights": "allowed"
+        }
+      ]
+    },
+    {
+      "id": "hemp",
+      "name": "Hemp",
+      "type": "natural",
+      "synonyms": [
+        "kenevir",
+        "hemp fibre"
+      ],
+      "sources": [
+        {
+          "provider": "Wikidata",
+          "externalId": "Q13414920",
+          "url": "https://www.wikidata.org/wiki/Q13414920",
+          "fetchedAt": "2026-12-06T11:52:10Z",
+          "mode": "snapshot",
+          "license": "CC0 1.0",
+          "rights": "allowed"
+        }
+      ]
+    },
+    {
+      "id": "jute",
+      "name": "Jute",
+      "type": "natural",
+      "synonyms": [
+        "jüt",
+        "jute fibre"
+      ],
+      "sources": [
+        {
+          "provider": "Wikidata",
+          "externalId": "Q107211",
+          "url": "https://www.wikidata.org/wiki/Q107211",
+          "fetchedAt": "2026-12-06T11:52:10Z",
+          "mode": "snapshot",
+          "license": "CC0 1.0",
+          "rights": "allowed"
+        }
+      ]
+    },
+    {
+      "id": "ramie",
+      "name": "Ramie",
+      "type": "natural",
+      "synonyms": [
+        "rami",
+        "ramie fiber"
+      ],
+      "sources": [
+        {
+          "provider": "Wikidata",
+          "externalId": "Q2130134",
+          "url": "https://www.wikidata.org/wiki/Q2130134",
+          "fetchedAt": "2026-12-06T11:52:10Z",
+          "mode": "snapshot",
+          "license": "CC0 1.0",
+          "rights": "allowed"
+        }
+      ]
+    },
+    {
+      "id": "viscose",
+      "name": "Viscose rayon",
+      "type": "regenerated",
+      "synonyms": [
+        "viscose",
+        "rayon",
+        "viskon",
+        "viskoz"
+      ],
+      "sources": [
+        {
+          "provider": "Wikidata",
+          "externalId": "Q910194",
+          "url": "https://www.wikidata.org/wiki/Q910194",
+          "fetchedAt": "2026-12-06T11:52:10Z",
+          "mode": "snapshot",
+          "license": "CC0 1.0",
+          "rights": "allowed"
+        }
+      ]
+    },
+    {
+      "id": "lyocell",
+      "name": "Lyocell",
+      "type": "regenerated",
+      "synonyms": [
+        "liyosel",
+        "tencel"
+      ],
+      "sources": [
+        {
+          "provider": "Wikidata",
+          "externalId": "Q899347",
+          "url": "https://www.wikidata.org/wiki/Q899347",
+          "fetchedAt": "2026-12-06T11:52:10Z",
+          "mode": "snapshot",
+          "license": "CC0 1.0",
+          "rights": "allowed"
+        }
+      ]
+    },
+    {
+      "id": "modal",
+      "name": "Modal",
+      "type": "regenerated",
+      "synonyms": [
+        "modal elyaf"
+      ],
+      "sources": [
+        {
+          "provider": "Wikidata",
+          "externalId": "Q1982355",
+          "url": "https://www.wikidata.org/wiki/Q1982355",
+          "fetchedAt": "2026-12-06T11:52:10Z",
+          "mode": "snapshot",
+          "license": "CC0 1.0",
+          "rights": "allowed"
+        }
+      ]
+    },
+    {
+      "id": "polyester",
+      "name": "Polyester",
+      "type": "synthetic",
+      "synonyms": [
+        "polyester fiber",
+        "polyester fibre",
+        "recycled polyester",
+        "geri dönüştürülmüş polyester"
+      ],
+      "sources": [
+        {
+          "provider": "Wikidata",
+          "externalId": "Q12513809",
+          "url": "https://www.wikidata.org/wiki/Q12513809",
+          "fetchedAt": "2026-12-06T11:52:10Z",
+          "mode": "snapshot",
+          "license": "CC0 1.0",
+          "rights": "allowed"
+        }
+      ]
+    },
+    {
+      "id": "elastane",
+      "name": "Elastane",
+      "type": "synthetic",
+      "synonyms": [
+        "elastan",
+        "elastane fibre",
+        "spandex",
+        "lycra"
+      ],
+      "sources": [
+        {
+          "provider": "Wikidata",
+          "externalId": "Q330262",
+          "url": "https://www.wikidata.org/wiki/Q330262",
+          "fetchedAt": "2026-12-06T11:52:10Z",
+          "mode": "snapshot",
+          "license": "CC0 1.0",
+          "rights": "allowed"
+        }
+      ]
+    },
+    {
+      "id": "nylon",
+      "name": "Nylon",
+      "type": "synthetic",
+      "synonyms": [
+        "naylon",
+        "polyamide",
+        "poliamid",
+        "poliamit"
+      ],
+      "sources": [
+        {
+          "provider": "Wikidata",
+          "externalId": "Q177941",
+          "url": "https://www.wikidata.org/wiki/Q177941",
+          "fetchedAt": "2026-12-06T11:52:10Z",
+          "mode": "snapshot",
+          "license": "CC0 1.0",
+          "rights": "allowed"
+        }
+      ]
+    },
+    {
+      "id": "acrylic",
+      "name": "Acrylic",
+      "type": "synthetic",
+      "synonyms": [
+        "akrilik",
+        "acrylic fibre"
+      ],
+      "sources": [
+        {
+          "provider": "Wikidata",
+          "externalId": "Q2259977",
+          "url": "https://www.wikidata.org/wiki/Q2259977",
+          "fetchedAt": "2026-12-06T11:52:10Z",
+          "mode": "snapshot",
+          "license": "CC0 1.0",
+          "rights": "allowed"
+        }
+      ]
+    }
+  ],
+  "structures": [
+    {
+      "id": "plain",
+      "name": "Plain weave"
+    },
+    {
+      "id": "twill",
+      "name": "Twill"
+    },
+    {
+      "id": "satin",
+      "name": "Satin weave"
+    },
+    {
+      "id": "knit",
+      "name": "Knit"
+    },
+    {
+      "id": "pile",
+      "name": "Pile"
+    },
+    {
+      "id": "other",
+      "name": "Other structure"
+    }
+  ],
+  "patterns": [
+    {
+      "id": "solid",
+      "name": "Solid"
+    },
+    {
+      "id": "stripe",
+      "name": "Stripe"
+    },
+    {
+      "id": "plaid",
+      "name": "Plaid"
+    },
+    {
+      "id": "floral",
+      "name": "Floral"
+    },
+    {
+      "id": "dot",
+      "name": "Dot"
+    },
+    {
+      "id": "geometric",
+      "name": "Geometric"
+    }
+  ],
+  "samples": [
+    {
+      "id": "met-227752",
+      "name": "Textile fragment · 54.7.16",
+      "composition": null,
+      "structure": null,
+      "measuredGsm": null,
+      "source": {
+        "provider": "The Met Open Access",
+        "externalId": "227752",
+        "url": "https://www.metmuseum.org/art/collection/search/227752",
+        "fetchedAt": "2026-12-06T11:53:59Z",
+        "mode": "snapshot",
+        "license": "CC0 1.0",
+        "rights": "allowed"
+      }
+    },
+    {
+      "id": "met-157559",
+      "name": "Textile fragment · 2009.300.2703",
+      "composition": null,
+      "structure": null,
+      "measuredGsm": null,
+      "source": {
+        "provider": "The Met Open Access",
+        "externalId": "157559",
+        "url": "https://www.metmuseum.org/art/collection/search/157559",
+        "fetchedAt": "2026-12-06T11:53:59Z",
+        "mode": "snapshot",
+        "license": "CC0 1.0",
+        "rights": "allowed"
+      }
+    },
+    {
+      "id": "met-157562",
+      "name": "Textile fragment · 2009.300.2706",
+      "composition": null,
+      "structure": null,
+      "measuredGsm": null,
+      "source": {
+        "provider": "The Met Open Access",
+        "externalId": "157562",
+        "url": "https://www.metmuseum.org/art/collection/search/157562",
+        "fetchedAt": "2026-12-06T11:53:59Z",
+        "mode": "snapshot",
+        "license": "CC0 1.0",
+        "rights": "allowed"
+      }
+    },
+    {
+      "id": "met-157563",
+      "name": "Textile fragment · 2009.300.2707",
+      "composition": null,
+      "structure": null,
+      "measuredGsm": null,
+      "source": {
+        "provider": "The Met Open Access",
+        "externalId": "157563",
+        "url": "https://www.metmuseum.org/art/collection/search/157563",
+        "fetchedAt": "2026-12-06T11:53:59Z",
+        "mode": "snapshot",
+        "license": "CC0 1.0",
+        "rights": "allowed"
+      }
+    },
+    {
+      "id": "met-157564",
+      "name": "Textile fragment · 2009.300.2708",
+      "composition": null,
+      "structure": null,
+      "measuredGsm": null,
+      "source": {
+        "provider": "The Met Open Access",
+        "externalId": "157564",
+        "url": "https://www.metmuseum.org/art/collection/search/157564",
+        "fetchedAt": "2026-12-06T11:53:59Z",
+        "mode": "snapshot",
+        "license": "CC0 1.0",
+        "rights": "allowed"
+      }
+    },
+    {
+      "id": "met-157561",
+      "name": "Textile fragment · 2009.300.2705",
+      "composition": null,
+      "structure": "plain",
+      "measuredGsm": null,
+      "source": {
+        "provider": "The Met Open Access",
+        "externalId": "157561",
+        "url": "https://www.metmuseum.org/art/collection/search/157561",
+        "fetchedAt": "2026-12-06T11:53:59Z",
+        "mode": "snapshot",
+        "license": "CC0 1.0",
+        "rights": "allowed"
+      }
+    },
+    {
+      "id": "met-157565",
+      "name": "Textile fragment · 2009.300.2709",
+      "composition": null,
+      "structure": null,
+      "measuredGsm": null,
+      "source": {
+        "provider": "The Met Open Access",
+        "externalId": "157565",
+        "url": "https://www.metmuseum.org/art/collection/search/157565",
+        "fetchedAt": "2026-12-06T11:53:59Z",
+        "mode": "snapshot",
+        "license": "CC0 1.0",
+        "rights": "allowed"
+      }
+    },
+    {
+      "id": "met-157568",
+      "name": "Textile fragment · 2009.300.2710",
+      "composition": null,
+      "structure": null,
+      "measuredGsm": null,
+      "source": {
+        "provider": "The Met Open Access",
+        "externalId": "157568",
+        "url": "https://www.metmuseum.org/art/collection/search/157568",
+        "fetchedAt": "2026-12-06T11:53:59Z",
+        "mode": "snapshot",
+        "license": "CC0 1.0",
+        "rights": "allowed"
+      }
+    },
+    {
+      "id": "met-157560",
+      "name": "Textile fragment · 2009.300.2704",
+      "composition": null,
+      "structure": null,
+      "measuredGsm": null,
+      "source": {
+        "provider": "The Met Open Access",
+        "externalId": "157560",
+        "url": "https://www.metmuseum.org/art/collection/search/157560",
+        "fetchedAt": "2026-12-06T11:53:59Z",
+        "mode": "snapshot",
+        "license": "CC0 1.0",
+        "rights": "allowed"
+      }
+    },
+    {
+      "id": "met-173391",
+      "name": "Textile fragment · 2009.300.6364",
+      "composition": null,
+      "structure": null,
+      "measuredGsm": null,
+      "source": {
+        "provider": "The Met Open Access",
+        "externalId": "173391",
+        "url": "https://www.metmuseum.org/art/collection/search/173391",
+        "fetchedAt": "2026-12-06T11:53:59Z",
+        "mode": "snapshot",
+        "license": "CC0 1.0",
+        "rights": "allowed"
+      }
+    },
+    {
+      "id": "met-173390",
+      "name": "Textile fragment · 2009.300.6363",
+      "composition": null,
+      "structure": null,
+      "measuredGsm": null,
+      "source": {
+        "provider": "The Met Open Access",
+        "externalId": "173390",
+        "url": "https://www.metmuseum.org/art/collection/search/173390",
+        "fetchedAt": "2026-12-06T11:53:59Z",
+        "mode": "snapshot",
+        "license": "CC0 1.0",
+        "rights": "allowed"
+      }
+    },
+    {
+      "id": "met-173392",
+      "name": "Textile fragment · 2009.300.6365",
+      "composition": null,
+      "structure": null,
+      "measuredGsm": null,
+      "source": {
+        "provider": "The Met Open Access",
+        "externalId": "173392",
+        "url": "https://www.metmuseum.org/art/collection/search/173392",
+        "fetchedAt": "2026-12-06T11:53:59Z",
+        "mode": "snapshot",
+        "license": "CC0 1.0",
+        "rights": "allowed"
+      }
+    },
+    {
+      "id": "met-173387",
+      "name": "Textile fragment · 2009.300.6360",
+      "composition": null,
+      "structure": null,
+      "measuredGsm": null,
+      "source": {
+        "provider": "The Met Open Access",
+        "externalId": "173387",
+        "url": "https://www.metmuseum.org/art/collection/search/173387",
+        "fetchedAt": "2026-12-06T11:53:59Z",
+        "mode": "snapshot",
+        "license": "CC0 1.0",
+        "rights": "allowed"
+      }
+    },
+    {
+      "id": "met-173393",
+      "name": "Textile fragment · 2009.300.6366",
+      "composition": null,
+      "structure": null,
+      "measuredGsm": null,
+      "source": {
+        "provider": "The Met Open Access",
+        "externalId": "173393",
+        "url": "https://www.metmuseum.org/art/collection/search/173393",
+        "fetchedAt": "2026-12-06T11:53:59Z",
+        "mode": "snapshot",
+        "license": "CC0 1.0",
+        "rights": "allowed"
+      }
+    },
+    {
+      "id": "met-173389",
+      "name": "Textile fragment · 2009.300.6362",
+      "composition": null,
+      "structure": null,
+      "measuredGsm": null,
+      "source": {
+        "provider": "The Met Open Access",
+        "externalId": "173389",
+        "url": "https://www.metmuseum.org/art/collection/search/173389",
+        "fetchedAt": "2026-12-06T11:53:59Z",
+        "mode": "snapshot",
+        "license": "CC0 1.0",
+        "rights": "allowed"
+      }
+    },
+    {
+      "id": "met-173394",
+      "name": "Textile fragment · 2009.300.6367",
+      "composition": null,
+      "structure": null,
+      "measuredGsm": null,
+      "source": {
+        "provider": "The Met Open Access",
+        "externalId": "173394",
+        "url": "https://www.metmuseum.org/art/collection/search/173394",
+        "fetchedAt": "2026-12-06T11:53:59Z",
+        "mode": "snapshot",
+        "license": "CC0 1.0",
+        "rights": "allowed"
+      }
+    },
+    {
+      "id": "met-173388",
+      "name": "Textile fragment · 2009.300.6361",
+      "composition": null,
+      "structure": null,
+      "measuredGsm": null,
+      "source": {
+        "provider": "The Met Open Access",
+        "externalId": "173388",
+        "url": "https://www.metmuseum.org/art/collection/search/173388",
+        "fetchedAt": "2026-12-06T11:53:59Z",
+        "mode": "snapshot",
+        "license": "CC0 1.0",
+        "rights": "allowed"
+      }
+    },
+    {
+      "id": "met-227160",
+      "name": "Fragments of a textile with Medici emblems · 46.156.70",
+      "composition": null,
+      "structure": null,
+      "measuredGsm": null,
+      "source": {
+        "provider": "The Met Open Access",
+        "externalId": "227160",
+        "url": "https://www.metmuseum.org/art/collection/search/227160",
+        "fetchedAt": "2026-12-06T11:53:59Z",
+        "mode": "snapshot",
+        "license": "CC0 1.0",
+        "rights": "allowed"
+      }
+    },
+    {
+      "id": "met-221705",
+      "name": "Fragment of textile printed with game birds · 26.23.13",
+      "composition": null,
+      "structure": null,
+      "measuredGsm": null,
+      "source": {
+        "provider": "The Met Open Access",
+        "externalId": "221705",
+        "url": "https://www.metmuseum.org/art/collection/search/221705",
+        "fetchedAt": "2026-12-06T11:53:59Z",
+        "mode": "snapshot",
+        "license": "CC0 1.0",
+        "rights": "allowed"
+      }
+    },
+    {
+      "id": "met-157571",
+      "name": "Fragment of a shirt · 2009.300.2713",
+      "composition": null,
+      "structure": null,
+      "measuredGsm": null,
+      "source": {
+        "provider": "The Met Open Access",
+        "externalId": "157571",
+        "url": "https://www.metmuseum.org/art/collection/search/157571",
+        "fetchedAt": "2026-12-06T11:53:59Z",
+        "mode": "snapshot",
+        "license": "CC0 1.0",
+        "rights": "allowed"
+      }
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "date": "2026-12-09",
+  "cluster": "waldorf-cluster",
+  "database": "waldorf",
+  "method": "MongoDB Atlas connector with read-only aggregations",
+  "writes": 0,
+  "collectionCount": 32,
+  "fashionEligibility": {
+    "collection": "products",
+    "pipeline": [
+      {"$match":{"status":"published","catalogKind":"fashion","shellVerified":true,"source.rights":"allowed","canonicalKey":{"$type":"string","$regex":"\\S"},"category":{"$type":"string","$regex":"\\S"},"brand":{"$type":"string","$regex":"\\S"},"provider":{"$type":"string","$regex":"\\S"},"externalId":{"$type":"string","$regex":"\\S"},"identityEvidence":{"$type":"string","$regex":"\\S"},"shellEvidence":{"$type":"string","$regex":"\\S"},"dataVersion":{"$type":"string","$regex":"\\S"},"source.license":{"$type":"string","$regex":"\\S"},"source.mode":{"$in":["manual","snapshot"]},"source.url":{"$type":"string","$regex":"^https://"},"source.fetchedAt":{"$type":"string","$regex":"^\\d{4}-\\d{2}-\\d{2}T.*Z$"},"$or":[{"expiresAt":null},{"$expr":{"$gt":["$expiresAt","$$NOW"]}}],"$expr":{"$and":[{"$eq":["$source.provider","$provider"]},{"$eq":["$source.externalId","$externalId"]},{"$eq":["$source.url","$url"]}]}}},
+      {"$project":{"canonicalKey":1,"brand":1,"category":1,"provider":1,"market":1,"shells":{"$filter":{"input":{"$cond":[{"$isArray":"$garmentParts"},"$garmentParts",[]]},"as":"part","cond":{"$eq":["$$part.part","shell"]}}}}},
+      {"$match":{"shells.0":{"$exists":true},"shells.1":{"$exists":false}}},
+      {"$set":{"shell":{"$ifNull":[{"$arrayElemAt":["$shells.composition",0]},[]]}}},
+      {"$set":{"fiberIds":{"$map":{"input":"$shell","as":"part","in":"$$part.fiberId"}},"total":{"$sum":{"$map":{"input":"$shell","as":"part","in":{"$cond":[{"$isNumber":"$$part.pct"},{"$round":[{"$multiply":["$$part.pct",100]},0]},0]}}}}}},
+      {"$match":{"total":10000,"$expr":{"$and":[{"$gt":[{"$size":"$shell"},0]},{"$lte":[{"$size":"$shell"},100]},{"$eq":[{"$size":"$fiberIds"},{"$size":{"$setUnion":["$fiberIds",[]]}}]},{"$allElementsTrue":{"$map":{"input":"$shell","as":"part","in":{"$cond":[{"$isNumber":"$$part.pct"},{"$and":[{"$in":["$$part.fiberId",["cotton","linen","wool","silk","hemp","jute","ramie","viscose","lyocell","modal","polyester","elastane","nylon","acrylic"]]},{"$gt":["$$part.pct",0]},{"$lte":["$$part.pct",100]},{"$eq":["$$part.pct",{"$round":["$$part.pct",2]}]}]},false]}}}}]}}},
+      {"$group":{"_id":"$canonicalKey","marketRows":{"$sum":1},"brand":{"$first":"$brand"},"category":{"$first":"$category"},"fiberIds":{"$first":"$fiberIds"}}},
+      {"$group":{"_id":null,"styles":{"$sum":1},"marketRows":{"$sum":"$marketRows"},"brands":{"$addToSet":"$brand"},"categories":{"$addToSet":"$category"},"fibers":{"$addToSet":"$fiberIds"}}},
+      {"$project":{"_id":0,"styles":1,"marketRows":1,"brands":1,"categories":1,"fibers":{"$reduce":{"input":"$fibers","initialValue":[],"in":{"$setUnion":["$$value","$$this"]}}}}}
+    ],
+    "result": {"styles":32801,"marketRows":39667,"brands":["h&m","uniqlo","the drop"],"categories":["leggings","shorts","underwear_bottoms","sweater_cardigan","outerwear_jacket","trousers","socks_hosiery","joggers","jeans","top_generic","jumpsuits_overalls","tshirt_polo","sleepwear_homewear","tank_camisole_vest","outerwear_coat","dresses","sweatshirt_hoodie","bras_lingerie","outerwear_gilet","shirt_blouse","bodysuit","skirts","swimwear"],"fibers":["acrylic","cotton","elastane","linen","lyocell","modal","nylon","polyester","ramie","silk","viscose","wool"]}
+  },
+  "fashionMatchProjection": {
+    "collection": "products",
+    "pipeline": [
+      {"$match":{"market":"GB","source.rights":"allowed","status":{"$ne":"withdrawn"},"catalogKind":{"$nin":["home","other"]},"$or":[{"expiresAt":null},{"$expr":{"$gt":["$expiresAt","$$NOW"]}}]}},
+      {"$project":{"_id":1,"brand":1,"market":1,"category":1,"garmentParts":1,"pattern":1,"structure":1,"colorHex":1,"price":1,"currency":1,"catalogKind":1,"intendedUse":1,"provider":1,"externalId":1,"name":1,"url":1,"imageUrl":1,"source":1,"stock":1}},
+      {"$group":{"_id":null,"rows":{"$sum":1},"originalBsonBytes":{"$sum":{"$bsonSize":"$$ROOT"}},"scoringBsonBytes":{"$sum":{"$bsonSize":{"$arrayToObject":{"$filter":{"input":{"$objectToArray":"$$ROOT"},"as":"field","cond":{"$in":["$$field.k",["_id","brand","market","category","garmentParts","pattern","structure","colorHex","price","currency","catalogKind","intendedUse"]]}}}}}}}},
+      {"$project":{"_id":0,"rows":1,"originalBsonBytes":1,"scoringBsonBytes":1}}
+    ],
+    "result": {"rows":25667,"originalBsonBytes":18543976,"scoringBsonBytes":7534739}
+  },
+  "fashionMatchGrouping": {
+    "collection": "products",
+    "pipeline": [
+      {"$match":{"market":"GB","source.rights":"allowed","status":{"$ne":"withdrawn"},"catalogKind":{"$nin":["home","other"]},"$or":[{"expiresAt":null},{"$expr":{"$gt":["$expiresAt","$$NOW"]}}]}},
+      {"$project":{"_id":1,"shell":{"$filter":{"input":{"$ifNull":["$garmentParts",[]]},"as":"part","cond":{"$eq":["$$part.part","shell"]}}},"pattern":1,"colorHex":1,"structure":1,"intendedUse":1}},
+      {"$group":{"_id":{"shell":"$shell","pattern":"$pattern","colorHex":"$colorHex","structure":"$structure","intendedUse":"$intendedUse"},"ids":{"$push":"$_id"}}},
+      {"$group":{"_id":null,"groups":{"$sum":1},"largestGroup":{"$max":{"$size":"$ids"}},"BsonBytes":{"$sum":{"$bsonSize":"$$ROOT"}}}}
+    ],
+    "result": {"_id":null,"groups":2094,"largestGroup":6981,"BsonBytes":902871}
+  },
+  "fashionMatchProbe": {
+    "runtime": "Node 22.22.0 on Windows with the existing direct Atlas connection",
+    "invocation": "node --env-file=<private-project-env> --input-type=module -",
+    "method": "Twenty sequential calls to matchMaterial per run with providers disabled and automatic collection and index creation disabled. Nearest-rank percentiles include the first request. The first grouped run overlapped local checks on the same host. The repeat started after those checks completed.",
+    "input": {"market":"GB","scope":"fashion","page":1,"limit":20,"weights":{"composition":100,"pattern":0,"color":0,"structure":0,"use":0},"reference":"B07RHCD19X","composition":[{"fiberId":"modal","pct":95},{"fiberId":"elastane","pct":5}]},
+    "candidateCount": 25667,
+    "referenceScore": 100,
+    "providerCalls": 0,
+    "projectedRowScan": {"durationMs":[6825,6132,6153,8841,7159,6348,7048,6294,7896,7041,6103,8629,6770,6374,5659,8606,6863,6913,7049,6964],"nearestRankP50Ms":6863,"nearestRankP95Ms":8629},
+    "groupedScan": {"times":[2159,1908,994,1041,1080,989,1326,3823,1676,1116,1057,974,1233,1361,2596,1123,1104,1396,1059,1169],"p50Ms":1123,"p95Ms":2596},
+    "groupedScanAfterLocalChecks": {"times":[1205,969,932,821,827,884,834,778,808,927,940,894,885,963,934,808,1052,968,812,787],"p50Ms":885,"p95Ms":1052}
+  },
+  "browserProbe": {"market":"GB","brand":"The Drop","observedComposition":[95,5],"reverseTransfer":true,"writeRequestsAllowed":false,"blocked":[],"apiResponses":[{"path":"/api/v1/library","status":200},{"path":"/api/v1/products?market=GB&page=1&scope=fashion&brand=The+Drop","status":200},{"path":"/api/v1/products/6b194908108f0c731a6fd6c3","status":200}]},
+  "textileLibrary": {
+    "collection": "textilelibraries",
+    "filter": {"_id":"verified-v1"},
+    "evidenceRule": "Allowed source with a license, URL and observation timestamp. Samples deduplicated by provider and external ID.",
+    "fiberIds": ["cotton","linen","wool","silk","hemp","jute","ramie","viscose","lyocell","modal","polyester","elastane","nylon","acrylic"],
+    "uniqueSampleSources": 20
+  },
+  "activeFragrance": {
+    "metadata": {"_id":"fragrance:scento","counts":{"perfumes":1479,"notes":420},"fileHash":"0428e06bb2797bc29ec0da0170d4532f036537722d1bb1867c348e6317662a3f","source":{"license":"CC BY 4.0","datasetSha256":"695d9e7b5a61bb482ab84e04ae82806ca684bd26fab95b2c8e2931b6d561dfe2","catalogueKey":"725d2402d519036163526ed8da04541cf552316e43e119e9db00a630ef2f5d7f"},"version":"086769ecf1add770ea6646bd4d88d39f0e7cddeb"},
+    "perfumes": {
+    "collection": "perfumes",
+    "pipeline": [
+      {"$match":{"datasetVersion":"725d2402d519036163526ed8da04541cf552316e43e119e9db00a630ef2f5d7f"}},
+      {"$count":"activePerfumes"}
+    ],
+    "result": {"activePerfumes":1479}
+  },
+    "notes": {
+    "collection": "fragranceNotes",
+    "pipeline": [
+      {"$match":{"datasetVersion":"725d2402d519036163526ed8da04541cf552316e43e119e9db00a630ef2f5d7f"}},
+      {"$count":"activeNotes"}
+    ],
+    "result": {"activeNotes":420}
+  },
+    "houses": {
+    "collection": "perfume_houses_scento_v1",
+    "pipeline": [
+      {"$count":"publisherHouses"}
+    ],
+    "result": {"publisherHouses":160}
+  }
+  },
+  "importJobs": {
+    "collection": "importJobs",
+    "pipeline": [
+      {"$group":{"_id":"$status","jobs":{"$sum":1}}}
+    ],
+    "result": [{"_id":"completed","jobs":161}]
+  },
+  "observations": [{"_id":{"provider":"Zenodo","license":"CC BY 4.0 (Li & Walther, doi:10.5281/zenodo.20006389)"},"rows":39666,"unreportedColor":39666,"unreportedPrice":39666,"unreportedStructure":39666},{"_id":{"provider":"Amazon Berkeley Objects","license":"CC BY 4.0 (Amazon Berkeley Objects)"},"rows":1,"unreportedColor":1,"unreportedPrice":1,"unreportedStructure":1}]
+}

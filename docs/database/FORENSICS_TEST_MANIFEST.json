@@ -1,0 +1,248 @@
+{
+  "doi": "10.17632/6574nhzm8x.1",
+  "licence": "CC BY 4.0",
+  "attribution": "Sumaya et al. (2024)",
+  "publisher": "https://data.mendeley.com/datasets/6574nhzm8x/1",
+  "scope": "Original (publisher path Orginal) test split, three smallest annotated photographs",
+  "annotationMember": "FabricSpotDefect An Annotated Dataset for Identifying Spot  Defects in Different Fabric Types/FabricSpotDefect/Orginal/test/_annotations.coco.json",
+  "originalSplitImageCount": 152,
+  "annotationSha256": "6c329de0011479d2ac158bdeeea217a2352d9cd7886e42268b9941fed0cfdcb1",
+  "categories": [
+    {
+      "id": 0,
+      "name": "Hole-EnBF",
+      "supercategory": "none"
+    },
+    {
+      "id": 1,
+      "name": "spot",
+      "supercategory": "Hole-EnBF"
+    }
+  ],
+  "samples": [
+    {
+      "archiveMember": "FabricSpotDefect An Annotated Dataset for Identifying Spot  Defects in Different Fabric Types/FabricSpotDefect/Orginal/test/IMG-20240525-WA0075_jpg.rf.ce56595668186ec9304066b5c5799db9.jpg",
+      "image": {
+        "id": 127,
+        "license": 1,
+        "file_name": "IMG-20240525-WA0075_jpg.rf.ce56595668186ec9304066b5c5799db9.jpg",
+        "height": 720,
+        "width": 1600,
+        "date_captured": "2024-09-11T13:14:34+00:00"
+      },
+      "sha256": "ef72fffd7ee88357aed44a8588a4637ce219185a37a8e3bc6d04fe68776b0d1d",
+      "annotations": [
+        {
+          "id": 456,
+          "image_id": 127,
+          "category_id": 1,
+          "bbox": [
+            834,
+            300,
+            290,
+            134
+          ],
+          "area": 38860,
+          "segmentation": [],
+          "iscrowd": 0
+        }
+      ]
+    },
+    {
+      "archiveMember": "FabricSpotDefect An Annotated Dataset for Identifying Spot  Defects in Different Fabric Types/FabricSpotDefect/Orginal/test/IMG-20240525-WA0068_jpg.rf.9cecb35fc8043bedf9647f8f88696cf2.jpg",
+      "image": {
+        "id": 90,
+        "license": 1,
+        "file_name": "IMG-20240525-WA0068_jpg.rf.9cecb35fc8043bedf9647f8f88696cf2.jpg",
+        "height": 1600,
+        "width": 720,
+        "date_captured": "2024-09-11T13:14:34+00:00"
+      },
+      "sha256": "4bc456e598160c277eb943d9e977654de3fbd2beedc176275bd9b88ec5d0ff10",
+      "annotations": [
+        {
+          "id": 247,
+          "image_id": 90,
+          "category_id": 1,
+          "bbox": [
+            411,
+            111,
+            144.29,
+            275.71
+          ],
+          "area": 39782.196,
+          "segmentation": [],
+          "iscrowd": 0
+        },
+        {
+          "id": 248,
+          "image_id": 90,
+          "category_id": 1,
+          "bbox": [
+            541,
+            71,
+            115.71,
+            187.14
+          ],
+          "area": 21653.969,
+          "segmentation": [],
+          "iscrowd": 0
+        },
+        {
+          "id": 249,
+          "image_id": 90,
+          "category_id": 1,
+          "bbox": [
+            11,
+            159,
+            124.29,
+            94.29
+          ],
+          "area": 11719.304,
+          "segmentation": [],
+          "iscrowd": 0
+        },
+        {
+          "id": 250,
+          "image_id": 90,
+          "category_id": 1,
+          "bbox": [
+            211,
+            363,
+            91.43,
+            82.86
+          ],
+          "area": 7575.89,
+          "segmentation": [],
+          "iscrowd": 0
+        },
+        {
+          "id": 251,
+          "image_id": 90,
+          "category_id": 1,
+          "bbox": [
+            346,
+            456,
+            34.29,
+            61.43
+          ],
+          "area": 2106.435,
+          "segmentation": [],
+          "iscrowd": 0
+        },
+        {
+          "id": 252,
+          "image_id": 90,
+          "category_id": 1,
+          "bbox": [
+            304,
+            86,
+            150,
+            92.86
+          ],
+          "area": 13929,
+          "segmentation": [],
+          "iscrowd": 0
+        }
+      ]
+    },
+    {
+      "archiveMember": "FabricSpotDefect An Annotated Dataset for Identifying Spot  Defects in Different Fabric Types/FabricSpotDefect/Orginal/test/IMG-20240525-WA0071_jpg.rf.591f1a60c90cef2efd09880c87c9ae0b.jpg",
+      "image": {
+        "id": 54,
+        "license": 1,
+        "file_name": "IMG-20240525-WA0071_jpg.rf.591f1a60c90cef2efd09880c87c9ae0b.jpg",
+        "height": 1600,
+        "width": 720,
+        "date_captured": "2024-09-11T13:14:34+00:00"
+      },
+      "sha256": "1df625471caebb7aec8a953f5f57d1a721291c7549570a6dc9e60bec431b95af",
+      "annotations": [
+        {
+          "id": 158,
+          "image_id": 54,
+          "category_id": 1,
+          "bbox": [
+            206,
+            710,
+            37.14,
+            51.43
+          ],
+          "area": 1910.11,
+          "segmentation": [],
+          "iscrowd": 0
+        },
+        {
+          "id": 159,
+          "image_id": 54,
+          "category_id": 1,
+          "bbox": [
+            349,
+            961,
+            42.86,
+            38.57
+          ],
+          "area": 1653.11,
+          "segmentation": [],
+          "iscrowd": 0
+        },
+        {
+          "id": 160,
+          "image_id": 54,
+          "category_id": 1,
+          "bbox": [
+            5,
+            11,
+            204,
+            131
+          ],
+          "area": 26724,
+          "segmentation": [],
+          "iscrowd": 0
+        },
+        {
+          "id": 161,
+          "image_id": 54,
+          "category_id": 1,
+          "bbox": [
+            163,
+            196,
+            72,
+            54
+          ],
+          "area": 3888,
+          "segmentation": [],
+          "iscrowd": 0
+        },
+        {
+          "id": 162,
+          "image_id": 54,
+          "category_id": 1,
+          "bbox": [
+            403,
+            316,
+            49,
+            35
+          ],
+          "area": 1715,
+          "segmentation": [],
+          "iscrowd": 0
+        },
+        {
+          "id": 163,
+          "image_id": 54,
+          "category_id": 1,
+          "bbox": [
+            77,
+            35,
+            115,
+            72
+          ],
+          "area": 8280,
+          "segmentation": [],
+          "iscrowd": 0
+        }
+      ]
+    }
+  ]
+}

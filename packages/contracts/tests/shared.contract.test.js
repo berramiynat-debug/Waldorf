@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { CutPlanInput, InspectionInput, hasModifiedComposition } from '../src/index.js'
 import { Composition, Credentials, CollectionInput, FragranceSpec, Pattern, Source, Weave } from '../src/index.js'
 
 test('basis points, unique fibers and stable IDs are enforced', () => {
@@ -17,6 +18,26 @@ test('sources, palette, weave and notes validate', () => {
   expect(Pattern.parse({ kind: 'solid', colors: ['#aabbcc'], scale: 1, angleDeg: 0, repeat: 1 }).colors).toEqual(['#AABBCC'])
   expect(Weave.safeParse({ rows: 2, cols: 2, cells: [1], warpColor: '#AABBCC', weftColor: '#AABBCC' }).success).toBe(false)
   expect(FragranceSpec.safeParse({ top: [], heart: [], base: [], bottleStyle: 'glass', sources: [] }).success).toBe(false)
+})
+
+test('source comparison ignores ordering and distinguishes edited percentages', () => {
+  const composition = [{ fiberId: 'wool', pct: 30 }, { fiberId: 'cotton', pct: 70 }]
+  const catalogOrigin = { composition }
+  expect(hasModifiedComposition({ composition: [...composition].reverse(), catalogOrigin })).toBe(false)
+  expect(hasModifiedComposition({ composition: [{ fiberId: 'cotton', pct: 100 }], catalogOrigin })).toBe(true)
+  expect(hasModifiedComposition({ composition })).toBe(false)
+})
+
+test('optional detector and cutting parameters have bounds and remain backward compatible', () => {
+  const piece = { id: 'A', wMm: 10, hMm: 20, rotate90: true, grain: 'warp' }
+  const parse = input => CutPlanInput.safeParse({ inspectionId: '1'.repeat(24), marginMm: 1, pieces: [input] })
+  expect(parse(piece).success).toBe(true)
+  expect(parse({ ...piece, quantity: 2, polygonMm: [[0, 0], [10, 20], [0, 20]] }).success).toBe(true)
+  expect(parse({ ...piece, quantity: 51 }).success).toBe(false)
+  expect(parse({ ...piece, polygonMm: [[0, 0]] }).success).toBe(false)
+  const detector = { algorithmVersion: 'v1', threshold: 3, minArea: 10, analysisScale: 1 }
+  expect(InspectionInput.shape.detector.safeParse(detector).success).toBe(true)
+  expect(InspectionInput.shape.detector.safeParse({ ...detector, analysisScale: 2 }).success).toBe(false)
 })
 
 test('slot membership and privilege field rejection', () => {

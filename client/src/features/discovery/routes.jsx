@@ -1,6 +1,5 @@
-import { GatedRoom } from '../../ui/index.jsx'
-
+import './discovery.css'
 export default [
-  { path: '/library', Component: () => <GatedRoom title="Textile Library" room="sage" /> },
-  { path: '/discovery', Component: () => <GatedRoom title="Fashion Discovery" room="navy" /> },
+  { path: '/library', lazy: async () => ({ Component: (await import('./Library.jsx')).default }) },
+  { path: '/discovery', lazy: async () => ({ Component: (await import('./Discovery.jsx')).default }) },
 ]

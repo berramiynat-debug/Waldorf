@@ -1,0 +1,20 @@
+{
+  "endpoint": "/api/v1/library",
+  "httpStatus": 200,
+  "record": {
+    "id": "met-227752",
+    "name": "Textile fragment · 54.7.16",
+    "composition": null,
+    "structure": null,
+    "measuredGsm": null,
+    "source": {
+      "provider": "The Met Open Access",
+      "externalId": "227752",
+      "url": "https://www.metmuseum.org/art/collection/search/227752",
+      "fetchedAt": "2026-12-06T11:53:59Z",
+      "mode": "snapshot",
+      "license": "CC0 1.0",
+      "rights": "allowed"
+    }
+  }
+}

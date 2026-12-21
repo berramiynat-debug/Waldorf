@@ -19,6 +19,8 @@ if (base && (role || berra)) {
       !/^(docs\/|tests\/|scripts\/smoke\/|\.github\/|client\/src\/app\/|server\/src\/config\/|vercel\.json$|render\.yaml$|README\.md$)/.test(path))
     const [features, docs, name] = role
     if (feature) return !features.includes(feature)
+    if (name === 'caglar' && ['docs/CAGLAR_COMPLETION_REPORT.md', 'docs/handoffs/CAGLAR.md',
+      'docs/traceability/CAGLAR.md'].includes(path)) return false
     return ![...docs.map(doc => 'docs/api/' + doc + '.md'), 'docs/evidence/' + name + '.md',
       'docs/course/' + name + '.md', 'docs/team/requests/' + name + '.md'].includes(path)
   })
