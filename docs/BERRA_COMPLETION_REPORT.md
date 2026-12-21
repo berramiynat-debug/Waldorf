@@ -4,7 +4,7 @@
 
 15 December 2026 · `feat/berra-platform` · target `dev/integration`
 
-Platform revision `58367bf950ca4279d662f7e7bebefb3c0eb768ae` passed ESLint, production build, 31 unit and integration tests in seven files and five contract tests. Eight standalone Edge scenarios passed and one required the Forensics module. The combined Loomtrace scenario also passed with the Material and Forensics branches present. The combined room title check still requires the Forensics owner's correction. Human review and the authenticated provider-off Atlas smoke remain open. [Current test results and release gates](evidence/catalogue-release.md) · [Platform PR scope](team/berra-platform-pr.md)
+Platform revision `58367bf950ca4279d662f7e7bebefb3c0eb768ae` passed ESLint, production build, 31 unit and integration tests in seven files and five contract tests. Eight standalone Edge scenarios passed and one required the Forensics module. The combined Loomtrace scenario also passed with the Material and Forensics branches present. The Forensics owner subsequently reported a passing room title check. The local application and Edge smoke passed against Atlas with external providers disabled on `4f98027`. Human review remains open. [Current test results and release gates](evidence/catalogue-release.md) · [Platform PR scope](team/berra-platform-pr.md)
 
 The remaining sections preserve the 9 December draft results. They predate publication of the shared foundation and subsequent changes to the test suite.
 

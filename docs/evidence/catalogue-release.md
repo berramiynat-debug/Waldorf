@@ -2,6 +2,16 @@
 
 The 2026-12-13 reconciliation verified **32,801 eligible products across three brands**, 23 categories, 12 fashion fibers, 14 attributed library fibers and 20 traceable samples. Overall production acceptance still has open latency, owner module and reviewed integration gates. [Current read-only receipt](atlas-read-only-2026-12-13.json)
 
+## Atlas application verification on 2026-12-15
+
+Tested Platform `4f980271d721fe704d183dd81d0d060f65450ab5` against the existing `waldorf` database from the Windows checkout. The application principal is restricted to one cluster and has only `readWrite` on `waldorf`. Its URI is local to the backend and excluded from Git. The new application connection resolves the earlier authentication failure for this checkout. Deployment credentials were not changed.
+
+- From `server`, `node --env-file=.env --input-type=module -` used `config().mongoUri` and `connectDb` with automatic collection creation and indexing off. The replica-set check and ping passed. `connectionStatus` confirmed the role and `products.countDocuments({}, {hint: '_id_'})` returned 39,667 market rows. The distinct eligible style count comes from the separate 13 December reconciliation.
+- From the repository root, `$env:PLAYWRIGHT_CHANNEL='msedge'` followed by `node --env-file=server/.env scripts/smoke/atlas-browser.js` exited 0. Edge observed HTTP 200 for markets, library, the GB fashion list filtered to The Drop and the selected product. The user-approved 95% modal and 5% elastane draft reached Fabric Studio. The test blocked writes and saw no outbound browser requests.
+- From the root, `node --env-file=server/.env --input-type=module -` called `matchMaterial` with external and paid providers disabled. The test used GB, fashion, 95% modal, 5% elastane, plain structure, solid #333333, null use and a dress model. With default weights and the single product `6b194908108f0c731a6fd6c3`, composition scored 100, the other four dimensions were unknown and coverage was 0.50. The row appeared in `lowCoverage`. With composition weight 100, all other weights zero and no product or page restriction, the service evaluated 25,667 candidates and returned 50. The reference was the sole 100-point result in that page.
+
+No application data was modified. Write capability was checked through role metadata only. Hosted latency, live provider verification, review and release remain separate. The [Forensics owner's subsequent trial](https://github.com/berramiynat-debug/Waldorf/blob/8e48d14d2a718c855946f54c71a22f4f4393e681/docs/evidence/caglar.md) reports nine passing browser tests including the corrected room title. That trial predates the full team merge.
+
 ## Platform verification on 2026-12-15
 
 Platform code `58367bf950ca4279d662f7e7bebefb3c0eb768ae` includes integration base `e87cb51c91c4a6dee922d55b48842d05bc49ce9d`. Local runs used Windows, Node 24.16, an isolated MongoDB 8.0.12 replica set (`MONGOMS_SYSTEM_BINARY` pointing to the local test binary and `MONGOMS_RUNTIME_DOWNLOAD=false`) and `PLAYWRIGHT_CHANNEL=msedge`. CI uses the Node version in `.nvmrc` and Chromium.
@@ -19,7 +29,7 @@ PDF text extraction verified the Turkish design name, roll `E2E-ROLL-1`, score, 
 
 Earlier totals describe separate revisions. The [clean install log](rev04/clean-check.txt) covers 22 tests at `9d2ab5a`, the [9 December draft](../BERRA_COMPLETION_REPORT.md) records 24, and the 13 December run below covers 26 at `81cd9e4`. The current count is 31 plus five contract tests.
 
-The read-only application connection probe (`node --env-file=<private-project-env> --input-type=module -`, automatic index and collection creation disabled) failed at Atlas authentication with code 8000. No Atlas writes or paid provider requests were made. The last successful catalogue reconciliation remains dated 13 December. Provider-off Atlas smoke, deployed latency, live free-tier provider validation, required human reviews and ordered module integration remain open.
+The read-only application connection probe (`node --env-file=<private-project-env> --input-type=module -`, automatic index and collection creation disabled) failed at Atlas authentication with code 8000. No Atlas writes or paid provider requests were made. The last successful catalogue reconciliation remains dated 13 December. The subsequent application check above resolved the local connection issue. Deployed latency, live free-tier provider validation, required human reviews and ordered module integration remain open.
 
 ## Pre-integration verification on 2026-12-13
 
@@ -126,3 +136,24 @@ The local evidence covers Berra's owned platform and gateway changes. Production
 ## 2026-12-10 remediation
 
 The remediation adds stricter evidence checks for Material DNA and Reverse Alchemy. The attempt to reverify products and technical samples against Atlas stopped at the TLS handshake. The documented production thresholds still require evidence against the reviewed deployment. [Remediation and verification record](../audit/WALDORF_BERRA_REMEDIATION.md)
+
+
+## 2026-12-21 local Platform review follow-up
+
+Platform PR base: 4f980271d721fe704d183dd81d0d060f65450ab5. Local code patch SHA-256: d3ac40ef2dfb49baf37672a651fb6141a2f3fba58ed536eb51fac0fec9610f64. The changes address the [design write review](https://github.com/berramiynat-debug/Waldorf/pull/3#issuecomment-7905610247) using the four rules present in [Material at bbf720e](https://github.com/berramiynat-debug/Waldorf/blob/bbf720ee8d6fa4e83f4184df58379d25645863c5/server/src/modules/material/index.js). They verify permitted fibers in the active Textile Library, retain historic reads, forward the Runway preset, document the Discovery product URL and visit Climate Couture after sign-in in the shared browser suite.
+
+Windows Node 22.22.0, ephemeral MongoDB 8.0.12 and installed Edge. Test MongoDB used the local system binary with downloads disabled and the index-build minimum lowered to 32 MiB through a scratch-only preload. All mutation tests used test records.
+
+| Command | Result |
+| --- | --- |
+| npm ci --offline --no-audit --no-fund with MONGOMS_DISABLE_POSTINSTALL=1 | 520 packages installed. Used the local cache. |
+| node node_modules/vitest/vitest.mjs run --configLoader runner server/src/modules/platform/tests/archive.test.js | 14 passed, including six regression cases across create, update and restore. |
+| npm.cmd run check | Lint, 37 unit/integration tests, Vite production build and five contract tests passed. Rollup reported the existing third-party Zod annotation warnings. |
+| npm.cmd run test:e2e -- --trace off --output test-results/predeploy-browser with PLAYWRIGHT_CHANNEL=msedge | Seven passed. The new product deep link and the signed-in Climate shell passed. Loomtrace was skipped on the standalone Platform branch. One Reverse Alchemy scenario exceeded the 30-second default after PDF export. |
+| npm.cmd run test:e2e -- --grep 'manual discovery and reverse drafts' --timeout 75000 --trace off --output <isolated-output> with PLAYWRIGHT_CHANNEL=msedge | The first retry hit local disk exhaustion before test setup. After removing the disposable duplicate dependency installation, the same scenario passed in 24 seconds on the patched Platform worktree. |
+
+These results describe the earlier scratch patch. The Platform review candidate keeps the existing signed-out `/climate` foundation assertion. Climate access and saved-design empty-state behaviour remain tracked on [Climate PR #5](https://github.com/berramiynat-debug/Waldorf/pull/5).
+
+### Atlas application replay on 2026-12-21
+
+The read-only replay used Node 22.22.0 and the published Platform code `4f980271d721fe704d183dd81d0d060f65450ab5`. The Atlas connector reported the Free cluster as active and listed 32 collections in `waldorf`. The workstation application probe used the existing backend environment with both provider flags disabled and automatic index and collection creation disabled. It exited 1 with `MongooseServerSelectionError`. All three replica-set member connections returned `ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR` during negotiation. The application made no data writes. The full provider-off smoke and hosted p95 remain open for release.

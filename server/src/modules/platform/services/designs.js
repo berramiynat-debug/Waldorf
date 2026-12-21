@@ -1,11 +1,15 @@
 import { isDeepStrictEqual } from 'node:util'
 import mongoose from 'mongoose'
 import { z } from 'zod'
-import { CreateDesign, Id, Kind, PageQuery, RestoreDesign, Snapshot, UpdateDesign, parseSpec } from '@waldorf/contracts'
+import {
+  CreateDesign, FabricWriteInput, Id, Kind, PageQuery, RestoreDesign, Snapshot, UpdateDesign, parseSpec,
+  unavailableFabricFiberIds,
+} from '@waldorf/contracts'
 import { requireOwner } from '../../../middleware/session.js'
 import { ApiError, notFound } from '../../../utils/http.js'
 import { findPage, literalSearch } from '../../../utils/paged.js'
 import { getProductDetails } from '../../../services/data/index.js'
+import { getLibrary } from '../../discovery/services/library.js'
 import { DesignModel, RevisionModel } from '../models/archive.js'
 import { designDto, revisionDto } from './dto.js'
 
@@ -46,10 +50,19 @@ async function verifyReferences(references, ownerId, session) {
   }
 }
 
+async function validateFabricWrite(spec, session) {
+  FabricWriteInput.parse({ spec })
+  const fiberIds = unavailableFabricFiberIds(spec, await getLibrary(session))
+  if (fiberIds.length) {
+    throw new ApiError(422, 'FIBER_UNAVAILABLE', 'A fiber is absent from the permitted Textile Library.', { fiberIds })
+  }
+}
+
 export function createDesign(input, ctx) {
   const ownerId = requireOwner(ctx)
   const payload = CreateDesign.parse(input)
   return mongoose.connection.transaction(async session => {
+    if (payload.kind === 'fabric') await validateFabricWrite(payload.spec, session)
     const origin = payload.kind === 'fabric' && payload.spec.catalogOrigin
     if (origin) {
       const { meta } = await getProductDetails(origin.productId, session)
@@ -98,6 +111,7 @@ export function updateDesign(id, input, ctx) {
     }
     const spec = patch.spec === undefined ? current.spec : parseSpec(current.kind, patch.spec)
     if (current.kind === 'fabric') {
+      if (patch.spec !== undefined) await validateFabricWrite(spec, session)
       if (spec.catalogOrigin && !isDeepStrictEqual(spec.catalogOrigin, current.spec.catalogOrigin)) {
         throw new ApiError(409, 'CATALOG_ORIGIN_CHANGED', 'A saved design keeps its original catalog evidence.')
       }
@@ -113,6 +127,7 @@ export function restoreDesign(id, input, ctx) {
   return revise(id, body.expectedVersion, ctx, async (current, session) => {
     const old = await RevisionModel.findOne({ _id: body.revisionId, designId: current._id, ownerId: current.ownerId }).session(session).lean()
     if (!old) throw notFound()
+    if (current.kind === 'fabric') await validateFabricWrite(old.snapshot.spec, session)
     return old.snapshot
   })
 }

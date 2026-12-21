@@ -29,6 +29,8 @@ Base /api/v1. Successful requests return `{data,meta?}`. Paginated responses use
 
 Owner is derived from the session. A foreign private ID returns 404. A stale design version returns 409 VERSION_CONFLICT. Look pins must belong to the user and match their designated kind. Collections preserve ordered lookIds and validate unique slot indices and membership.
 
+Creating a fabric design, replacing its specification or restoring a revision uses `FabricWriteInput`. Fiber shares must be positive, pattern scale must be between 0.25 and 4, repeat count must be at most 16 and target mass must be at most 6000 g/m². Violations return 400 `INVALID_INPUT`. Fibers must have allowed sources in the active Textile Library. Unavailable IDs return 422 `FIBER_UNAVAILABLE`. Historic snapshots remain readable and pinned. Name, favorite and reference-only edits can retain a historic specification. To revise an invalid historic specification, submit a corrected spec through PATCH.
+
 ## Data and deployment
 
 ```mermaid

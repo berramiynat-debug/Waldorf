@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState, useTransition } from 'react'
-import { Link } from 'react-router-dom'
-import { defaultWeights, dimensions, MatchInput, PatternKind } from '@waldorf/contracts'
+import { Link, useSearchParams } from 'react-router-dom'
+import { defaultWeights, dimensions, Id, MatchInput, PatternKind } from '@waldorf/contracts'
 import { useWorkspace } from '../../app/WorkspaceProvider.jsx'
 import { api } from '../../services/apiClient.js'
 import { useApiResource, useCatalogMarket, useDebouncedPath } from '../../services/useApiResource.js'
@@ -110,7 +110,8 @@ export default function Discovery() {
   const [brand, setBrand] = useState('')
   const [category, setCategory] = useState('')
   const [page, setPage] = useState(1)
-  const [productId, open] = useState(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const productId = Id.safeParse(searchParams.get('product')).data
   const [panel, setPanel] = useState(null)
   const [pending, transition] = useTransition()
   const { fabricDraft } = useWorkspace()
@@ -139,6 +140,13 @@ export default function Discovery() {
   function field(key, value) {
     change(current => ({ ...current, [key]: value }))
     transition(() => setPage(1))
+  }
+
+  function open(id) {
+    const next = new URLSearchParams(searchParams)
+    if (id) next.set('product', id)
+    else next.delete('product')
+    setSearchParams(next, { replace: true })
   }
 
   const product = useApiResource(productId ? '/products/' + productId : null)

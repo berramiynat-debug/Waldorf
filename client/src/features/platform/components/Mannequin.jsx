@@ -27,7 +27,7 @@ export function Mannequin({ spec, modelId, lighting, camera }) {
     {fallback}
     <RendererBoundary>
       <Suspense fallback={<LoadingState>Loading garment preview…</LoadingState>}>
-        <GarmentPreview spec={spec} modelId={modelId} lighting={lighting} interactive={true} />
+        <GarmentPreview spec={spec} modelId={modelId} lighting={lighting} camera={camera} interactive={true} />
       </Suspense>
     </RendererBoundary>
   </div>

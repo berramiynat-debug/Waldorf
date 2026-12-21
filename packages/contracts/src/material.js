@@ -37,3 +37,17 @@ export const FabricSpec = z.strictObject({
   modelId: ModelId, sources: z.array(Source).max(30),
   catalogOrigin: CatalogOrigin.optional(),
 })
+
+export const FabricWriteInput = z.strictObject({ spec: FabricSpec }).superRefine(({ spec }, ctx) => {
+  const issue = (path, message) => ctx.addIssue({ code: 'custom', path: ['spec', ...path], message })
+  if (spec.composition.some(row => row.pct <= 0)) issue(['composition'], 'Use strictly positive fiber percentages.')
+  if (spec.pattern.scale < 0.25 || spec.pattern.scale > 4) issue(['pattern', 'scale'], 'Use a scale between 0.25 and 4.')
+  if (spec.pattern.repeat > 16) issue(['pattern', 'repeat'], 'Use at most 16 repeats.')
+  if (spec.targetGsm !== null && spec.targetGsm > 6000) issue(['targetGsm'], 'Use at most 6000 g/m².')
+})
+
+export function unavailableFabricFiberIds(spec, library) {
+  const allowed = new Set(library.fibers.filter(fiber => fiber.sources.some(source => source.rights === 'allowed'))
+    .map(fiber => fiber.id))
+  return spec.composition.map(fiber => fiber.fiberId).filter(id => !allowed.has(id))
+}

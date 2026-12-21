@@ -149,6 +149,37 @@ test('fabric designs reject unknown inspection references', async () => {
     references: [{ kind: 'inspection', id: '0'.repeat(24) }] }).expect(404)
 })
 
+test.each([
+  ['zero fiber percentage', { composition: [{ fiberId: 'cotton', pct: 100 }, { fiberId: 'wool', pct: 0 }] }, 400, 'INVALID_INPUT'],
+  ['scale below minimum', { pattern: { ...fabric.pattern, scale: 0.2 } }, 400, 'INVALID_INPUT'],
+  ['scale above maximum', { pattern: { ...fabric.pattern, scale: 4.1 } }, 400, 'INVALID_INPUT'],
+  ['repeat above maximum', { pattern: { ...fabric.pattern, repeat: 17 } }, 400, 'INVALID_INPUT'],
+  ['mass above maximum', { targetGsm: 6001 }, 400, 'INVALID_INPUT'],
+  ['fiber absent from library', { composition: [{ fiberId: 'unknown-fiber', pct: 100 }] }, 422, 'FIBER_UNAVAILABLE'],
+])('fabric writes reject %s without changing the design or its history', async (label, overrides, status, code) => {
+  const spec = { ...fabric, ...overrides }
+  const name = `Fabric write fixture: ${label}`
+  const created = await route('post', '/designs').send({ name, kind: 'fabric', spec }).expect(status)
+  expect(created.body.error.code).toBe(code)
+  expect((await route('get', '/designs').query({ q: name }).expect(200)).body.meta.total).toBe(0)
+
+  const original = (await route('post', '/designs').send({ name, kind: 'fabric', spec: fabric }).expect(201)).body.data
+  const path = '/designs/' + original.id
+  const patched = await route('patch', path).send({ expectedVersion: 1, spec }).expect(status)
+  expect(patched.body.error.code).toBe(code)
+
+  // Emulate an imported snapshot written before these rules covered direct design writes.
+  await RevisionModel.collection.updateOne({ _id: new mongoose.Types.ObjectId(original.revisionId) },
+    { $set: { 'snapshot.spec': spec } })
+  const before = (await route('get', '/revisions/' + original.revisionId).expect(200)).body.data
+  const restored = await route('post', path + '/restore').send({
+    expectedVersion: 1, revisionId: original.revisionId,
+  }).expect(status)
+  expect(restored.body.error.code).toBe(code)
+  expect((await route('get', path).expect(200)).body.data).toEqual(original)
+  expect((await route('get', path + '/revisions').expect(200)).body.data).toEqual([before])
+})
+
 test('the real library seed is idempotent and does not fill unreported measurements', async () => {
   expect(await seedLibrary()).toEqual(await seedLibrary())
   expect((await getLibrary()).samples.every(sample => sample.measuredGsm === null)).toBe(true)

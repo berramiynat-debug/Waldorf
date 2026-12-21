@@ -11,6 +11,8 @@
 
 Sensitive credentials, provider raw records, purchase claims and product images are excluded. URL text searches the indexed catalog, and the server does not fetch user-provided URLs. Images require a separate rights decision. Product references in existing looks may outlive catalog records and are shown as unavailable when that happens.
 
+`/discovery?product=<id>` opens the existing product detail dialog through `GET /api/v1/products/:id`. Use the catalog Product ID. The route applies the same publication and expiry checks as product detail and removes the query parameter when the dialog closes.
+
 ## Match semantics
 
 Composition uses total variation across the union of fiber IDs. A single exact shell vector is required for a score. Pattern families are solid; linear (stripe/plaid); organic (floral); geometric (dot/geometric). Exact pattern 100, same family 60, other known pattern 0. Color compares the first palette HEX to an explicitly documented product HEX. Structure requires a stated construction. Intended use is omitted from normalized pilot products because the provider fields do not document it. Match services preserve raw coverage and score. Display rounds score to two decimals. Results sort score, coverage and stable ID. Unknown shell composition always goes into lowCoverage. Hard constraints reject unknowns, and price comparison stays in the requested currency.
