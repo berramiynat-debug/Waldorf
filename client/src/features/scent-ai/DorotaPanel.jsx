@@ -84,6 +84,7 @@ export default function DorotaPanel() {
   const [proposalState, setProposalState] = useState({ pending: false, error: null, notice: '' })
   const launcherRef = useRef(null)
   const panelRef = useRef(null)
+  const messagesWrapRef = useRef(null)
   const abortRef = useRef(null)
   const sequenceRef = useRef(0)
 
@@ -105,6 +106,11 @@ export default function DorotaPanel() {
     panelRef.current?.focus({ preventScroll: true })
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [open])
+
+  useEffect(() => {
+    const wrap = messagesWrapRef.current
+    if (wrap) wrap.scrollTop = wrap.scrollHeight
+  }, [messages, status])
 
   useEffect(() => () => {
     abortRef.current?.abort()
@@ -274,7 +280,7 @@ export default function DorotaPanel() {
           <p><Link to="/login" state={{ from: location.pathname + location.search }}>Sign in to use DOROTA</Link></p>
         </div>
         : <>
-          <div className="dorota-messages-wrap">
+          <div ref={messagesWrapRef} className="dorota-messages-wrap">
             {messages.length === 0 && <p className="small-note dorota-empty">Ask DOROTA about perfumery notes, catalog fragrances, or rooms in the maison.</p>}
             <ol className="dorota-messages" aria-live="polite">
               {messages.map(message => <li key={message.id} className={'dorota-message dorota-' + message.sender}>

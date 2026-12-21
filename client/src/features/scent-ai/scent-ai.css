@@ -1141,8 +1141,8 @@
   right: clamp(.5rem, 3vw, 1.5rem);
   bottom: 4.75rem;
   z-index: 45;
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: .65rem;
   width: min(27rem, calc(100vw - 1rem));
   max-height: calc(100dvh - 6rem);
@@ -1153,6 +1153,10 @@
   background: var(--light);
   color: var(--ink);
   box-shadow: 0 14px 40px rgba(33, 28, 34, .4);
+}
+
+.dorota-drawer > * {
+  flex: 0 0 auto;
 }
 
 .dorota-drawer:focus-visible {
@@ -1193,10 +1197,13 @@
 }
 
 .dorota-messages-wrap {
+  flex: 1 1 auto;
   display: grid;
   align-content: start;
   gap: .45rem;
-  min-height: 4rem;
+  min-height: 6rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .dorota-empty {

@@ -30,6 +30,18 @@
 
 ---
 
+## Verification Evidence (2026-12-21)
+
+Fixed the DOROTA drawer message overflow reported in `scent-ai.browser.spec.js` ("perfumery studio full journey"):
+- `client/src/features/scent-ai/scent-ai.css`: switched `.dorota-drawer` to a column flex container (`flex: 0 0 auto` on header/context/alerts/composer) and made `.dorota-messages-wrap` a bounded scrollable region (`flex: 1 1 auto; min-height: 6rem; overflow-y: auto; overscroll-behavior: contain;`) so messages and `.dorota-ref-pill` links can never overflow behind `#dorota-message`.
+- `client/src/features/scent-ai/DorotaPanel.jsx`: auto-scrolls `.dorota-messages-wrap` to the latest message when messages or loading status update.
+
+| Command | Scope | Result |
+|---|---|---|
+| `NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost npx playwright test -c client/src/features/scent-ai/tests/playwright.config.js` | Scent-AI full browser E2E (desktop + mobile 375×812) | **PASS**: 2 passed (4.8s + 2.5s, 11.0s total). |
+| `npm run check` | `eslint .` + `vitest run` + `vite build` + `vitest run --mode=contracts` | **PASS**: ESLint 0 errors; Vitest 7 files / 82 tests passed; Vite build succeeded; Contract tests 2 files / 8 tests passed. |
+| `GITHUB_HEAD_REF=feat/deniz-scent-ai DIFF_BASE_SHA=e87cb51 node scripts/check-ownership.js` | CI path ownership enforcement | **PASS** (`OWNERSHIP_OK`, exit code 0). |
+
 ## Verification Evidence (2026-12-20)
 
 Updated `server/src/modules/scent-ai/services/dorota.js` and `server/src/modules/scent-ai/tests/dorota.test.js`:
