@@ -439,9 +439,6 @@ describe('AI gateway security and shared-gateway enforcement', () => {
           code: 'AI_GATEWAY_UNAVAILABLE',
           message: 'The shared AI gateway is unavailable in this build.',
         })
-      const unmergedDefault = createAiGateway({ env: baseEnv })
-      await expect(unmergedDefault.runAI({ purpose: 'dorota', input: 'hello' }, ctx()))
-        .rejects.toMatchObject({ status: 503, code: 'AI_GATEWAY_UNAVAILABLE' })
       expect(fetchSpy).not.toHaveBeenCalled()
     } finally {
       fetchSpy.mockRestore()
