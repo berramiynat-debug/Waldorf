@@ -75,7 +75,7 @@ describe.skipIf(!platformPresent)('climate on real platform modules (synthetic u
     const { ProductModel } = await import('../../discovery/models/product.js')
     repl = await startReplicaSet()
     await connectDb(repl.getUri('waldorf_climate_platform_test'))
-    await data.initializeGateway({ bootstrapLibrary: false })
+    await data.initializeGateway({ bootstrapLibrary: true })
     process.env.CLIMATE_PLAN_STORAGE = 'enabled'
     process.env.CLIMATE_RATE_LIMIT_PER_MINUTE = '600'
     await Promise.all([UserModel.init(), SessionModel.init(),

@@ -3,6 +3,8 @@
 import { expect, test } from '@playwright/test'
 
 const iso = days => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+const fabricDesigns = /\/api\/v1\/designs\?kind=fabric&limit=50$/
+const savedLooks = /\/api\/v1\/looks\?limit=50$/
 let counter = 0
 
 async function signUp(page) {
@@ -21,6 +23,9 @@ async function pickCity(page, scope, name = 'Synthetic City') {
 
 test('Climate Couture: city, forecast, chart, freshness, fabric comparison and garments', async ({ page }) => {
   await signUp(page)
+  // An empty but connected Wardrobe is distinct from a feature-unavailable response.
+  await page.route(fabricDesigns, route => route.fulfill({ json: { data: [], meta: { total: 0 } } }))
+  await page.route(savedLooks, route => route.fulfill({ json: { data: [], meta: { total: 0 } } }))
   await page.goto('/climate')
   await expect(page.getByRole('heading', { name: 'Climate Couture' })).toBeVisible()
   // Disambiguation is explicit.
@@ -45,8 +50,7 @@ test('Climate Couture: city, forecast, chart, freshness, fabric comparison and g
   await page.getByLabel('Wind unit').selectOption('m/s')
   await expect(page.getByLabel('Wind (m/s)')).toBeChecked()
 
-  // Saved designs are Berra-owned and pending on this baseline: shown honestly.
-  await expect(page.getByText(/Saved designs are pending platform integration/)).toBeVisible()
+  await expect(page.getByText('You have no saved fabric designs yet.')).toBeVisible()
   await page.getByLabel('Name', { exact: true }).fill('Linen voile')
   await page.getByLabel('Fiber 1').selectOption('linen')
   await page.getByRole('button', { name: 'Add manual fabric' }).click()
@@ -72,13 +76,43 @@ test('Climate Couture: city, forecast, chart, freshness, fabric comparison and g
   await page.getByLabel('Category').selectOption('outerwear_coat')
   await page.getByRole('button', { name: 'Find garments' }).click()
   await expect(page.getByRole('heading', { name: 'Synthetic wool coat' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open Discovery' })).toHaveAttribute('href', '/discovery?product=' + 'e1'.repeat(12))
   await expect(page.getByText('archival record').first()).toBeVisible()
   await page.getByLabel('Source', { exact: true }).selectOption('wardrobe')
   await page.getByLabel('Category').selectOption('')
   await page.getByRole('button', { name: 'Find garments' }).click()
   await expect(page.getByText('in your looks').first()).toBeVisible()
   await page.getByRole('button', { name: 'Add to a look…' }).first().click()
-  await expect(page.getByText(/Looks are pending platform integration/)).toBeVisible()
+  await expect(page.getByText(/You have no saved looks yet/)).toBeVisible()
+})
+
+test('Climate Couture is public and opens saved fabrics only after sign-in', async ({ page }) => {
+  const wardrobeRequests = []
+  page.on('request', request => {
+    if (fabricDesigns.test(request.url()) || savedLooks.test(request.url())) wardrobeRequests.push(request.url())
+  })
+  await page.goto('/climate')
+  await expect(page.getByRole('heading', { name: 'Climate Couture' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Sign in to Climate Couture' })).toBeVisible()
+  expect(wardrobeRequests).toHaveLength(0)
+  await page.getByRole('link', { name: 'Travel Capsule' }).click()
+  await expect(page).toHaveURL(/\/login$/)
+
+  await signUp(page)
+  await page.route(fabricDesigns, route => route.fulfill({
+    status: 503, json: { error: { code: 'FEATURE_UNAVAILABLE', message: 'Wardrobe is unavailable.' } },
+  }), { times: 1 })
+  await page.goto('/climate')
+  await expect(page.getByText(/Saved designs are pending platform integration/)).toBeVisible()
+  await expect(page.getByText('You have no saved fabric designs yet.')).toHaveCount(0)
+
+  await page.route(fabricDesigns, route => route.fulfill({
+    json: { data: [{ id: 'd1'.repeat(12), name: 'Saved wool' }], meta: { total: 1 } },
+  }))
+  await page.reload()
+  await page.getByRole('button', { name: 'Add “Saved wool”' }).click()
+  const selected = page.getByRole('list', { name: 'Fabrics to compare' })
+  await expect(selected.getByText('Saved wool (saved design)')).toBeVisible()
 })
 
 test('Climate Couture: stale, provider failure and out-of-horizon states', async ({ page }) => {

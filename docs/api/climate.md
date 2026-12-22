@@ -15,7 +15,7 @@ This file is the handoff for this module. The ownership check (`scripts/check-ow
 | `server/src/modules/climate/domain/*.js` | Pure, deterministic algorithms: time/DST, forecast normalization, comfort heuristic, garment mapping, capsule |
 | `server/src/modules/climate/services/*.js` | Forecast, compatibility, recommendations, capsule, plans persistence, DOROTA port |
 | `server/src/modules/climate/models/plan.js` | **Proposed** `climatePlans`, `climatePlanRevisions` (owner-scoped, immutable revisions). Off by default, see [Plan storage gate](#plan-storage-gate-unapproved-schema) |
-| `client/src/features/climate/` | `/climate` (Climate Couture) and `/climate/travel` (Travel Capsule), lazy-loaded behind `withAuth` |
+| `client/src/features/climate/` | Public `/climate` room with a sign-in prompt for the protected workspace. `/climate/travel` continues to require a session. |
 
 ## Upstream ports (no fake data)
 
@@ -46,7 +46,7 @@ FabricSpec (Cemre/Berra contract) is consumed via saved designs, the Fabric Lab 
 
 Errors: `400 INVALID_INPUT` (Zod, unknown keys, operator objects), `401`, `404 NOT_FOUND` (also for another user's plan or design), `409 VERSION_CONFLICT | LOCATION_AMBIGUOUS`, `413`, `422 FORECAST_OUT_OF_RANGE | LOCK_EXCLUDE_CONFLICT | INVALID_LIMIT`, `429 RATE_LIMIT`, `503 FEATURE_UNAVAILABLE | WEATHER_UPSTREAM | WEATHER_DISABLED | PROVIDER_DISABLED`.
 
-Environment (names only, server-side): `CLIMATE_PLAN_STORAGE` (`enabled` only after contract approval; default off), `CLIMATE_FORECAST_HORIZON_DAYS` (default 16), `CLIMATE_RATE_LIMIT_PER_MINUTE` (per-IP limit on weather-touching and write routes, default 30, plus the global 240/min). `server/.env.example` is Berra's file; these names are listed here for her to add.
+Set server-side `CLIMATE_PLAN_STORAGE=enabled` only after contract approval. `CLIMATE_FORECAST_HORIZON_DAYS` defaults to 16. `CLIMATE_RATE_LIMIT_PER_MINUTE` defaults to 30 per IP for weather and write routes, in addition to the global 240/min limit.
 
 ## Plan storage gate (unapproved schema)
 
@@ -146,6 +146,6 @@ The browser suite starts `client/src/features/climate/tests/test-server.mjs`: an
 - Heuristic comfort and packing. No exact comfort prediction, safety claim, current stock or best-possible packing.
 - No precipitation probability until the gateway requests it.
 - Saved plans are disabled by default pending shared-contract approval.
-- Product detail: Discovery has no product deep link, so the UI links to the archived source and to `/discovery`.
+- Product detail: The UI links to the archived source and to `/discovery?product=<id>` for the selected record.
 - "Add to a look" re-reads the look before patching, but looks carry no version (Berra's contract), so a write that lands between the read and the patch can still be lost.
 - Real Atlas catalogue reads were not run from this machine (no `MONGODB_URI` configured).

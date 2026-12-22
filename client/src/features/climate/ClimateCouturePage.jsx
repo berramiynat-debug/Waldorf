@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../../app/AuthProvider.jsx'
 import { Button, EmptyState, ErrorState, Field, LoadingState, PageShell, Panel, RoomHeader, SourceBadge } from '../../ui/index.jsx'
 import { climateApi, isPending } from './api.js'
 import { addDays, dayLabel, formatInstant, isIsoDate, measure, todayIn, windValue } from './format.js'
@@ -26,6 +27,21 @@ function DailyCards({ forecast, windUnit, selected, onSelect }) {
 }
 
 export default function ClimateCouturePage() {
+  const auth = useAuth()
+  return <PageShell room="navy" className="climate-room">
+    <RoomHeader title="Climate Couture" description="Weather-aware dressing: a forecast for your place and day, a transparent comfort heuristic for your fabrics, and real archived garments ranked for the conditions." />
+    <ClimateNav />
+    {auth.pending && <LoadingState>Verifying your session…</LoadingState>}
+    {auth.error && <ErrorState error={auth.error} onRetry={auth.retry} />}
+    {auth.user && <ClimateWorkspace key={auth.user.id} />}
+    {!auth.user && !auth.pending && !auth.error && <Panel>
+      <h2>Plan what to wear</h2>
+      <p><Link to="/login" state={{ from: '/climate' }}>Sign in to Climate Couture</Link> to load a forecast, compare fabrics and use your saved designs and looks.</p>
+    </Panel>}
+  </PageShell>
+}
+
+function ClimateWorkspace() {
   const id = useId()
   const { policy, error: policyError } = usePolicy()
   const [location, setLocation] = useState(null)
@@ -108,9 +124,7 @@ export default function ClimateCouturePage() {
   const fibers = policy ? policy.fiberTraits.map(row => row.fiberId) : ['cotton']
   const categories = policy ? Object.keys(policy.categorySlots).sort() : []
 
-  return <PageShell room="navy" className="climate-room">
-    <RoomHeader title="Climate Couture" description="Weather-aware dressing: a forecast for your place and day, a transparent comfort heuristic for your fabrics, and real archived garments ranked for the conditions." />
-    <ClimateNav />
+  return <>
     {policyError && <ErrorState error={policyError} />}
     <div className="stack">
       <Panel aria-labelledby={id + '-where'}>
@@ -187,7 +201,7 @@ export default function ClimateCouturePage() {
             : [...list, { key: product.id, label: product.name + ' (catalogue)', ref: { type: 'product', productId: product.id } }])} />}
       </Panel>
     </div>
-  </PageShell>
+  </>
 }
 
 function Layers({ layers }) {
@@ -271,8 +285,7 @@ function RecommendResult({ result, onPage, onCompare }) {
       <SourceBadge source={row.product.source} />
       <div className="actions">
         <a href={row.product.url} target="_blank" rel="noreferrer">Archived source</a>
-        {/* Discovery has no product deep link yet (requested from Berra); the room opens at its search. */}
-        <Link to="/discovery">Open Discovery</Link>
+        <Link to={'/discovery?product=' + encodeURIComponent(row.product.id)}>Open Discovery</Link>
         <Button variant="quiet" onClick={() => onCompare(row.product)}>Compare fabric</Button>
         <AddToLook product={row.product} />
       </div>
