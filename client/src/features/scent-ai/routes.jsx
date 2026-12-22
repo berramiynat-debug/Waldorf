@@ -1,5 +1,7 @@
-import { GatedRoom } from '../../ui/index.jsx'
+import { lazy } from 'react'
+
+const PerfumeryPage = lazy(() => import('./PerfumeryPage.jsx'))
 
 export default [
-  { path: '/perfume', Component: () => <GatedRoom title="Fragrance Studio" room="rose" /> },
+  { path: '/perfume', Component: PerfumeryPage },
 ]
