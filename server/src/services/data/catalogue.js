@@ -217,7 +217,8 @@ export async function catalogueStatus(ctx, env = process.env) {
         outboundEligible: paid && catalogImports && (env.CATALOG_PROVIDER === 'apify' ? Boolean(env.APIFY_TOKEN) :
           env.CATALOG_PROVIDER === 'reef' && Boolean(env.REEF_API_KEY)) },
       weather: { outboundEligible: outbound && enabled(env, 'WEATHER_NONCOMMERCIAL_ENABLED') },
-      ai: { outboundEligible: paid && enabled(env, 'AI_ENABLED') && Boolean(env.GEMINI_MODEL && env.GEMINI_API_KEY) },
+      ai: { outboundEligible: outbound && enabled(env, 'AI_ENABLED') && !enabled(env, 'PROVIDER_PAID_ENABLED') &&
+        Boolean(env.GEMINI_MODEL && env.GEMINI_API_KEY) && env.GEMINI_FREE_TIER_MODEL === env.GEMINI_MODEL },
     },
   }
 }

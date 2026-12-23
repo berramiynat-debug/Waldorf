@@ -11,7 +11,7 @@ import { ImportJob, AICache, AIRun, ProviderUsage, WeatherCache } from './models
 import { createWeatherService } from './weather.js'
 import { createAIService } from './ai.js'
 import { measureProviderRequests } from './http.js'
-import { catalogueReleaseReport, importCatalog, importFragranceDataset, importTextileDataset, initializeGateway,
+import { catalogueReleaseReport, catalogueStatus, importCatalog, importFragranceDataset, importTextileDataset, initializeGateway,
   readLibrary, readNotes, readPerfume, readPerfumes, readProducts, getProduct, getProductDetails, reserveBudget,
   storageUsage, withdrawProduct } from './index.js'
 
@@ -392,4 +392,13 @@ test('multi-window provider reservations are atomic at budget exhaustion', async
   const rows = await ProviderUsage.find({ provider: 'reef' }).lean()
   expect(rows).toHaveLength(3)
   expect(rows.every(row => row.reserved === 2)).toBe(true)
+})
+
+test('the catalogue status reports live AI by the same free-tier rule that the gateway enforces', async () => {
+  const env = { EXTERNAL_REQUESTS_ENABLED: 'true', AI_ENABLED: 'true', GEMINI_API_KEY: 'fixture-key',
+    GEMINI_MODEL: 'gemini-fixture', GEMINI_FREE_TIER_MODEL: 'gemini-fixture' }
+  const eligible = async changes => (await catalogueStatus(admin, { ...env, ...changes })).providers.ai.outboundEligible
+  expect(await eligible({})).toBe(true)
+  for (const changes of [{ PROVIDER_PAID_ENABLED: 'true' }, { GEMINI_FREE_TIER_MODEL: 'another-model' }, { AI_ENABLED: 'false' },
+    { EXTERNAL_REQUESTS_ENABLED: 'false' }, { GEMINI_API_KEY: '' }]) expect(await eligible(changes)).toBe(false)
 })
