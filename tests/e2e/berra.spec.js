@@ -95,6 +95,17 @@ test('archive, immutable pins, collection slots, reduced motion and Turkish PDF'
   await dialog.getByRole('button', { name: 'Save design' }).click()
   await expect(page.getByRole('heading', { name: 'Gül Akşamı' })).toBeVisible()
 
+  // A hanger swings once under the mouse, and not at all for readers who asked for less motion.
+  const hangers = page.locator('.rail-item')
+  const swinging = () => page.locator('.hanging').evaluateAll(items => items.flatMap(item => item.getAnimations()).length)
+  await hangers.nth(0).hover()
+  expect(await swinging()).toBe(0)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await hangers.nth(1).hover()
+  expect(await swinging()).toBe(1)
+  await expect.poll(swinging).toBe(0)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+
   async function addLook(name) {
     await page.getByRole('button', { name: 'New look' }).click()
     await dialog.getByLabel('Look name').fill(name)

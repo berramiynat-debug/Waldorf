@@ -5,7 +5,7 @@ export default defineConfig({
   workers: 1,
   use: {
     baseURL: 'http://127.0.0.1:5173', channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
-    trace: 'retain-on-failure', screenshot: 'only-on-failure', reducedMotion: 'reduce',
+    trace: 'retain-on-failure', screenshot: 'only-on-failure', contextOptions: { reducedMotion: 'reduce' },
   },
   webServer: [
     { command: 'node tests/support/test-server.js', url: 'http://127.0.0.1:3000/api/v1/health', timeout: 120000 },

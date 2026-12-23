@@ -296,7 +296,7 @@ function StudioWorkspace({ actorId, design, library, reload }) {
     <div className={'studio-stage is-' + view}>
       <div className="studio-cloth">
         <Suspense fallback={null}>
-          {view === 'flat' ? <FlatCloth spec={swatch} offsets={draft.offsets} repeat={420 * zoom} label="Current fabric, flat" /> :
+          {view === 'flat' ? <FlatCloth weaves spec={swatch} offsets={draft.offsets} repeat={420 * zoom} label="Current fabric, flat" /> :
             view === 'draped' ? <Drape spec={swatch} offsets={draft.offsets} lighting={lighting} label="Current fabric, draped" /> :
               <Garment spec={swatch} lighting={lighting} offsets={draft.offsets} />}
         </Suspense>

@@ -40,8 +40,19 @@ The Maison, the eight rooms, Travel Capsule, sign-in and register were opened at
 
 The deeper states were opened by hand or by script at both widths: a finished blend, a scanned and scored roll, a filled note pyramid, the graph with one note in focus, a loaded forecast with two compared fabrics, and a generated capsule.
 
+## Motion
+
+Three places move, each once or in answer to the reader. Nothing loops, and nothing moves when the system asks for reduced motion.
+
+- Maison: the cloth drops into place once, and its folds follow the mouse for a moment.
+- Fabric Lab: a changed pattern, weave or color is woven over the old cloth in 0.7 s, flat and draped. While a slider moves, the cloth changes at once instead.
+- Wardrobe: a hanger swings once when the mouse reaches it.
+
+On the development laptop (RTX 5070) the Maison cloth ran at 60 frames a second, and it drew no frames once it had settled. Slower graphics were not measured.
+
 ## Tests that changed with the design
 
+- `motion.test.js`, `studio.browser.spec.js` and `berra.spec.js` cover the woven change, its end state, the swing and reduced motion.
 - `foundation.spec.js` and `berra.spec.js` expect the new Maison heading. The first also checks the links to all eight rooms, and a new test opens every public page at 375 and 1440 px.
 - `loomtrace.spec.js` follows the one-candidate review. A new test checks that a decision moves to the next candidate and that the shortcuts do nothing inside a text field.
 - `scent-ai.browser.spec.js` also moves a note with the layer choice, removes it from its menu and checks where the focus lands.

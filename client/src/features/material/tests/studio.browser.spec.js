@@ -275,3 +275,37 @@ test('Studio discards a malformed cached draft and remains editable', async ({ p
   await page.getByRole('button', { name: 'Add Cotton', exact: true }).click()
   await expect(page.getByLabel('Cotton percentage', { exact: true })).toHaveValue('100')
 })
+
+test('a changed pattern is woven in and ends as the same cloth that reduced motion draws at once', async ({ page, request }) => {
+  const email = 'material-browser-motion@example.test'
+  await register(request, email)
+  await signIn(page, email)
+  await page.getByText('Flat', { exact: true }).click()
+  const cloth = page.getByRole('img', { name: 'Current fabric, flat' })
+  const pixels = () => cloth.evaluate(canvas => canvas.toDataURL())
+  const motif = name => page.locator('.motifs').getByText(name, { exact: true }).click()
+  await expect(cloth).toBeVisible()
+  const plain = await pixels()
+  await page.waitForTimeout(500)
+  await motif('plaid')
+  await expect.poll(pixels).not.toBe(plain)
+  const plaid = await pixels()
+  await page.waitForTimeout(500)
+  expect(await pixels()).toBe(plaid)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(pixels).toBe(plain)
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.waitForTimeout(500)
+  await page.evaluate(() => {
+    const draw = CanvasRenderingContext2D.prototype.drawImage
+    window.wovenRows = 0
+    CanvasRenderingContext2D.prototype.drawImage = function (...args) {
+      if (args.length === 9 && args[0] instanceof HTMLCanvasElement) window.wovenRows += 1
+      return draw.apply(this, args)
+    }
+  })
+  await motif('plaid')
+  await expect.poll(pixels).toBe(plaid)
+  expect(await page.evaluate(() => window.wovenRows)).toBeGreaterThan(48)
+})

@@ -4,8 +4,9 @@ import { FlatCloth } from './ClothCanvas.jsx'
 /**
  * Hanging cloth that fills its positioned parent. Falls back to flat cloth without WebGL.
  * Show only one of these at a time: a page keeps a single WebGL scene.
+ * With `lively`, the cloth drops into place once and stirs under the mouse.
  */
-export function Drape({ spec, offsets, lighting = 'day', label }) {
+export function Drape({ spec, offsets, lighting = 'day', label, lively = false }) {
   const host = useRef(null)
   const drawn = useRef(false)
   const [scene, setScene] = useState(null)
@@ -16,7 +17,7 @@ export function Drape({ spec, offsets, lighting = 'day', label }) {
     let mounted
     import('./drapeScene.js').then(({ mountDrape }) => {
       if (!active) return
-      mounted = mountDrape(host.current, { onFailure: message => { if (active) setFailure(message) } })
+      mounted = mountDrape(host.current, { lively, onFailure: message => { if (active) setFailure(message) } })
       drawn.current = false
       setScene(mounted)
     }).catch(() => { if (active) setFailure('WebGL is unavailable in this browser.') })
@@ -25,7 +26,7 @@ export function Drape({ spec, offsets, lighting = 'day', label }) {
       mounted?.dispose()
       setScene(null)
     }
-  }, [failure])
+  }, [failure, lively])
   useEffect(() => {
     if (!scene) return
     // Drawing the threads takes a moment, so a moving slider draws only its latest value.

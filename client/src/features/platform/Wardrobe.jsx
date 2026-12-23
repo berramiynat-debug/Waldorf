@@ -7,7 +7,7 @@ import { Button, Dialog, EmptyState, ErrorState, Field, LoadingState, PageShell,
 import { ClothCanvas } from '../material/ClothCanvas.jsx'
 import { CollectionForm } from './components/CollectionForm.jsx'
 import { DesignForm, summarizeSpec } from './components/DesignForm.jsx'
-import { Hanging } from './components/Hanging.jsx'
+import { Hanging, swing } from './components/Hanging.jsx'
 import { History } from './components/History.jsx'
 import { LookForm } from './components/LookForm.jsx'
 import { Revisions } from './components/Revisions.jsx'
@@ -164,7 +164,7 @@ export default function Wardrobe() {
         {!active.length && <EmptyState>{saved.length ? 'No designs match these filters. Clear the search or choose All.' :
           'Nothing hangs here yet. Choose New fabric or New fragrance to save your first design.'}</EmptyState>}
         {selected && <>
-          <div role="radiogroup" aria-label="Saved designs" className="rail">{active.map(item => <label key={item.id} className="rail-item">
+          <div role="radiogroup" aria-label="Saved designs" className="rail">{active.map(item => <label key={item.id} className="rail-item" onPointerEnter={swing}>
             <input type="radio" name="wardrobe-design" className="sr-only" checked={item === selected} onChange={() => choose(item.id)} />
             <Hanging kind={item.kind} spec={item.spec} />
             <span className="rail-text"><span className="rail-name">{item.name}</span>

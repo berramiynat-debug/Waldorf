@@ -1,4 +1,5 @@
 import { ClothCanvas } from '../../material/ClothCanvas.jsx'
+import { calm } from '../../material/motion.js'
 
 const layers = { top: 'Top', heart: 'Heart', base: 'Base' }
 const readable = id => id.charAt(0).toUpperCase() + id.slice(1).replaceAll('-', ' ')
@@ -9,6 +10,14 @@ function Blotters({ spec }) {
     <span className="blotter-note">{spec[key][0] ? readable(spec[key][0].noteId) : ''}</span>
     <span className="blotter-dip">{label}</span>
   </span>)}</span>
+}
+
+/** Lets the hanger inside an element swing once around its hook. It always comes to rest by itself. */
+export function swing(event) {
+  const hanging = event.currentTarget.querySelector('.hanging')
+  if (event.pointerType !== 'mouse' || calm() || hanging.getAnimations().length) return
+  const side = event.clientX < hanging.getBoundingClientRect().left + hanging.clientWidth / 2 ? 1 : -1
+  hanging.animate([0, 3.2, -2.2, 1.3, -0.6, 0].map(angle => ({ transform: `rotate(${side * angle}deg)`, easing: 'ease-in-out' })), 1200)
 }
 
 /** A saved design on a hanger. The name next to it carries the meaning, so the drawing is decorative. */

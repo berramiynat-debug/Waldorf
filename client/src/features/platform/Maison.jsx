@@ -16,7 +16,7 @@ const groups = [
 export default function Maison() {
   return <PageShell className="maison">
     <header className="maison-cloth">
-      <Drape spec={houseCloth} />
+      <Drape lively spec={houseCloth} />
       <div className="maison-label cloth-label">
         <h1>A textile house you can work in</h1>
         <p>Blend fibers, draw the weave, check the cloth for defects and keep every version in your wardrobe.</p>
