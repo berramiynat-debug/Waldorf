@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { apiEnvelope } from '../../services/apiClient.js'
-import { Button, EmptyState, ErrorState, Field, LoadingState, Panel } from '../../ui/index.jsx'
+import { Button, EmptyState, ErrorState, Field, LoadingState } from '../../ui/index.jsx'
 
-const WIDTH = 700
-const HEIGHT = 440
 const LAYER_OPTIONS = [
   { value: 'all', label: 'All layers' },
   { value: 'top', label: 'Top' },
@@ -96,23 +94,30 @@ function extractRelations(payload) {
   }
 }
 
-function layoutNodes(nodes) {
+/**
+ * Notes stand in two arcs with their names outside, one name to a row, so no two names can touch.
+ * The focused note stands in the middle. All sizes are screen pixels.
+ */
+function layoutNodes(nodes, width, focusedId) {
+  const others = nodes.filter(node => node.id !== focusedId)
+  const row = width < 640 ? 44 : 30
+  const perSide = Math.ceil(others.length / 2)
+  const height = Math.max(280, (perSide + 1) * row)
+  const reach = width / 2 - Math.min(190, width * 0.33)
   const positions = new Map()
-  const count = nodes.length
-  if (count === 1) {
-    positions.set(nodes[0].id, { x: WIDTH / 2, y: HEIGHT / 2 })
-    return positions
-  }
-  const rx = count > 14 ? 260 : 230
-  const ry = count > 14 ? 155 : 145
-  nodes.forEach((node, index) => {
-    const angle = (2 * Math.PI * index) / Math.max(count, 1) - Math.PI / 2
-    positions.set(node.id, {
-      x: WIDTH / 2 + Math.cos(angle) * rx,
-      y: HEIGHT / 2 + Math.sin(angle) * ry,
-    })
+  others.forEach((node, index) => {
+    const right = index < perSide
+    const count = right ? perSide : others.length - perSide
+    const at = right ? index : index - perSide
+    const y = height / 2 + (at - (count - 1) / 2) * row
+    const x = reach * Math.sqrt(1 - (0.9 * (y - height / 2) / (height / 2)) ** 2)
+    const room = Math.floor((width / 2 - x - 22) / 8)
+    positions.set(node.id, { x: width / 2 + (right ? x : -x), y, side: right ? 1 : -1, row,
+      label: node.name.length > room ? node.name.slice(0, room - 1) + '…' : node.name })
   })
-  return positions
+  const focused = nodes.find(node => node.id === focusedId)
+  if (focused) positions.set(focused.id, { x: width / 2, y: height / 2, side: 0, row, label: focused.name })
+  return { positions, height }
 }
 
 export default function ScentConstellationPanel() {
@@ -129,7 +134,15 @@ export default function ScentConstellationPanel() {
   const [focusedId, setFocusedId] = useState(null)
   const [dragging, setDragging] = useState(false)
   const dragRef = useRef(null)
-  const svgRef = useRef(null)
+  const [shell, setShell] = useState(null)
+  const [width, setWidth] = useState(700)
+
+  useEffect(() => {
+    if (!shell) return
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(280, Math.round(entry.contentRect.width))))
+    observer.observe(shell)
+    return () => observer.disconnect()
+  }, [shell])
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -193,7 +206,7 @@ export default function ScentConstellationPanel() {
 
   const visibleNodes = neighborhood ? neighborhood.nodes : nodes
   const visibleEdges = neighborhood ? neighborhood.edges : edges
-  const positions = useMemo(() => layoutNodes(visibleNodes), [visibleNodes])
+  const { positions, height } = useMemo(() => layoutNodes(visibleNodes, width, focusedNode?.id), [visibleNodes, width, focusedNode])
 
   const focusedEdges = useMemo(() => {
     if (!focusedNode) return []
@@ -244,11 +257,7 @@ export default function ScentConstellationPanel() {
 
   function handlePointerMove(event) {
     if (!dragging || !dragRef.current) return
-    const rect = svgRef.current?.getBoundingClientRect()
-    const ratio = rect && rect.width ? WIDTH / rect.width : 1
-    const dx = (event.clientX - dragRef.current.startX) * ratio / zoom
-    const dy = (event.clientY - dragRef.current.startY) * ratio / zoom
-    setPan({ x: dragRef.current.panX + dx, y: dragRef.current.panY + dy })
+    setPan({ x: dragRef.current.panX + event.clientX - dragRef.current.startX, y: dragRef.current.panY + event.clientY - dragRef.current.startY })
   }
 
   function handlePointerUp(event) {
@@ -258,132 +267,105 @@ export default function ScentConstellationPanel() {
     event.currentTarget.releasePointerCapture?.(event.pointerId)
   }
 
-  const transform = 'translate(' + (WIDTH / 2 + pan.x) + ' ' + (HEIGHT / 2 + pan.y) + ') scale(' + zoom + ') translate(' + (-WIDTH / 2) + ' ' + (-HEIGHT / 2) + ')'
+  const transform = `translate(${width / 2 + pan.x} ${height / 2 + pan.y}) scale(${zoom}) translate(${-width / 2} ${-height / 2})`
+  const graph = view === 'graph'
 
-  return <div className="stack scent-module">
-    <Panel className="constellation-panel">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">Scent Constellation · S3</p>
-          <h2>Note co-occurrence graph</h2>
-        </div>
-        <div className="view-toggle" role="group" aria-label="Constellation view">
-          <Button variant={view === 'graph' ? 'primary' : 'quiet'} className="small-button"
-            aria-pressed={view === 'graph'} onClick={() => setView('graph')}>Graph view</Button>
-          <Button variant={view === 'table' ? 'primary' : 'quiet'} className="small-button"
-            aria-pressed={view === 'table'} onClick={() => setView('table')}>Table view</Button>
-        </div>
+  return <section aria-labelledby="constellation-title" className="stack">
+    <div className="section-heading">
+      <h2 id="constellation-title">Note co-occurrence graph</h2>
+      <div className="scent-views" role="group" aria-label="Constellation view">
+        <button type="button" aria-pressed={graph} onClick={() => setView('graph')}>Graph view</button>
+        <button type="button" aria-pressed={!graph} onClick={() => setView('table')}>Table view</button>
       </div>
+    </div>
+    <p>Lines join notes that the catalog lists together in a layer. That is archival frequency only. It does not imply causation, compatibility or a recommended pairing.</p>
 
-      <p className="disclaimer">Co-occurrence in catalog note layers describes archival frequency only and does not imply causation, compatibility, or a recommended pairing.</p>
+    <div className="constellation-controls">
+      <Field label="Layer" id="constellation-layer">
+        <select id="constellation-layer" value={controls.layer}
+          onChange={event => updateControl('layer', event.target.value)}>
+          {LAYER_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </Field>
+      <Field label="Family" id="constellation-family">
+        <input id="constellation-family" type="search" value={controls.family} placeholder="e.g. citrus"
+          onChange={event => updateControl('family', event.target.value)} />
+      </Field>
+      <Field label="Note search" id="constellation-q">
+        <input id="constellation-q" type="search" value={controls.q} placeholder="Search notes…"
+          onChange={event => updateControl('q', event.target.value)} />
+      </Field>
+      <Field label="Minimum support" id="constellation-min-support">
+        <input id="constellation-min-support" type="number" min="1" max="1000" step="1"
+          value={controls.minSupport}
+          onChange={event => updateControl('minSupport', event.target.value === '' ? '' : Math.max(1, Number(event.target.value)))} />
+      </Field>
+      <label className="scent-check"><input type="checkbox" checked={controls.normalized}
+        onChange={event => updateControl('normalized', event.target.checked)} />Normalized Jaccard</label>
+    </div>
 
-      <div className="constellation-controls">
-        <Field label="Layer" id="constellation-layer">
-          <select id="constellation-layer" value={controls.layer}
-            onChange={event => updateControl('layer', event.target.value)}>
-            {LAYER_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </select>
-        </Field>
-        <Field label="Family" id="constellation-family">
-          <input id="constellation-family" type="search" value={controls.family} placeholder="e.g. citrus"
-            onChange={event => updateControl('family', event.target.value)} />
-        </Field>
-        <Field label="Note search" id="constellation-q">
-          <input id="constellation-q" type="search" value={controls.q} placeholder="Search notes…"
-            onChange={event => updateControl('q', event.target.value)} />
-        </Field>
-        <Field label="Minimum support" id="constellation-min-support">
-          <input id="constellation-min-support" type="number" min="1" max="1000" step="1"
-            value={controls.minSupport}
-            onChange={event => updateControl('minSupport', event.target.value === '' ? '' : Math.max(1, Number(event.target.value)))} />
-        </Field>
-      </div>
+    {loading && <LoadingState>Loading note relations…</LoadingState>}
+    {error && <ErrorState error={error} onRetry={() => setReloadKey(value => value + 1)} />}
+    {truncated && <p role="status">The relation dataset was truncated for this query. Refine the filters to inspect a focused subset.</p>}
+    {!loading && !error && nodes.length === 0 && <EmptyState>No note relations match these filters. Clear a filter or lower the minimum support.</EmptyState>}
 
-      <div className="constellation-toolbar">
-        <label className="toggle-line">
-          <input type="checkbox" checked={controls.normalized}
-            onChange={event => updateControl('normalized', event.target.checked)} />
-          <span>Normalized Jaccard</span>
-        </label>
-        <div className="constellation-zoom" role="group" aria-label="Graph zoom controls">
-          <Button variant="quiet" className="small-button" onClick={() => zoomBy(0.8)}
-            disabled={view !== 'graph'}>Zoom out</Button>
-          <span className="mono-note" aria-live="polite">{Math.round(zoom * 100)}%</span>
-          <Button variant="quiet" className="small-button" onClick={() => zoomBy(1.25)}
-            disabled={view !== 'graph'}>Zoom in</Button>
-          <Button variant="quiet" className="small-button" onClick={resetView}
-            disabled={view !== 'graph'}>Reset view</Button>
+    {!loading && !error && nodes.length > 0 && <div className="constellation-split">
+      {graph ? <div className="stack">
+        <div className="section-heading">
+          <p role="status">{focusedNode
+            ? 'Focused on ' + focusedNode.name + ': ' + visibleNodes.length + ' notes, ' + visibleEdges.length + ' links.'
+            : 'Select a note to see only its direct links.'}</p>
+          <div className="actions" role="group" aria-label="Graph zoom controls">
+            <Button variant="text" onClick={() => zoomBy(0.8)}>Zoom out</Button>
+            <span aria-live="polite">{Math.round(zoom * 100)}%</span>
+            <Button variant="text" onClick={() => zoomBy(1.25)}>Zoom in</Button>
+            <Button variant="text" onClick={resetView}>Reset view</Button>
+          </div>
         </div>
-        <Button variant="quiet" className="small-button" onClick={clearFocus} disabled={!focusedNode}>
-          Clear focus
-        </Button>
-      </div>
-
-      {loading && <LoadingState>Loading note relations…</LoadingState>}
-      {error && <ErrorState error={error} onRetry={() => setReloadKey(value => value + 1)} />}
-
-      {!error && <dl className="meta-grid constellation-meta">
-        <div><dt>Dataset version</dt><dd className="mono-note">{datasetVersion}</dd></div>
-        <div><dt>Sample size</dt><dd>{sampleSize === null || sampleSize === undefined ? '—' : sampleSize}</dd></div>
-        <div><dt>Unknown layer count</dt><dd>{unknownLayerCount === null || unknownLayerCount === undefined ? '—' : unknownLayerCount}</dd></div>
-        <div><dt>Truncated</dt><dd>{truncated ? 'Yes — results truncated' : 'No'}</dd></div>
-      </dl>}
-      {truncated && <p className="small-note notice-inline" role="status">The relation dataset was truncated for this query; refine filters to inspect a focused subset.</p>}
-
-      {!loading && !error && nodes.length === 0 && <EmptyState>No note relations match these filters.</EmptyState>}
-
-      {!loading && !error && nodes.length > 0 && view === 'graph' && <div className="constellation-graph-shell">
-        <p className="small-note" role="status">
-          {focusedNode
-            ? 'Focused on ' + focusedNode.name + ' — showing 1-hop neighborhood (' + visibleNodes.length + ' notes, ' + visibleEdges.length + ' links).'
-            : 'Drag the background to pan, use the controls to zoom, and select a note to focus its 1-hop neighborhood.'}
-        </p>
-        <svg ref={svgRef} className={'constellation-svg' + (dragging ? ' is-dragging' : '')}
-          viewBox={'0 0 ' + WIDTH + ' ' + HEIGHT} role="img"
-          aria-label="Note co-occurrence constellation graph"
-          onPointerDown={handlePointerDown} onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp}>
-          <rect className="constellation-background" x="0" y="0" width={WIDTH} height={HEIGHT} rx="12" />
-          <g transform={transform}>
-            {visibleEdges.map(edge => {
-              const from = positions.get(edge.source)
-              const to = positions.get(edge.target)
-              if (!from || !to) return null
-              const strength = Math.max(0, Math.min(1, edge.jaccard ?? 0))
-              const strokeWidth = 1 + strength * 4
-              const highlighted = focusedNode && (edge.source === focusedNode.id || edge.target === focusedNode.id)
-              return <line key={edge.id} className={'constellation-edge' + (highlighted ? ' is-highlighted' : '')}
-                x1={from.x} y1={from.y} x2={to.x} y2={to.y} strokeWidth={strokeWidth}>
-                <title>{edge.source + ' ↔ ' + edge.target + ' · co-occurrence ' + edge.support + (edge.jaccard !== null ? ' · Jaccard ' + formatScore(edge.jaccard) : '')}</title>
-              </line>
-            })}
-            {visibleNodes.map(node => {
-              const position = positions.get(node.id)
-              if (!position) return null
-              const selected = focusedNode?.id === node.id
-              const isNeighbor = focusedNode && !selected && neighborhood?.nodeIds.has(node.id)
-              return <g key={node.id} data-node={node.id} className={'constellation-node' + (selected ? ' is-selected' : isNeighbor ? ' is-neighbor' : '')}
-                transform={'translate(' + position.x + ' ' + position.y + ')'}
-                role="button" tabIndex={0} focusable="true"
-                aria-label={'Focus note ' + node.name}
-                aria-pressed={selected}
-                onClick={() => focusNode(node.id)}
-                onKeyDown={event => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault()
-                    focusNode(node.id)
-                  }
-                }}>
-                <circle r={selected ? 17 : 13} />
-                <text y={30} textAnchor="middle">{node.name}</text>
-                <title>{node.name + (node.family ? ' · ' + node.family : '')}</title>
-              </g>
-            })}
-          </g>
-        </svg>
-      </div>}
-
-      {!loading && !error && nodes.length > 0 && view === 'table' && <div className="constellation-tables stack">
+        <div ref={setShell}>
+          <svg className={'constellation-svg' + (dragging ? ' is-dragging' : '')} height={height}
+            viewBox={'0 0 ' + width + ' ' + height} role="group" aria-label="Note co-occurrence constellation graph"
+            onPointerDown={handlePointerDown} onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp}>
+            <rect width={width} height={height} fill="transparent" />
+            <g transform={transform}>
+              {visibleEdges.map(edge => {
+                const from = positions.get(edge.source)
+                const to = positions.get(edge.target)
+                if (!from || !to) return null
+                const strength = Math.max(0, Math.min(1, edge.jaccard ?? 0))
+                const highlighted = focusedNode && (edge.source === focusedNode.id || edge.target === focusedNode.id)
+                return <line key={edge.id} className={'constellation-edge' + (highlighted ? ' is-highlighted' : '')}
+                  x1={from.x} y1={from.y} x2={to.x} y2={to.y} strokeWidth={1 + strength * 4}>
+                  <title>{edge.source + ' ↔ ' + edge.target + ' · co-occurrence ' + edge.support + (edge.jaccard !== null ? ' · Jaccard ' + formatScore(edge.jaccard) : '')}</title>
+                </line>
+              })}
+              {visibleNodes.map(node => {
+                const position = positions.get(node.id)
+                if (!position) return null
+                const { side, row } = position
+                const selected = side === 0
+                const hit = selected ? { x: -80, width: 160 } : side > 0 ? { x: -12, width: width - position.x + 12 } : { x: -position.x, width: position.x + 12 }
+                return <g key={node.id} data-node={node.id} className={'constellation-node' + (selected ? ' is-selected' : '')}
+                  transform={'translate(' + position.x + ' ' + position.y + ')'}
+                  role="button" tabIndex={0} aria-label={'Focus note ' + node.name} aria-pressed={selected}
+                  onClick={() => focusNode(node.id)}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      focusNode(node.id)
+                    }
+                  }}>
+                  <rect className="constellation-hit" {...hit} y={selected ? -34 : -row / 2} height={selected ? 48 : row} />
+                  <circle r={selected ? 9 : 6} />
+                  <text x={side * 14} y={selected ? -17 : 5} textAnchor={selected ? 'middle' : side > 0 ? 'start' : 'end'}>{position.label}</text>
+                  <title>{node.name + (node.family ? ' · ' + node.family : '')}</title>
+                </g>
+              })}
+            </g>
+          </svg>
+        </div>
+      </div> : <div className="constellation-tables stack">
         <div className="table-scroll">
           <table>
             <caption>Constellation notes ({visibleNodes.length})</caption>
@@ -392,8 +374,8 @@ export default function ScentConstellationPanel() {
             </thead>
             <tbody>
               {visibleNodes.map(node => <tr key={node.id}>
-                <td>{node.name}</td>
-                <td className="mono-note">{node.id}</td>
+                <th scope="row">{node.name}</th>
+                <td className="machine">{node.id}</td>
                 <td>{node.family || '—'}</td>
                 <td>{node.layers.length ? node.layers.join(', ') : '—'}</td>
                 <td>{adjacency.get(node.id)?.size ?? 0}</td>
@@ -421,24 +403,25 @@ export default function ScentConstellationPanel() {
         </div>
       </div>}
 
-      {focusedNode && !loading && !error && <div className="constellation-details" aria-live="polite">
-        <div className="section-heading">
-          <h3>Selected note: {focusedNode.name}</h3>
-          <Button variant="quiet" className="small-button" onClick={clearFocus}>Clear focus</Button>
-        </div>
-        <p className="small-note">
-          <span className="mono-note">{focusedNode.id}</span>
-          {focusedNode.family ? ' · ' + focusedNode.family : ''}
-          {focusedNode.layers.length ? ' · layers: ' + focusedNode.layers.join(', ') : ''}
-        </p>
-        <p className="small-note">{focusedEdges.length} direct co-occurrence {focusedEdges.length === 1 ? 'link' : 'links'}.</p>
-        {focusedEdges.length > 0 && <ul className="focus-edge-list">
+      {focusedNode && <div className="constellation-details stack" aria-live="polite">
+        <h3>Selected note: {focusedNode.name}</h3>
+        <p className="muted">{[focusedNode.family, focusedNode.layers.length && 'layers: ' + focusedNode.layers.join(', '),
+          focusedEdges.length + ' direct co-occurrence ' + (focusedEdges.length === 1 ? 'link' : 'links')].filter(Boolean).join(' · ')}</p>
+        {focusedEdges.length > 0 && <ul className="scent-rows">
           {focusedEdges.map(({ edge, neighbor }) => <li key={edge.id}>
             <span>{neighbor?.name || 'Unknown note'}</span>
-            <span className="mono-note">support {edge.support} · Jaccard {formatScore(edge.jaccard)}</span>
+            <span className="muted">support {edge.support} · Jaccard {formatScore(edge.jaccard)}</span>
           </li>)}
         </ul>}
+        <div><Button variant="text" onClick={clearFocus}>Clear focus</Button></div>
       </div>}
-    </Panel>
-  </div>
+    </div>}
+
+    {!error && <dl className="scent-facts">
+      <div><dt>Sample size</dt><dd>{sampleSize === null || sampleSize === undefined ? '—' : sampleSize}</dd></div>
+      <div><dt>Unknown layer count</dt><dd>{unknownLayerCount === null || unknownLayerCount === undefined ? '—' : unknownLayerCount}</dd></div>
+      <div><dt>Truncated</dt><dd>{truncated ? 'Yes' : 'No'}</dd></div>
+      <div><dt>Dataset version</dt><dd>{datasetVersion}</dd></div>
+    </dl>}
+  </section>
 }

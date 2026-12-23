@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../services/apiClient.js'
 import { useAuth } from '../../app/AuthProvider.jsx'
-import { Button, EmptyState, ErrorState, Field, LoadingState, Panel, SourceBadge } from '../../ui/index.jsx'
+import { Button, EmptyState, ErrorState, Field, LoadingState, SourceBadge } from '../../ui/index.jsx'
 import { formatPct, toFragranceSpec } from './fragranceUtils.js'
 
 const LAYERS = [
@@ -160,21 +160,16 @@ export default function SignatureDnaPanel({ pyramid, validSpec }) {
     return () => controller.abort()
   }, [userId, specKey, reloadKey])
 
-  if (pending) return <Panel><LoadingState>Checking your session…</LoadingState></Panel>
+  if (pending) return <LoadingState>Checking your session…</LoadingState>
 
   if (!user) {
-    return <Panel className="signature-panel">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">Signature DNA · S4</p>
-          <h2>Private preference profile</h2>
-        </div>
-      </div>
+    return <section aria-labelledby="signature-title" className="stack">
+      <h2 id="signature-title">Private preference profile</h2>
       <EmptyState>
         <p>Sign in to build your private Signature DNA profile from your saved fragrance designs and stated preferences. No profile data is invented for signed-out visitors.</p>
         <p><Link to="/login" state={{ from: '/perfume?tab=signature' }}>Sign in to view Signature DNA</Link></p>
       </EmptyState>
-    </Panel>
+    </section>
   }
 
   const profile = state.data ? extractProfile(state.data) : null
@@ -221,124 +216,102 @@ export default function SignatureDnaPanel({ pyramid, validSpec }) {
     }
   }
 
-  return <div className="stack scent-module">
-    <Panel className="signature-panel">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">Signature DNA · S4</p>
-          <h2>Your private preference profile</h2>
-        </div>
-        <Button variant="quiet" className="small-button" onClick={() => setReloadKey(value => value + 1)}
-          disabled={state.loading}>{state.loading ? 'Refreshing…' : 'Refresh profile'}</Button>
-      </div>
-      <p className="small-note">This profile is computed only from your own saved designs, your current workspace draft (when non-empty), and the preferences you save below. It is never shared publicly.</p>
+  return <div className="stack">
+    <div className="section-heading">
+      <h2>Your private preference profile</h2>
+      <Button variant="text" onClick={() => setReloadKey(value => value + 1)}
+        disabled={state.loading}>{state.loading ? 'Refreshing…' : 'Refresh profile'}</Button>
+    </div>
+    <p>Computed only from your saved designs, your current draft and the preferences you save below. It is never shared publicly.</p>
 
-      {state.loading && !state.data && <LoadingState>Computing your Signature DNA…</LoadingState>}
-      {state.error && !state.data && <ErrorState error={state.error} onRetry={() => setReloadKey(value => value + 1)} />}
-      {state.loading && state.data && <p role="status" className="small-note status-line">Refreshing your profile…</p>}
-      {state.error && state.data && <ErrorState error={state.error} onRetry={() => setReloadKey(value => value + 1)} />}
+    {state.loading && !state.data && <LoadingState>Computing your Signature DNA…</LoadingState>}
+    {state.error && <ErrorState error={state.error} onRetry={() => setReloadKey(value => value + 1)} />}
+    {state.loading && state.data && <p role="status">Refreshing your profile…</p>}
 
-      {profile && <div className="signature-content">
-        <section aria-labelledby="dna-frequency-heading" className="dna-section">
-          <h3 id="dna-frequency-heading">Layer-aware note frequencies</h3>
-          <p className="small-note">Denominator: {profile.total} layer note {profile.total === 1 ? 'entry' : 'entries'} (top + heart + base) across contributing designs, revisions, and the current draft.</p>
-          <ul className="dna-bars" aria-label="Layer frequency bar chart">
-            {profile.rows.map(row => <li key={row.key} className="dna-bar-row">
-              <div className="dna-bar-head">
-                <span>{row.label}</span>
-                <span className="mono-note">{row.count} · {formatPct(row.frequency)}</span>
-              </div>
-              <div className="dna-bar-track" aria-hidden="true">
-                <span className={'dna-bar-fill dna-bar-' + row.key} style={{ width: formatPct(row.frequency) }} />
-              </div>
-            </li>)}
-          </ul>
-          <div className="table-scroll">
-            <table className="dna-table">
-              <caption>Layer counts and normalized frequencies (denominator: {profile.total})</caption>
-              <thead>
-                <tr><th scope="col">Layer</th><th scope="col">Count</th><th scope="col">Normalized frequency</th></tr>
-              </thead>
+    {profile && <>
+      <div className="signature-columns">
+        <div className="stack">
+          <section aria-labelledby="dna-frequency-heading" className="stack">
+            <h3 id="dna-frequency-heading">Layer-aware note frequencies</h3>
+            <div className="table-scroll"><table>
+              <caption>Shares of {profile.total} layer note {profile.total === 1 ? 'entry' : 'entries'} in contributing designs, revisions and the current draft</caption>
+              <thead><tr><th scope="col">Layer</th><th scope="col">Count</th><th scope="col">Normalized frequency</th></tr></thead>
               <tbody>
                 {profile.rows.map(row => <tr key={row.key}>
                   <th scope="row">{row.label}</th>
                   <td>{row.count}</td>
-                  <td>{formatPct(row.frequency)}</td>
+                  <td className="dna-share">{formatPct(row.frequency)}<span className={'dna-bar scent-strip-' + row.key} aria-hidden="true"
+                    style={{ width: formatPct(row.frequency) }} /></td>
                 </tr>)}
               </tbody>
-            </table>
-          </div>
-        </section>
+            </table></div>
+          </section>
 
-        <div className="columns signature-columns">
-          <section aria-labelledby="dna-contributors-heading">
-            <h3 id="dna-contributors-heading">Contributing designs & revisions</h3>
+          <section aria-labelledby="dna-contributors-heading" className="stack">
+            <h3 id="dna-contributors-heading">Contributing designs and revisions</h3>
             {profile.contributions.length === 0
               ? <EmptyState>No saved fragrance designs or revisions are contributing yet. Save a design in Fragnet to build your history.</EmptyState>
-              : <ul className="contributor-list">
+              : <ul className="scent-rows">
                 {profile.contributions.map(item => <li key={item.key}>
                   <strong>{item.label}</strong>
-                  {item.meta && <span className="mono-note">{item.meta}</span>}
+                  {item.meta && <span className="muted">{item.meta}</span>}
                 </li>)}
               </ul>}
           </section>
-
-          <section aria-labelledby="dna-preferences-heading">
-            <h3 id="dna-preferences-heading">Preferences</h3>
-            <form className="stack" onSubmit={event => { event.preventDefault(); submitPreferences('savePreferences') }}>
-              <Field label="Favorite notes (comma separated)" id="signature-favorite-notes">
-                <input id="signature-favorite-notes" type="text" value={prefs.favoriteNotes}
-                  placeholder="bergamot, rose, sandalwood"
-                  onChange={event => updatePref('favoriteNotes', event.target.value)} />
-              </Field>
-              <Field label="Avoided notes (comma separated)" id="signature-avoided-notes">
-                <input id="signature-avoided-notes" type="text" value={prefs.avoidedNotes}
-                  placeholder="oud, patchouli" onChange={event => updatePref('avoidedNotes', event.target.value)} />
-              </Field>
-              <Field label="Favorite houses (comma separated)" id="signature-favorite-houses">
-                <input id="signature-favorite-houses" type="text" value={prefs.favoriteHouses}
-                  placeholder="Maison Lumen" onChange={event => updatePref('favoriteHouses', event.target.value)} />
-              </Field>
-              <Field label="Style context" id="signature-style-context">
-                <textarea id="signature-style-context" rows={2} maxLength={120} value={prefs.styleContext}
-                  placeholder="Evening, cool weather, understated elegance…"
-                  onChange={event => updatePref('styleContext', event.target.value)} />
-              </Field>
-              {saveState.notice && <p role="status" className="small-note status-line">{saveState.notice}</p>}
-              {saveState.error && <ErrorState error={saveState.error} />}
-              <div className="actions">
-                <Button type="submit" disabled={saveState.pending}>{saveState.pending ? 'Saving…' : 'Save Preferences'}</Button>
-                <Button variant="quiet" disabled={saveState.pending}
-                  onClick={() => submitPreferences('clearPreferences')}>Clear Preferences</Button>
-              </div>
-            </form>
-          </section>
         </div>
 
-        <section aria-labelledby="dna-recommendations-heading">
-          <h3 id="dna-recommendations-heading">Grounded Twin recommendations</h3>
-          {profile.recommendations.length === 0
-            ? <EmptyState>No grounded recommendations yet. Add favorite notes or save designs so Twin matches can be grounded in your profile.</EmptyState>
-            : <ul className="signature-recommendations">
-              {profile.recommendations.map(item => <li key={item.key} className="recommendation-card">
-                <div className="section-heading">
-                  <div>
-                    <h4>{item.name}</h4>
-                    <p className="small-note">{item.house}</p>
-                  </div>
-                  <dl className="metric-grid compact-metrics">
-                    <div><dt>Score</dt><dd>{formatMetricPct(item.score)}</dd></div>
-                    <div><dt>Coverage</dt><dd>{formatMetricPct(item.coverage)}</dd></div>
-                  </dl>
-                </div>
-                {item.source && <SourceBadge source={item.source} />}
-                <p className="small-note">{item.grounding || 'Grounded in your saved fragrance designs and stated preferences.'}</p>
-                {item.id && <Link className="button button-quiet small-button"
-                  to={'/perfume?tab=twin&perfume=' + encodeURIComponent(item.id)}>Open in Fragrance Twin</Link>}
-              </li>)}
-            </ul>}
+        <section aria-labelledby="dna-preferences-heading">
+          <form className="stack" onSubmit={event => { event.preventDefault(); submitPreferences('savePreferences') }}>
+            <h3 id="dna-preferences-heading">Preferences</h3>
+            <Field label="Favorite notes (comma separated)" id="signature-favorite-notes">
+              <input id="signature-favorite-notes" type="text" value={prefs.favoriteNotes}
+                placeholder="bergamot, rose, sandalwood"
+                onChange={event => updatePref('favoriteNotes', event.target.value)} />
+            </Field>
+            <Field label="Avoided notes (comma separated)" id="signature-avoided-notes">
+              <input id="signature-avoided-notes" type="text" value={prefs.avoidedNotes}
+                placeholder="oud, patchouli" onChange={event => updatePref('avoidedNotes', event.target.value)} />
+            </Field>
+            <Field label="Favorite houses (comma separated)" id="signature-favorite-houses">
+              <input id="signature-favorite-houses" type="text" value={prefs.favoriteHouses}
+                placeholder="Maison Lumen" onChange={event => updatePref('favoriteHouses', event.target.value)} />
+            </Field>
+            <Field label="Style context" id="signature-style-context">
+              <textarea id="signature-style-context" rows={2} maxLength={120} value={prefs.styleContext}
+                placeholder="Evening, cool weather, understated elegance…"
+                onChange={event => updatePref('styleContext', event.target.value)} />
+            </Field>
+            {saveState.notice && <p role="status">{saveState.notice}</p>}
+            {saveState.error && <ErrorState error={saveState.error} />}
+            <div className="actions">
+              <Button type="submit" disabled={saveState.pending}>{saveState.pending ? 'Saving…' : 'Save Preferences'}</Button>
+              <Button variant="text" disabled={saveState.pending}
+                onClick={() => submitPreferences('clearPreferences')}>Clear Preferences</Button>
+            </div>
+          </form>
         </section>
-      </div>}
-    </Panel>
+      </div>
+
+      <section aria-labelledby="dna-recommendations-heading" className="section-rule stack">
+        <h2 id="dna-recommendations-heading">Grounded Twin recommendations</h2>
+        {profile.recommendations.length === 0
+          ? <EmptyState>No grounded recommendations yet. Add favorite notes or save designs so Twin matches can be grounded in your profile.</EmptyState>
+          : <ul className="twin-results">
+            {profile.recommendations.map(item => <li key={item.key} className="recommendation-card">
+              <div className="twin-head">
+                <h3>{item.name}</h3>
+                <p>{item.house}</p>
+                {item.source && <SourceBadge source={item.source} />}
+              </div>
+              <dl className="scent-metrics">
+                <div><dt>Score</dt><dd>{formatMetricPct(item.score)}</dd></div>
+                <div><dt>Coverage</dt><dd>{formatMetricPct(item.coverage)}</dd></div>
+              </dl>
+              <p className="twin-reason">{item.grounding || 'Grounded in your saved fragrance designs and stated preferences.'}</p>
+              {item.id && <Link to={'/perfume?tab=twin&perfume=' + encodeURIComponent(item.id)}>Open in Fragrance Twin</Link>}
+            </li>)}
+          </ul>}
+      </section>
+    </>}
   </div>
 }

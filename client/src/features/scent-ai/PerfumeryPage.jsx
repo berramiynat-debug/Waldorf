@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { api } from '../../services/apiClient.js'
 import { useWorkspace } from '../../app/WorkspaceProvider.jsx'
 import { Button, Dialog, ErrorState, LoadingState, PageShell, RoomHeader, SourceBadge } from '../../ui/index.jsx'
-import { EMPTY_PYRAMID, PYRAMID_LAYERS, toFragranceSpec } from './fragranceUtils.js'
+import { EMPTY_PYRAMID, PYRAMID_LAYERS, noteLabel, toFragranceSpec } from './fragranceUtils.js'
 import FragnetPanel from './FragnetPanel.jsx'
 import FragranceTwinPanel from './FragranceTwinPanel.jsx'
 import ScentConstellationPanel from './ScentConstellationPanel.jsx'
@@ -11,10 +11,10 @@ import SignatureDnaPanel from './SignatureDnaPanel.jsx'
 import './scent-ai.css'
 
 const TABS = [
-  { id: 'fragnet', label: 'Fragnet', hint: 'Build a note pyramid' },
-  { id: 'twin', label: 'Fragrance Twin', hint: 'Catalog similarity' },
-  { id: 'constellation', label: 'Scent Constellation', hint: 'Note co-occurrence' },
-  { id: 'signature', label: 'Signature DNA', hint: 'Private preference profile' },
+  { id: 'fragnet', label: 'Fragnet' },
+  { id: 'twin', label: 'Fragrance Twin' },
+  { id: 'constellation', label: 'Scent Constellation' },
+  { id: 'signature', label: 'Signature DNA' },
 ]
 
 const LAYER_LABELS = { top: 'Top', heart: 'Heart', base: 'Base' }
@@ -31,16 +31,11 @@ function initialPyramid(draft) {
 }
 
 function PerfumeLayer({ label, items }) {
-  return (
-    <div className="perfume-detail-layer">
-      <h3>{label}</h3>
-      {items === null || items === undefined
-        ? <span className="layer-badge layer-badge-unknown">Unknown (null)</span>
-        : items.length === 0
-          ? <span className="muted-note">No notes listed</span>
-          : <ul className="chip-list">{items.map(noteId => <li key={noteId} className="note-chip">{noteId}</li>)}</ul>}
-    </div>
-  )
+  return <div>
+    <dt>{label}</dt>
+    <dd>{items === null || items === undefined ? <span className="layer-badge-unknown">Unknown in the catalog</span>
+      : items.length ? items.map(item => noteLabel(item?.name ?? item?.noteId ?? item?.id ?? item)).join(', ') : 'No notes listed'}</dd>
+  </div>
 }
 
 function PerfumeDetailDialog({ perfumeId, onClose }) {
@@ -68,19 +63,15 @@ function PerfumeDetailDialog({ perfumeId, onClose }) {
     {state.loading && <LoadingState>Loading fragrance record…</LoadingState>}
     {state.error && <ErrorState error={state.error} />}
     {perfume && <div className="stack">
-      <div>
-        <p className="eyebrow">{perfume.house}</p>
-        <h3>{perfume.name}</h3>
-        {perfume.externalId && <p className="mono-note">Catalog ID: {perfume.externalId}</p>}
-      </div>
-      {perfume.source && <SourceBadge source={perfume.source} />}
-      <div className="perfume-detail-layers">
+      <p>{perfume.house}{perfume.externalId && <> · <span className="machine">{perfume.externalId}</span></>}</p>
+      <dl className="scent-facts">
         <PerfumeLayer label="Top notes" items={perfume.top} />
         <PerfumeLayer label="Heart notes" items={perfume.heart} />
         <PerfumeLayer label="Base notes" items={perfume.base} />
-      </div>
+      </dl>
       {perfume.description && <p>{perfume.description}</p>}
-      <p className="small-note">Catalog metadata is shown as recorded in the archival source. Unknown layers are kept explicit as null rather than guessed.</p>
+      {perfume.source && <SourceBadge source={perfume.source} />}
+      <p className="muted">Shown as recorded in the archive. A layer that the archive does not record stays unknown.</p>
     </div>}
   </Dialog>
 }
@@ -153,44 +144,24 @@ export default function PerfumeryPage() {
 
   return <PageShell room="bordeaux" className="scent-page">
     <RoomHeader title="Fragrance Studio"
-      description="An archival fragrance organ for composing note pyramids, comparing catalog twins, tracing note co-occurrence, and shaping a private signature. Note records are attributed to the archival Scento catalog snapshot; every similarity is exploratory and not perfumery advice." />
+      description="Compose a fragrance from top, heart and base notes, and compare it with the archived Scento catalog. Every similarity is exploratory and is not perfumery advice." />
 
-    <div className="pyramid-summary" aria-label="Active fragrance pyramid summary">
-      <div className="pyramid-summary-heading">
-        <span className="eyebrow">Active pyramid</span>
-        <strong>{totalNotes > 0 ? totalNotes + (totalNotes === 1 ? ' note' : ' notes') + ' · ' + pyramid.bottleStyle : 'No notes yet'}</strong>
-      </div>
-      <ul className="pyramid-summary-layers">
-        {PYRAMID_LAYERS.map(layer => {
-          const items = pyramid[layer]
-          return <li key={layer} className="pyramid-summary-layer">
-            <span className="layer-tag">{LAYER_LABELS[layer]}</span>
-            <span className="pyramid-summary-notes">
-              {items.length > 0 ? items.map(item => item.noteId).join(', ') : '—'}
-            </span>
-          </li>
-        })}
-      </ul>
-      <div className="pyramid-summary-actions">
-        <Button variant="quiet" className="small-button" onClick={() => activateTab('fragnet')}>Edit in Fragnet</Button>
-        <Button variant="quiet" className="small-button" onClick={() => activateTab('twin')}>Compare in Twin</Button>
-        <Button variant="quiet" className="small-button" onClick={() => activateTab('signature')}>Open Signature DNA</Button>
-        {totalNotes > 0 && <Button variant="quiet" className="small-button" onClick={clearPyramid}>Clear pyramid</Button>}
-      </div>
-    </div>
-
-    <div className="scent-tabs" role="tablist" aria-label="Perfumery modules">
+    <div role="tablist" aria-label="Perfumery modules">
       {TABS.map((item, index) => {
         const selected = activeTab === item.id
         return <button key={item.id} type="button" role="tab" id={'scent-tab-' + item.id}
           aria-selected={selected} aria-controls={'scent-panel-' + item.id}
           tabIndex={selected ? 0 : -1} ref={node => { tabRefs.current[item.id] = node }}
-          className={'scent-tab' + (selected ? ' is-active' : '')}
-          onClick={() => activateTab(item.id)} onKeyDown={event => handleTabKeyDown(event, index)}>
-          <span>{item.label}</span>
-          <small>{item.hint}</small>
-        </button>
+          onClick={() => activateTab(item.id)} onKeyDown={event => handleTabKeyDown(event, index)}>{item.label}</button>
       })}
+    </div>
+
+    <div className="pyramid-summary" role="group" aria-label="Active fragrance pyramid summary">
+      <p><strong>{totalNotes > 0 ? totalNotes + (totalNotes === 1 ? ' note' : ' notes') : 'No notes yet'}</strong>
+        {totalNotes > 0 && <> · {pyramid.bottleStyle}</>}
+        {activeTab !== 'fragnet' && PYRAMID_LAYERS.filter(layer => pyramid[layer].length).map(layer =>
+          <span key={layer}> · {LAYER_LABELS[layer]}: {pyramid[layer].map(item => noteLabel(item.noteId)).join(', ')}</span>)}</p>
+      {totalNotes > 0 && <Button variant="text" onClick={clearPyramid}>Clear pyramid</Button>}
     </div>
 
     <section id={'scent-panel-' + activeTab} role="tabpanel" aria-labelledby={'scent-tab-' + activeTab}

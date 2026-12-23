@@ -128,6 +128,9 @@ export function toFragranceSpec(pyramid) {
   return { success: true, data: parsed.data, error: null }
 }
 
+/** Reads a catalog note ID as words. Names from the catalog are used where they are loaded. */
+export const noteLabel = id => String(id).charAt(0).toUpperCase() + String(id).slice(1).replaceAll('-', ' ')
+
 export function formatPct(value) {
   const number = Number(value)
   if (!Number.isFinite(number)) return '0%'

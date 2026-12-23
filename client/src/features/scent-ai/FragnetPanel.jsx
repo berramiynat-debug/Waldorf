@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api, apiEnvelope } from '../../services/apiClient.js'
 import { useAuth } from '../../app/AuthProvider.jsx'
-import { Button, Dialog, EmptyState, ErrorState, Field, LoadingState, Panel, SourceBadge } from '../../ui/index.jsx'
+import { Button, Dialog, EmptyState, ErrorState, Field, LoadingState, SourceBadge } from '../../ui/index.jsx'
 import {
   BOTTLE_STYLES, EMPTY_PYRAMID, MAX_NOTES_PER_LAYER, PYRAMID_LAYERS,
-  addNoteToLayer, moveNoteToLayer, moveNoteWithinLayer, normalizeWeightsSummary,
+  addNoteToLayer, moveNoteToLayer, moveNoteWithinLayer, normalizeWeightsSummary, noteLabel,
   removeNoteFromLayer, setNoteIntensity,
 } from './fragranceUtils.js'
 
@@ -84,6 +85,14 @@ export default function FragnetPanel({ pyramid, onChange, validSpec }) {
   const [saveState, setSaveState] = useState({ pending: false, error: null, notice: '' })
   const [revisionView, setRevisionView] = useState({ open: false, designId: '', designName: '', loading: false, error: null, revisions: [], pendingId: '' })
 
+  const nextFocus = useRef(null)
+  // A moved note gets a new row and a removed one is gone, so the focus is put back where the work continues.
+  useEffect(() => {
+    if (!nextFocus.current) return
+    document.getElementById(nextFocus.current)?.focus()
+    nextFocus.current = null
+  }, [pyramid])
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setQuery(searchInput.trim())
@@ -145,7 +154,7 @@ export default function FragnetPanel({ pyramid, onChange, validSpec }) {
     return () => controller.abort()
   }, [user, designsReload])
 
-  const noteName = useMemo(() => (noteId => knownNames[noteId] || noteId), [knownNames])
+  const noteName = useMemo(() => (noteId => knownNames[noteId] || noteLabel(noteId)), [knownNames])
   const selectedDesign = designsState.designs.find(design => designId(design) === selectedDesignId) || null
 
   function announce(message) {
@@ -165,17 +174,20 @@ export default function FragnetPanel({ pyramid, onChange, validSpec }) {
   }
 
   function removeNote(layer, noteId) {
+    nextFocus.current = 'layer-' + layer + '-title'
     onChange(removeNoteFromLayer(pyramid, layer, noteId))
     announce('Removed ' + noteName(noteId) + ' from ' + LAYER_LABELS[layer] + ' notes.')
   }
 
   function moveWithin(layer, noteId, direction) {
     onChange(moveNoteWithinLayer(pyramid, layer, noteId, direction))
+    announce('Moved ' + noteName(noteId) + ' ' + direction + ' in ' + LAYER_LABELS[layer] + ' notes.')
   }
 
   function moveTo(layer, noteId, targetLayer) {
     const next = moveNoteToLayer(pyramid, layer, targetLayer, noteId)
     const moved = !next[layer].some(item => item.noteId === noteId) && next[targetLayer].some(item => item.noteId === noteId)
+    if (moved) nextFocus.current = 'layer-of-' + targetLayer + '-' + noteId
     onChange(next)
     if (moved) announce('Moved ' + noteName(noteId) + ' to ' + LAYER_LABELS[targetLayer] + ' notes.')
     else announce('Could not move ' + noteName(noteId) + ' to ' + LAYER_LABELS[targetLayer] + ' (duplicate or layer is full).')
@@ -366,238 +378,189 @@ export default function FragnetPanel({ pyramid, onChange, validSpec }) {
   const hasNext = meta.hasTotal ? page < totalPages : notes.length === LIMIT
   const totalNotes = pyramid.top.length + pyramid.heart.length + pyramid.base.length
 
-  return <div className="stack scent-module">
-    <Panel className="fragnet-builder">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">Fragnet · S1</p>
-          <h2>Note pyramid builder</h2>
+  const saving = saveState.pending
+
+  return <div className="stack">
+    <div className="fragnet-split">
+      <section aria-labelledby="fragnet-title" className="stack">
+        <div className="section-heading">
+          <h2 id="fragnet-title">Note pyramid builder</h2>
+          <label className="scent-check"><input type="checkbox" checked={normalizedView} onChange={event => setNormalizedView(event.target.checked)} />
+            Show normalized intensity proportions</label>
         </div>
-        <span className="count-pill">{totalNotes} {totalNotes === 1 ? 'note' : 'notes'} placed</span>
-      </div>
+        {normalizedView && <p>Intensity proportions are creative weights only, not chemical concentration or safe formulation.</p>}
 
-      <div className="columns fragnet-settings">
-        <Field label="Design name" id="fragnet-design-name">
-          <input id="fragnet-design-name" type="text" maxLength={120} value={designName}
-            onChange={event => setDesignName(event.target.value)} placeholder="Untitled Fragrance" />
-        </Field>
-        <Field label="Bottle style" id="fragnet-bottle-style">
-          <input id="fragnet-bottle-style" type="text" list="fragnet-bottle-styles" maxLength={120}
-            value={pyramid.bottleStyle} onChange={event => updateBottleStyle(event.target.value)}
-            onBlur={normalizeBottleStyle} />
-          <datalist id="fragnet-bottle-styles">
-            {BOTTLE_STYLES.map(style => <option key={style} value={style} />)}
-          </datalist>
-        </Field>
-      </div>
-
-      <label className="toggle-line">
-        <input type="checkbox" checked={normalizedView} onChange={event => setNormalizedView(event.target.checked)} />
-        <span>Show normalized intensity proportions</span>
-      </label>
-
-      {normalizedView && <div className="normalized-summary">
-        <p className="disclaimer">Intensity proportions are creative weights only, not chemical concentration or safe formulation.</p>
-        <div className="normalized-layers">
+        <div className="scent-strips">
           {PYRAMID_LAYERS.map(layer => {
-            const summary = normalizeWeightsSummary(pyramid[layer])
-            return <div key={layer} className="normalized-layer">
-              <h3>{LAYER_LABELS[layer]}</h3>
-              {summary.length === 0
-                ? <p className="small-note">No notes placed.</p>
-                : <ul className="normalized-list">
-                  {summary.map(item => <li key={item.noteId}>
-                    <span>{noteName(item.noteId)}</span>
-                    <span className="mono-note">weight {item.intensity} · {item.pct}</span>
-                  </li>)}
-                </ul>}
-            </div>
-          })}
-        </div>
-      </div>}
-
-      <p role="status" aria-live="polite" className="small-note status-line">{announcement}</p>
-
-      <div className="pyramid-dropzones">
-        {PYRAMID_LAYERS.map(layer => {
-          const items = pyramid[layer]
-          const isOver = dragOverLayer === layer
-          return <section key={layer} id={'layer-' + layer} aria-labelledby={'layer-' + layer + '-title'}
-            className={'pyramid-layer' + (isOver ? ' is-dragover' : '')}
-            onDragOver={event => {
-              event.preventDefault()
-              event.dataTransfer.dropEffect = 'copy'
-              if (dragOverLayer !== layer) setDragOverLayer(layer)
-            }}
-            onDragLeave={event => {
-              if (!event.currentTarget.contains(event.relatedTarget)) setDragOverLayer(null)
-            }}
-            onDrop={event => handleDrop(event, layer)}>
-            <div className="layer-heading">
-              <h3 id={'layer-' + layer + '-title'}>{LAYER_LABELS[layer]} notes</h3>
-              <span className="count-pill">{items.length}/{MAX_NOTES_PER_LAYER}</span>
-            </div>
-            <p className="small-note">Drop a dragged note here or use the + {LAYER_LABELS[layer]} button on any note below.</p>
-            {items.length === 0
-              ? <EmptyState>No {LAYER_LABELS[layer].toLowerCase()} notes yet.</EmptyState>
-              : <ol className="placed-notes">
-                {items.map((item, index) => {
-                  const displayName = noteName(item.noteId)
-                  const intensityId = 'intensity-' + layer + '-' + item.noteId
-                  return <li key={item.noteId} draggable
-                    onDragStart={event => handleDragStart(event, item.noteId, layer)}
-                    className="placed-note">
-                    <div className="placed-note-main">
-                      <div className="placed-note-title">
-                        <strong>{displayName}</strong>
-                        <span className="mono-note">{item.noteId}</span>
-                      </div>
-                      <div className="intensity-control">
-                        <label htmlFor={intensityId}>Intensity</label>
-                        <select id={intensityId} value={item.intensity}
+            const items = pyramid[layer]
+            const shares = normalizeWeightsSummary(items)
+            return <section key={layer} id={'layer-' + layer} aria-labelledby={'layer-' + layer + '-title'}
+              className={'scent-strip scent-strip-' + layer + (dragOverLayer === layer ? ' is-dragover' : '')}
+              onDragOver={event => {
+                event.preventDefault()
+                event.dataTransfer.dropEffect = 'copy'
+                if (dragOverLayer !== layer) setDragOverLayer(layer)
+              }}
+              onDragLeave={event => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setDragOverLayer(null)
+              }}
+              onDrop={event => handleDrop(event, layer)}>
+              <div className="section-heading">
+                <h3 id={'layer-' + layer + '-title'} tabIndex={-1}>{LAYER_LABELS[layer]} notes</h3>
+                <span className="muted">{items.length} of {MAX_NOTES_PER_LAYER}</span>
+              </div>
+              {items.length === 0
+                ? <p className="muted">No {LAYER_LABELS[layer].toLowerCase()} notes yet. Choose + {LAYER_LABELS[layer]} next to a note, or drag a note here.</p>
+                : <ol className="placed-notes">
+                  {items.map((item, index) => {
+                    const displayName = noteName(item.noteId)
+                    const intensityId = 'intensity-' + layer + '-' + item.noteId
+                    const layerId = 'layer-of-' + layer + '-' + item.noteId
+                    return <li key={item.noteId} draggable className="placed-note"
+                      onDragStart={event => handleDragStart(event, item.noteId, layer)}>
+                      <div className="section-heading"><strong>{displayName}</strong>
+                        {normalizedView && <span>{shares[index].pct}</span>}</div>
+                      <div className="placed-note-fields">
+                        <Field label="Intensity" id={intensityId}><select id={intensityId} value={item.intensity}
                           onChange={event => changeIntensity(layer, item.noteId, Number(event.target.value))}>
                           {[1, 2, 3, 4, 5].map(value =>
                             <option key={value} value={value}>{value} · {INTENSITY_LABELS[value - 1]}</option>)}
-                        </select>
+                        </select></Field>
+                        <Field label="Layer" id={layerId}><select id={layerId} value={layer}
+                          onChange={event => moveTo(layer, item.noteId, event.target.value)}>
+                          {PYRAMID_LAYERS.map(value => <option key={value} value={value}>{LAYER_LABELS[value]}</option>)}
+                        </select></Field>
                       </div>
-                    </div>
-                    <div className="placed-note-actions">
-                      <Button variant="quiet" className="small-button" disabled={index === 0}
-                        onClick={() => moveWithin(layer, item.noteId, 'up')}>Move Up</Button>
-                      <Button variant="quiet" className="small-button" disabled={index === items.length - 1}
-                        onClick={() => moveWithin(layer, item.noteId, 'down')}>Move Down</Button>
-                      {PYRAMID_LAYERS.map(targetLayer =>
-                        <Button key={targetLayer} variant="quiet" className="small-button"
-                          disabled={targetLayer === layer}
-                          onClick={() => moveTo(layer, item.noteId, targetLayer)}>
-                          To {LAYER_LABELS[targetLayer]}
-                        </Button>)}
-                      <Button variant="danger" className="small-button"
-                        onClick={() => removeNote(layer, item.noteId)}>Remove</Button>
-                    </div>
-                  </li>
-                })}
-              </ol>}
-          </section>
-        })}
-      </div>
-      {!validSpec.success && totalNotes > 0 && <p className="error" role="alert">{validSpec.error}</p>}
-    </Panel>
-
-    <div className="columns scent-two-column">
-      <Panel className="note-library">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">Archival notes</p>
-            <h2>Find notes</h2>
-          </div>
+                      <details>
+                        <summary>Order or remove<span className="sr-only"> {displayName}</span></summary>
+                        <div className="actions">
+                          <Button variant="text" aria-disabled={index === 0}
+                            onClick={() => index > 0 && moveWithin(layer, item.noteId, 'up')}>Move up</Button>
+                          <Button variant="text" aria-disabled={index === items.length - 1}
+                            onClick={() => index < items.length - 1 && moveWithin(layer, item.noteId, 'down')}>Move down</Button>
+                          <Button variant="danger" onClick={() => removeNote(layer, item.noteId)}>Remove</Button>
+                        </div>
+                      </details>
+                    </li>
+                  })}
+                </ol>}
+            </section>
+          })}
         </div>
-        <div className="filters-row">
-          <Field label="Search notes" id="note-search">
-            <input id="note-search" type="search" value={searchInput} placeholder="Search notes…"
-              onChange={event => setSearchInput(event.target.value)} />
-          </Field>
-          <Field label="Family" id="note-family">
-            <select id="note-family" value={family} onChange={event => { setFamily(event.target.value); setPage(1) }}>
-              <option value="">All families</option>
-              {families.map(item => <option key={item} value={item}>{item}</option>)}
-              {family && !families.includes(family) && <option value={family}>{family}</option>}
-            </select>
-          </Field>
-        </div>
+        <p role="status" aria-live="polite" className="scent-status">{announcement}</p>
+        {!validSpec.success && totalNotes > 0 && <p className="error" role="alert">{validSpec.error}</p>}
 
-        {loading && <LoadingState>Loading archival notes…</LoadingState>}
+        <div className="fragnet-save">
+          <Field label="Design name" id="fragnet-design-name">
+            <input id="fragnet-design-name" type="text" maxLength={120} value={designName}
+              onChange={event => setDesignName(event.target.value)} placeholder="Untitled Fragrance" />
+          </Field>
+          <Field label="Bottle style" id="fragnet-bottle-style">
+            <input id="fragnet-bottle-style" type="text" list="fragnet-bottle-styles" maxLength={120}
+              value={pyramid.bottleStyle} onChange={event => updateBottleStyle(event.target.value)}
+              onBlur={normalizeBottleStyle} />
+            <datalist id="fragnet-bottle-styles">
+              {BOTTLE_STYLES.map(style => <option key={style} value={style} />)}
+            </datalist>
+          </Field>
+          {user && <div className="actions">
+            <Button onClick={saveNewDesign} disabled={saving}>{saving ? 'Saving…' : 'Save New'}</Button>
+            <Button variant="quiet" onClick={updateSelectedDesign} disabled={saving || !selectedDesign}>{saving ? 'Working…' : 'Update Selected'}</Button>
+          </div>}
+        </div>
+        {!user && <p>Your draft is kept on this device. <Link to="/login" state={{ from: '/perfume' }}>Sign in</Link> to save it and keep its revisions.</p>}
+        {saveState.notice && <p role="status">{saveState.notice}</p>}
+        {saveState.error && <ErrorState error={saveState.error} />}
+      </section>
+
+      <section aria-labelledby="note-list-title" className="stack note-picker">
+        <h2 id="note-list-title">Find notes</h2>
+        <Field label="Search notes" id="note-search">
+          <input id="note-search" type="search" value={searchInput} placeholder="Search notes…"
+            onChange={event => setSearchInput(event.target.value)} />
+        </Field>
+        <Field label="Family" id="note-family">
+          <select id="note-family" value={family} onChange={event => { setFamily(event.target.value); setPage(1) }}>
+            <option value="">All families</option>
+            {families.map(item => <option key={item} value={item}>{item}</option>)}
+            {family && !families.includes(family) && <option value={family}>{family}</option>}
+          </select>
+        </Field>
+
+        {loading && !notes.length && <LoadingState>Loading archival notes…</LoadingState>}
         {error && <ErrorState error={error} onRetry={() => setReloadKey(value => value + 1)} />}
         {!loading && !error && notes.length === 0 && <EmptyState>No notes match these filters. Try another search or family.</EmptyState>}
-        {!error && notes.length > 0 && <ul className="note-grid">
+        {!error && notes.length > 0 && <ul className="note-list" aria-busy={loading}>
           {notes.map(note => <li key={note.id} className="note-card" draggable
             onDragStart={event => handleDragStart(event, note.id)}>
-            <div className="note-card-head">
+            <div className="note-name">
               <h3>{note.name}</h3>
-              <span className="family-badge">{note.family}</span>
+              <p className="muted"><span className="family-badge">{note.family}</span> · <span className="mono-note machine">{note.id}</span></p>
             </div>
-            <span className="mono-note">{note.id}</span>
-            {note.description && <p className="note-description">{note.description}</p>}
-            {note.source && <SourceBadge source={note.source} />}
-            <div className="note-card-actions">
-              <Button variant="quiet" className="small-button" onClick={() => addNote(note.id, 'top')}>+ Top</Button>
-              <Button variant="quiet" className="small-button" onClick={() => addNote(note.id, 'heart')}>+ Heart</Button>
-              <Button variant="quiet" className="small-button" onClick={() => addNote(note.id, 'base')}>+ Base</Button>
+            <div className="note-add">
+              {PYRAMID_LAYERS.map(layer => <Button key={layer} variant="text" aria-label={'+ ' + LAYER_LABELS[layer]}
+                aria-describedby={'note-name-' + note.id} onClick={() => addNote(note.id, layer)}>+ {LAYER_LABELS[layer]}</Button>)}
+              <span id={'note-name-' + note.id} hidden>{note.name}</span>
             </div>
+            {(note.description || note.source) && <details><summary>Source<span className="sr-only"> of {note.name}</span></summary>
+              {note.description && <p>{note.description}</p>}
+              {note.source && <SourceBadge source={note.source} />}</details>}
           </li>)}
         </ul>}
-        <div className="pagination">
-          <Button variant="quiet" className="small-button" disabled={page <= 1 || loading}
+        <div className="section-heading">
+          <Button variant="text" disabled={page <= 1 || loading}
             onClick={() => setPage(value => Math.max(1, value - 1))}>Previous</Button>
-          <span className="small-note" aria-live="polite">Page {page}{meta.hasTotal ? ' of ' + totalPages : ''} · {meta.total} notes</span>
-          <Button variant="quiet" className="small-button" disabled={!hasNext || loading}
+          <span className="muted" aria-live="polite">Page {page}{meta.hasTotal ? ' of ' + totalPages : ''} · {meta.total} notes</span>
+          <Button variant="text" disabled={!hasNext || loading}
             onClick={() => setPage(value => value + 1)}>Next</Button>
         </div>
-      </Panel>
-
-      <Panel className="saved-designs">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">Private archive</p>
-            <h2>Saved Fragrance Designs</h2>
-          </div>
-        </div>
-        {!user
-          ? <EmptyState>Sign in to save fragrance designs and keep revisions. Your local workspace draft is kept on this device.</EmptyState>
-          : <div className="stack">
-            <div className="actions">
-              <Button onClick={saveNewDesign} disabled={saveState.pending}>{saveState.pending ? 'Saving…' : 'Save New'}</Button>
-              <Button variant="quiet" onClick={updateSelectedDesign}
-                disabled={saveState.pending || !selectedDesign}>{saveState.pending ? 'Working…' : 'Update Selected'}</Button>
-            </div>
-            {saveState.notice && <p role="status" className="small-note status-line">{saveState.notice}</p>}
-            {saveState.error && <ErrorState error={saveState.error} />}
-            {designsState.unavailable && <div className="state notice-state" role="status">
-              <p>Saved Fragrance Designs are not available on this server build yet (503 FEATURE_UNAVAILABLE). You can keep composing locally; your workspace draft is preserved across tabs and reloads.</p>
-            </div>}
-            {designsState.error && <ErrorState error={designsState.error} onRetry={() => setDesignsReload(value => value + 1)} />}
-            {designsState.loading && <LoadingState>Loading saved designs…</LoadingState>}
-            {!designsState.loading && !designsState.unavailable && !designsState.error && designsState.designs.length === 0 &&
-              <EmptyState>No saved fragrance designs yet. Save the current pyramid to begin a revision history.</EmptyState>}
-            {designsState.designs.length > 0 && <ul className="design-list">
-              {designsState.designs.map(design => {
-                const id = designId(design)
-                const active = id === selectedDesignId
-                return <li key={id} className={'design-item' + (active ? ' is-selected' : '')}>
-                  <div>
-                    <strong>{design.name || 'Untitled Fragrance'}</strong>
-                    <p className="small-note">Version {design.version ?? '—'} · {design.spec?.top?.length ?? 0}/{(design.spec?.heart?.length ?? 0)}/{(design.spec?.base?.length ?? 0)} notes</p>
-                    {design.updatedAt && <p className="mono-note">Updated {String(design.updatedAt).slice(0, 10)}</p>}
-                  </div>
-                  <div className="design-item-actions">
-                    <Button variant="quiet" className="small-button" onClick={() => loadDesign(design)}>Load into Fragnet</Button>
-                    <Button variant="quiet" className="small-button" onClick={() => openRevisions(design)}>View Revisions</Button>
-                    {active && <span className="selected-badge">Selected</span>}
-                  </div>
-                </li>
-              })}
-            </ul>}
-          </div>}
-      </Panel>
+      </section>
     </div>
 
+    {user && <section className="section-rule stack" aria-labelledby="saved-fragrances-title">
+      <h2 id="saved-fragrances-title">Saved Fragrance Designs</h2>
+      {designsState.unavailable && <div className="state" role="status">
+        <p>Saved Fragrance Designs are not available on this server build yet (503 FEATURE_UNAVAILABLE). You can keep composing locally; your workspace draft is preserved across tabs and reloads.</p>
+      </div>}
+      {designsState.error && <ErrorState error={designsState.error} onRetry={() => setDesignsReload(value => value + 1)} />}
+      {designsState.loading && <LoadingState>Loading saved designs…</LoadingState>}
+      {!designsState.loading && !designsState.unavailable && !designsState.error && designsState.designs.length === 0 &&
+        <EmptyState>No saved fragrance designs yet. Save the current pyramid to begin a revision history.</EmptyState>}
+      {designsState.designs.length > 0 && <ul className="scent-rows">
+        {designsState.designs.map(design => {
+          const id = designId(design)
+          const active = id === selectedDesignId
+          return <li key={id} aria-current={active || undefined}>
+            <div>
+              <h3>{design.name || 'Untitled Fragrance'}</h3>
+              <p className="muted">{active && 'Selected · '}Version {design.version ?? 'unknown'} · {PYRAMID_LAYERS.map(layer =>
+                (design.spec?.[layer]?.length ?? 0) + ' ' + layer).join(', ')}{design.updatedAt && ' · updated ' + String(design.updatedAt).slice(0, 10)}</p>
+            </div>
+            <div className="actions">
+              <Button variant="text" onClick={() => loadDesign(design)}>Load into Fragnet</Button>
+              <Button variant="text" onClick={() => openRevisions(design)}>View Revisions</Button>
+            </div>
+          </li>
+        })}
+      </ul>}
+    </section>}
+
     <Dialog open={revisionView.open} onClose={() => setRevisionView(previous => ({ ...previous, open: false }))}
-      title={'Revisions · ' + (revisionView.designName || 'Fragrance')} className="revision-dialog">
+      title={'Revisions · ' + (revisionView.designName || 'Fragrance')}>
       {revisionView.loading && <LoadingState>Loading revisions…</LoadingState>}
       {revisionView.error && <ErrorState error={revisionView.error} />}
       {!revisionView.loading && !revisionView.error && revisionView.revisions.length === 0 &&
         <EmptyState>No revisions recorded for this design.</EmptyState>}
-      {revisionView.revisions.length > 0 && <ul className="revision-list">
+      {revisionView.revisions.length > 0 && <ul className="scent-rows">
         {revisionView.revisions.map(revision => {
           const rid = String(revision.id ?? revision._id ?? '')
-          return <li key={rid} className="revision-item">
+          return <li key={rid}>
             <div>
-              <strong>Version {revision.version ?? '—'}</strong>
-              <p className="small-note">{revision.snapshot?.name || revisionView.designName}</p>
-              {revision.createdAt && <p className="mono-note">{String(revision.createdAt).replace('T', ' ').slice(0, 16)}</p>}
+              <h3>Version {revision.version ?? 'unknown'}</h3>
+              <p className="muted">{revision.snapshot?.name || revisionView.designName}
+                {revision.createdAt && ' · ' + String(revision.createdAt).replace('T', ' ').slice(0, 16)}</p>
             </div>
-            <Button variant="quiet" className="small-button" disabled={revisionView.pendingId === rid}
-              onClick={() => restoreRevision(revision)}>
+            <Button variant="quiet" disabled={revisionView.pendingId === rid} onClick={() => restoreRevision(revision)}>
               {revisionView.pendingId === rid ? 'Restoring…' : 'Restore Revision'}
             </Button>
           </li>

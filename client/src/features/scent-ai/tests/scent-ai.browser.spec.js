@@ -240,6 +240,18 @@ test('mobile viewport 375x812 has no horizontal overflow or unreachable controls
   await expect(page.locator('#layer-top .placed-note')).toHaveCount(1)
   await expectNoHorizontalOverflow(page)
 
+  // One layer choice moves the note, and the focus goes with it.
+  await page.locator('#layer-top .placed-note').getByLabel('Layer').selectOption('heart')
+  await expect(page.locator('#layer-top .placed-note')).toHaveCount(0)
+  await expect(page.locator('#layer-heart .placed-note').getByLabel('Layer')).toBeFocused()
+  // The menu holds the order and the removal; removing keeps the focus in the layer.
+  await page.locator('#layer-heart .placed-note summary').click()
+  await page.locator('#layer-heart').getByRole('button', { name: 'Remove' }).click()
+  await expect(page.locator('#layer-heart .placed-note')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Heart notes' })).toBeFocused()
+  await addTop.click()
+  await expect(page.locator('#layer-top .placed-note')).toHaveCount(1)
+
   await page.getByRole('tab', { name: /Fragrance Twin/ }).click()
   await expect(page.getByRole('button', { name: 'Find Fragrance Twins' })).toBeVisible()
   await expectNoHorizontalOverflow(page)

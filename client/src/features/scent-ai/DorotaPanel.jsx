@@ -257,16 +257,13 @@ export default function DorotaPanel({ open, onClose }) {
   return <aside ref={panelRef} id="dorota-panel" className="dorota-drawer" role="dialog"
       aria-modal="false" aria-label="DOROTA Assistant" tabIndex={-1}>
       <header className="dorota-header">
-        <div>
-          <p className="eyebrow">Global assistant</p>
-          <h2>DOROTA</h2>
-        </div>
-        <Button variant="quiet" className="small-button" onClick={() => onClose()}>Close</Button>
+        <h2>DOROTA</h2>
+        <Button variant="text" onClick={() => onClose()}>Close</Button>
       </header>
 
       <div className="dorota-context">
-        <p className="small-note">Current route: <span className="mono-note">{location.pathname}</span></p>
-        <p className="small-note">Active draft: {draftLabel}</p>
+        <p>Current route: <span className="machine">{location.pathname}</span></p>
+        <p>Active draft: {draftLabel}</p>
       </div>
 
       {!user
@@ -276,10 +273,10 @@ export default function DorotaPanel({ open, onClose }) {
         </div>
         : <>
           <div ref={messagesWrapRef} className="dorota-messages-wrap">
-            {messages.length === 0 && <p className="small-note dorota-empty">Ask DOROTA about perfumery notes, catalog fragrances, or rooms in the maison.</p>}
+            {messages.length === 0 && <p className="muted">Ask DOROTA about perfumery notes, catalog fragrances, or rooms in the maison.</p>}
             <ol className="dorota-messages" aria-live="polite">
               {messages.map(message => <li key={message.id} className={'dorota-message dorota-' + message.sender}>
-                <span className="mini-label">{message.sender === 'user' ? 'You' : 'DOROTA'}</span>
+                <span className="dorota-sender">{message.sender === 'user' ? 'You' : 'DOROTA'}</span>
                 <p>{message.text}</p>
                 {message.references.length > 0 && <ul className="dorota-refs" aria-label="Verified references">
                   {message.references.map(reference => <li key={reference.path + reference.label}>
@@ -288,27 +285,27 @@ export default function DorotaPanel({ open, onClose }) {
                 </ul>}
               </li>)}
             </ol>
-            {loading && <p role="status" className="small-note dorota-typing">DOROTA is composing a response…</p>}
+            {loading && <p role="status">DOROTA is composing a response…</p>}
           </div>
 
           {errorState && <div className="dorota-error" role="alert">
             <p><strong>{errorState.code}</strong>{errorState.status ? ' (HTTP ' + errorState.status + ')' : ''}: {errorState.message}</p>
             <div className="dorota-room-links">
-              <span className="mini-label">Go directly to a room</span>
+              <span>Go directly to a room</span>
               <ul>
                 <li><Link to="/perfume" onClick={leave}>Perfume studio</Link></li>
                 <li><Link to="/library" onClick={leave}>Library</Link></li>
                 <li><Link to="/discovery" onClick={leave}>Discovery</Link></li>
               </ul>
             </div>
-            {errorState.query && <Button variant="quiet" className="small-button" disabled={loading}
+            {errorState.query && <Button variant="quiet" disabled={loading}
               onClick={() => retryDeterministic(errorState.query)}>Run in Non-LLM Deterministic Mode</Button>}
           </div>}
 
           {pendingProposal && <section className="dorota-proposal" aria-label="Pending DOROTA action">
             <h3>Pending action</h3>
             <p>{proposalSummary(pendingProposal)}</p>
-            {proposalState.notice && <p role="status" className="small-note status-line">{proposalState.notice}</p>}
+            {proposalState.notice && <p role="status">{proposalState.notice}</p>}
             {proposalState.error && <ErrorState error={proposalState.error} />}
             <div className="actions">
               <Button onClick={() => resolveProposal('/dorota/approve')} disabled={proposalState.pending}>
@@ -338,11 +335,11 @@ export default function DorotaPanel({ open, onClose }) {
                   }
                 }} />
             </Field>
-            {notice && <p role="status" className="small-note status-line">{notice}</p>}
-            <div className="actions dorota-composer-actions">
+            {notice && <p role="status">{notice}</p>}
+            <div className="actions">
               <Button type="submit" disabled={loading || !input.trim()}>{loading ? 'Sending…' : 'Send'}</Button>
-              <Button variant="quiet" onClick={cancelRequest} disabled={!loading}>Cancel</Button>
-              <Button variant="quiet" onClick={clearConversation}>Clear</Button>
+              <Button variant="text" onClick={cancelRequest} disabled={!loading}>Cancel</Button>
+              <Button variant="text" onClick={clearConversation}>Clear</Button>
             </div>
           </form>
         </>}
