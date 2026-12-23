@@ -2,6 +2,8 @@ import { describe, expect, test } from 'vitest'
 import {
   calibratePixelsPerMm, checkPerspective, defectPoints, GRADES, normalizeProfile, scoreInspection, segmentCoverage,
 } from '../services/scoring.js'
+import { validateGeometry } from '../services/inspections.js'
+import { inside } from '../services/scoring.js'
 import { IGNOU_PROFILE } from './profile.fixture.js'
 
 const profile = normalizeProfile(IGNOU_PROFILE)
@@ -105,4 +107,20 @@ describe('scoreInspection', () => {
     expect(() => score(base([], { candidates: [{ id: 'c1' }] }))).toThrow(/every candidate/)
     expect(() => score(base([{ ...defect('a', 1, 1), boxPx: { x: 0, y: 0, w: 5, h: 5 } }]))).toThrow(/outside/)
   })
+})
+
+test('a defect clipped by the region edge stays inside it after preview pixels are scaled back', () => {
+  // A 3000 x 2000 photo is analysed at 1024 x 683, so the vertical scale has no exact binary value.
+  const scale = 2000 / 683
+  const roi = { x: 0, y: 34 * scale, w: 900, h: 615 * scale }
+  for (let height = 1; height <= 600; height += 1) {
+    const boxPx = { x: 10, y: (34 + 615 - height) * scale, w: 20, h: height * scale }
+    expect(inside(boxPx, roi)).toBe(true)
+  }
+  const boxPx = { x: 10, y: (34 + 615 - 5) * scale, w: 20, h: 5 * scale }
+  const input = { imageSize: { w: 3000, h: 2000 }, roi, reference: roi, confirmed: [{ id: 'c', boxPx, type: 'hole', status: 'approved' }],
+    candidates: [{ id: 'c', boxPx }] }
+  expect(validateGeometry(input)).toBe(input)
+  expect(inside({ ...boxPx, h: boxPx.h + 0.01 }, roi)).toBe(false)
+  expect(inside({ ...boxPx, x: -0.01 }, roi)).toBe(false)
 })

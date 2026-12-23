@@ -49,9 +49,13 @@ export function checkPerspective(primaryScale, secondaryScale, tolerance = SEGME
   return (primaryScale + secondaryScale) / 2
 }
 
+// Boxes and regions are scaled from preview pixels separately, so equal edges can differ by a rounding step.
+const EDGE_TOLERANCE_PX = 1e-6
+
 export function inside(box, bounds) {
   return Boolean(box) && Number.isFinite(box.x) && Number.isFinite(box.y) && positive(box.w) && positive(box.h) &&
-    box.x >= bounds.x && box.y >= bounds.y && box.x + box.w <= bounds.x + bounds.w && box.y + box.h <= bounds.y + bounds.h
+    box.x >= bounds.x && box.y >= bounds.y &&
+    box.x + box.w <= bounds.x + bounds.w + EDGE_TOLERANCE_PX && box.y + box.h <= bounds.y + bounds.h + EDGE_TOLERANCE_PX
 }
 
 export function validateBox(box, bounds) {
