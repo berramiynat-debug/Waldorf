@@ -136,7 +136,12 @@ export async function getForecast(args = {}, ctx = {}, options = {}) {
   if (!parsed.city && !hasCoordinates) throw new ApiError(422, 'WEATHER_LOCATION', 'Choose a city or coordinates.')
   const date = parsed.date && isIsoDate(parsed.date) ? parsed.date : localDate(now, 'UTC')
   const location = hasCoordinates ? { coordinates: { latitude: parsed.latitude, longitude: parsed.longitude } } : { city: parsed.city }
-  const range = await readForecastRange({ location, startDate: date, endDate: date }, ctx, { ...options, now })
+  const read = day => readForecastRange({ location, startDate: day, endDate: day }, ctx, { ...options, now })
+  const range = await read(date).catch(error => {
+    // Without a requested date, a place ahead of UTC may already be on the next calendar day.
+    if (parsed.date || error.code !== 'DATE_OUT_OF_RANGE') throw error
+    return read(addDays(date, 1))
+  })
   if (range.kind !== 'forecast') {
     return { kind: range.kind, locations: range.locations ?? [], reason: range.reason ?? null, horizon: range.horizon }
   }

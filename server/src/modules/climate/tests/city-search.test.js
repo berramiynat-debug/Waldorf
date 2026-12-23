@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest'
 import { ApiError } from '../../../utils/http.js'
 import { configureClimatePorts } from '../ports.js'
-import { readForecastRange } from '../services/forecast.js'
+import { getForecast, readForecastRange } from '../services/forecast.js'
 import { syntheticWeather } from './fixtures.js'
 
 afterEach(() => configureClimatePorts(null))
@@ -25,3 +25,15 @@ for (const [name, now, browserDay, nextDay, cityToday, timezone] of [
     expect(twoDays.forecast.location).toMatchObject({ timezone })
   })
 }
+
+test('an undated DOROTA question just after midnight in Izmir gets the local day, an explicit past date does not', async () => {
+  configureClimatePorts({ getWeather: async ({ date, endDate }) => {
+    if (date < '2026-12-17') throw new ApiError(422, 'DATE_OUT_OF_RANGE', 'Outside the forecast range.')
+    return syntheticWeather({ startDate: date, days: 1 + (Date.parse(endDate) - Date.parse(date)) / 86_400_000 })
+  } })
+  const options = { now: new Date('2026-12-16T21:30:00Z'), env: {} }
+  const result = await getForecast({ city: 'Izmir' }, { userId: 'fixture' }, options)
+  expect(result.daily.map(day => day.date)).toEqual(['2026-12-17'])
+  await expect(getForecast({ city: 'Izmir', date: '2026-12-16' }, { userId: 'fixture' }, options))
+    .rejects.toMatchObject({ code: 'DATE_OUT_OF_RANGE' })
+})
