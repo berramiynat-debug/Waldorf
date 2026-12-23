@@ -266,6 +266,16 @@ describe('DOROTA AI tool loop', () => {
     expect(designs).toMatchObject({ status: 'ok', data: [], dataOnly: true })
   })
 
+  test('listOwnedDesigns leaves out deleted designs', async () => {
+    const row = { ownerId: new mongoose.Types.ObjectId(ownerA), kind: 'fabric', version: 1, updatedAt: new Date() }
+    await mongoose.connection.db.collection('designs').insertMany([
+      { ...row, name: 'Kept cloth', deletedAt: null }, { ...row, name: 'Deleted cloth', deletedAt: new Date() },
+    ])
+    const registry = createToolRegistry({ disableDynamicImports: true })
+    const designs = await registry.executeToolCall('listOwnedDesigns', {}, ctx())
+    expect(designs.data.map(design => design.name)).toEqual(['Kept cloth'])
+  })
+
   test('prompt injection in user text and catalog data cannot invoke unauthorized tools or alter the system prompt', async () => {
     const aiRunner = vi.fn(async request => {
       if (aiRunner.mock.calls.length === 1) {

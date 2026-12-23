@@ -463,7 +463,7 @@ async function listOwnedDesignsFromDb(args, ctx, ports, disableDynamicImports = 
   if (injected) return runInjectedPort(injected, args, ctx)
   const collection = dbCollection('designs')
   if (!collection) return []
-  const filter = { ownerId: { $in: ownerIdVariants(ownerId) } }
+  const filter = { ownerId: { $in: ownerIdVariants(ownerId) }, deletedAt: null }
   if (args.kind) filter.kind = args.kind
   const docs = await collection.find(filter, {
     projection: { _id: 1, kind: 1, name: 1, version: 1, updatedAt: 1 },
