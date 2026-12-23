@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from 'react'
 import { Button, Dialog, ErrorState, Field } from '../../../ui/index.jsx'
 import { climateApi, isPending } from '../api.js'
-import { todayIn } from '../format.js'
+import { citySearchDates } from '../format.js'
 
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 const zones = () => {
@@ -45,7 +45,7 @@ export function LocationPicker({ value, onChange }) {
     setError(null)
     setCandidates([])
     try {
-      const result = await climateApi.forecast({ city: city.trim(), startDate: todayIn() })
+      const result = await climateApi.forecast({ city: city.trim(), ...citySearchDates() })
       if (result.kind === 'disambiguation') {
         if (!result.locations.length) setError('No matching locations were found.')
         setCandidates(result.locations)

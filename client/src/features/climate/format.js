@@ -59,6 +59,12 @@ export function addDays(date, count) {
   return Number.isNaN(time) ? date : new Date(time + count * 86_400_000).toISOString().slice(0, 10)
 }
 
+/** Dates for a city search. The city may already be on the next calendar day, or this browser may lag behind UTC. */
+export function citySearchDates() {
+  const startDate = todayIn()
+  return { startDate, endDate: addDays(startDate, 1) }
+}
+
 /** Builds chart geometry with explicit gaps where values are null. */
 export function linePath(values, { width, height, min, max }) {
   if (!values.length || !(max > min)) return ''
