@@ -46,7 +46,7 @@ export async function loadCatalogProducts({ market, category, maxPages = CATALOG
   const products = []
   let total = 0
   for (let page = 1; page <= maxPages; page++) {
-    const query = { market, page, limit: pageSize }
+    const query = { market, scope: 'fashion', page, limit: pageSize }
     if (category) query.category = category
     const { data, meta } = await readProducts(query, ctx)
     total = meta?.total ?? data.length
