@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../../services/apiClient.js'
 import { useAuth } from '../../app/AuthProvider.jsx'
+import { returnPath } from '../../app/returnPath.js'
 import { Button, ErrorState, Field, Panel, PageShell, RoomHeader } from '../../ui/index.jsx'
 
 export default function AuthPage() {
@@ -18,8 +19,7 @@ export default function AuthPage() {
     try {
       const session = await api('/auth/' + (registering ? 'register' : 'login'), { method: 'POST', body: values, token: null })
       accept(session)
-      const from = location.state?.from
-      navigate(typeof from === 'string' && /^\/(wardrobe|runway)(\?|$)/.test(from) ? from : '/wardrobe', { replace: true })
+      navigate(returnPath(location.state?.from), { replace: true })
     } catch (error) {
       setStatus({ pending: false, error })
     }
