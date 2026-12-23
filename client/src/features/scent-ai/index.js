@@ -1,3 +1,1 @@
-export function DorotaPanel() {
-  return null
-}
+export { default as DorotaPanel } from './DorotaPanel.jsx'
