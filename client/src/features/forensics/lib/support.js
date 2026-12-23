@@ -28,6 +28,11 @@ export function restoreDetectorSettings(detector) {
     threshold: detector.threshold, minArea: detector.minArea }
 }
 
+/** Number of the next manual, merged or split box. Stored boxes keep their IDs, so a reopened inspection counts on. */
+export function nextManualNumber(candidates) {
+  return 1 + Math.max(0, ...candidates.map(({ id }) => Number(/^manual-(\d+)/.exec(id)?.[1] ?? 0)))
+}
+
 /**
  * Reads "x,y x,y …" (spaces, semicolons or new lines between points) and moves the outline to 0, 0.
  * The piece size is the outline's bounding box.

@@ -11,7 +11,7 @@ import { useScan } from './useScan.js'
 import { calibratePixelsPerMm, checkPerspective, DEFAULT_PROFILE_ID, DEFECT_TYPES, reviewComplete, segmentCoverage } from './lib/geometry.js'
 import { downloadQualityReport } from './lib/report.js'
 import { matchesSource, readSource, rememberSource, sameInspectionVersion } from './lib/evidence.js'
-import { detectorSettings, restoreDetectorSettings, STORES_DETECTOR } from './lib/support.js'
+import { detectorSettings, nextManualNumber, restoreDetectorSettings, STORES_DETECTOR } from './lib/support.js'
 import { MAX_FLATTEN_RADIUS } from './lib/detect.js'
 import './forensics.css'
 
@@ -123,7 +123,7 @@ export default function Loomtrace() {
   const [candidates, setCandidates] = useState([])
   const [decisions, setDecisions] = useState({})
   const [selected, setSelected] = useState(new Set())
-  const [counter, setCounter] = useState(1)
+  const counter = nextManualNumber(candidates)
   const [segment, setSegment] = useState({ rollId: '', startMm: '0', widthMm: '', lengthMm: '' })
   const [operator, setOperator] = useState('')
   const [saved, setSaved] = useState(null)
@@ -247,7 +247,6 @@ export default function Loomtrace() {
       return
     }
     const boxId = 'manual-' + counter
-    setCounter(value => value + 1)
     setCandidates(value => [...value, { id: boxId, boxPx: rect, areaPx: Math.max(1, Math.round(rect.w * rect.h)), typeHint: 'other', deviation: 0 }])
     setDecisions(value => ({ ...value, [boxId]: { type: 'other', status: 'pending' } }))
     setStatus('Manual box ' + boxId + ' added. Choose its type and decision.')
@@ -310,7 +309,6 @@ export default function Loomtrace() {
 
   function replace(previous, next, type) {
     const removed = new Set(previous.map(box => box.id))
-    setCounter(value => value + 1)
     setCandidates(value => [...value.filter(item => !removed.has(item.id)), ...next])
     setDecisions(value => ({ ...Object.fromEntries(Object.entries(value).filter(([key]) => !removed.has(key))),
       ...Object.fromEntries(next.map(item => [item.id, { type, status: 'pending' }])) }))

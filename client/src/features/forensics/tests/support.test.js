@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { InspectionInput } from '@waldorf/contracts'
 import { planCut, pieceShape } from '../lib/geometry.js'
 import { cutPlanSvg } from '../lib/report.js'
-import { detectorSettings, parseOutline, restoreDetectorSettings, STORES_DETECTOR } from '../lib/support.js'
+import { detectorSettings, nextManualNumber, parseOutline, restoreDetectorSettings, STORES_DETECTOR } from '../lib/support.js'
 
 test('outline text is read, moved to 0, 0 and measured', () => {
   expect(parseOutline(' 10,20 310,20; 10,420\n')).toEqual({ polygonMm: [[0, 0], [300, 0], [0, 400]], wMm: 300, hMm: 400 })
@@ -50,4 +50,11 @@ test('the SVG export draws outlines and escapes names', () => {
   expect(svg).toContain('<polygon points="0,0 300,0 0,400" fill=')
   expect(svg).toMatch(/<rect x="\d+" y="\d+" width="100" height="50" fill="#BDA16E"/)
   expect(svg).not.toContain('<kol>')
+})
+
+test('a manual box in a reopened inspection never reuses a stored ID', () => {
+  const ids = list => list.map(id => ({ id }))
+  expect(nextManualNumber([])).toBe(1)
+  expect(nextManualNumber(ids(['c1', 'manual-1']))).toBe(2)
+  expect(nextManualNumber(ids(['manual-2-merged', 'manual-10-split-1', 'manual-3', 'manual-x']))).toBe(11)
 })
