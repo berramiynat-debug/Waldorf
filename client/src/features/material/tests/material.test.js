@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { FabricSpec } from '@waldorf/contracts'
 import { draftSpec, historyReducer, isWorkspaceReplay, newDraft, parseLocalDraft, startDraftHistory } from '../draft.js'
+import { massBars } from '../massBars.js'
 import { cases } from './material-unit.mjs'
 
 for (const [name, run] of cases) test(name, run)
@@ -10,6 +11,15 @@ const withPattern = (spec, kind) => ({ ...spec, pattern: { ...spec.pattern, kind
 const source = { provider: 'Fixture', externalId: 'fixture-1', url: 'https://example.test/product/1',
   fetchedAt: '2026-12-12T12:00:00Z', mode: 'snapshot', license: 'Fixture', rights: 'allowed' }
 const origin = { productId: '000000000000000000000001', dataVersion: 'fixture-1', composition: initialSpec.composition, source }
+
+test('the mass chart scales known values and keeps unknown mass out of the bars', () => {
+  const profile = target => ({ propertyMetrics: [{ key: 'target-gsm', value: target }], comparedSamples: [
+    { id: 'a', name: 'Sample A', measuredGsm: 400 }, { id: 'b', name: 'Sample B', measuredGsm: null }] })
+  expect(massBars(profile(100), profile(null)).map(row => [row.key, row.value, row.share])).toEqual([
+    ['target', 100, 0.25], ['pinned', null, null], ['a', 400, 1], ['b', null, null]])
+  const empty = { propertyMetrics: [{ key: 'target-gsm', value: null }], comparedSamples: [] }
+  expect(massBars(empty)).toEqual([{ key: 'target', label: 'Your target', kind: 'target', value: null, share: null }])
+})
 
 test('a fresh workspace transfer wins over an older local draft without discarding undo', () => {
   for (const catalogOrigin of [undefined, origin]) {

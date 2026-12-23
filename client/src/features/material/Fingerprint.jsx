@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { EmptyState, ErrorState, LoadingState, SourceBadge } from '../../ui/index.jsx'
 import { api } from '../../services/apiClient.js'
+import { massBars } from './massBars.js'
 import { canonicalPattern, RENDERER_VERSION } from './pattern.js'
 
 const names = {
@@ -74,6 +75,24 @@ function SampleTable({ rows, count }) {
   </div>
 }
 
+function MassChart({ profile, pinned }) {
+  const rows = massBars(profile, pinned)
+  const missing = profile.propertyMetrics.filter(metric => metric.status === 'unavailable' && !metric.key.endsWith('-gsm'))
+  return <figure className="material-chart">
+    <figcaption><h3>Mass per area (g/m²)</h3>
+      <p>Your target is your own entry. Sample values were reported by their sources. Bars start at zero.</p></figcaption>
+    <ul className="material-bars">
+      {rows.map(row => <li key={row.key} className={'is-' + row.kind}>
+        <span className="material-bar-name">{row.label}</span>
+        <span className="material-bar-track" aria-hidden="true">
+          {row.value !== null && <span className="material-bar" style={{ width: row.share * 100 + '%' }} />}</span>
+        <span className="material-bar-value">{row.value === null ? 'Unavailable' : row.value + ' g/m²'}</span>
+      </li>)}
+    </ul>
+    {!!missing.length && <p>Not charted because no permitted measurement exists: {missing.map(metric => names[metric.key]).join(', ')}.</p>}
+  </figure>
+}
+
 export default function Fingerprint({ spec, referenceSpec, pinned }) {
   const current = useProfile(spec)
   const baseline = useProfile(referenceSpec)
@@ -91,6 +110,7 @@ export default function Fingerprint({ spec, referenceSpec, pinned }) {
     {baseline.ready && !baseline.result && <LoadingState>Reading the pinned baseline…</LoadingState>}
     {baseline.result?.error && <ErrorState error={baseline.result.error} onRetry={baseline.retry} />}
     {profile && <>
+      <MassChart profile={profile} pinned={other} />
       <div className="table-scroll"><table>
         <thead><tr><th scope="col">Metric</th><th scope="col">Current draft</th>{other && <th scope="col">Pinned draft</th>}
           <th scope="col">Method</th></tr></thead>

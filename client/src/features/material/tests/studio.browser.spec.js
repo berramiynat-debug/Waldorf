@@ -55,6 +55,12 @@ test('sign-in, permitted fibers, 60/40 blend, evidence, render, revision and rec
   await page.getByRole('tab', { name: 'Material Fingerprint' }).click()
   await expect(page.getByRole('columnheader', { name: 'Pinned draft' })).toBeVisible()
   await expect(page.getByRole('row', { name: /Target mass per area/ })).toContainText('185 g/m²')
+  const bars = page.getByRole('figure').filter({ hasText: 'Mass per area (g/m²)' }).getByRole('listitem')
+  await expect(bars.filter({ hasText: 'Your target' })).toContainText('185 g/m²')
+  await expect(bars.filter({ hasText: 'Your target' }).locator('.material-bar')).toHaveCount(1)
+  // The pinned draft had no target, so it is named as unavailable and gets no bar.
+  await expect(bars.filter({ hasText: 'Pinned target' })).toContainText('Unavailable')
+  await expect(bars.filter({ hasText: 'Pinned target' }).locator('.material-bar')).toHaveCount(0)
   await page.getByRole('tab', { name: 'Metamorphosis' }).click()
   await expect(page.getByRole('img', { name: 'Pinned baseline swatch' })).toBeVisible()
   await page.getByRole('tab', { name: 'Garment Preview' }).click()
