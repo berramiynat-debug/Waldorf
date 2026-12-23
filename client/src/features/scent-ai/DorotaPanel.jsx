@@ -69,11 +69,11 @@ function proposalSummary(proposal) {
   return 'A proposed action is waiting for your confirmation.'
 }
 
-export default function DorotaPanel() {
+/** Shell owns the open state, so the conversation survives closing the panel and changing rooms. */
+export default function DorotaPanel({ open, onClose }) {
   const location = useLocation()
   const { user } = useAuth()
   const { fragranceDraft, fabricDraft } = useWorkspace()
-  const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
   const [mode, setMode] = useState('ai')
@@ -82,7 +82,6 @@ export default function DorotaPanel() {
   const [errorState, setErrorState] = useState(null)
   const [pendingProposal, setPendingProposal] = useState(null)
   const [proposalState, setProposalState] = useState({ pending: false, error: null, notice: '' })
-  const launcherRef = useRef(null)
   const panelRef = useRef(null)
   const messagesWrapRef = useRef(null)
   const abortRef = useRef(null)
@@ -99,28 +98,25 @@ export default function DorotaPanel() {
     function handleKeyDown(event) {
       if (event.key === 'Escape') {
         event.preventDefault()
-        setOpen(false)
-        launcherRef.current?.focus()
+        onClose()
       }
     }
     document.addEventListener('keydown', handleKeyDown)
     panelRef.current?.focus({ preventScroll: true })
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [open])
+  }, [open, onClose])
 
   useEffect(() => {
     const wrap = messagesWrapRef.current
     if (wrap) wrap.scrollTop = wrap.scrollHeight
-  }, [messages, status])
+  }, [messages, status, open])
 
   useEffect(() => () => {
     abortRef.current?.abort()
   }, [])
 
-  function closeDrawer() {
-    setOpen(false)
-    launcherRef.current?.focus()
-  }
+  // Focus moves to the new room, not back to the launcher.
+  const leave = () => onClose({ restoreFocus: false })
 
   async function requestDorota(query, selectedMode, signal) {
     const modeValue = selectedMode === 'deterministic' ? 'deterministic' : 'ai'
@@ -257,20 +253,15 @@ export default function DorotaPanel() {
   const draftLabel = draftParts.length > 0 ? draftParts.join(' · ') : 'No active workspace draft.'
   const loading = status === 'loading'
 
-  return <>
-    <button ref={launcherRef} type="button" className="dorota-launcher"
-      aria-expanded={open} aria-controls="dorota-panel"
-      onClick={() => { if (open) closeDrawer(); else setOpen(true) }}>
-      DOROTA
-    </button>
-    {open && <aside ref={panelRef} id="dorota-panel" className="dorota-drawer" role="dialog"
+  if (!open) return null
+  return <aside ref={panelRef} id="dorota-panel" className="dorota-drawer" role="dialog"
       aria-modal="false" aria-label="DOROTA Assistant" tabIndex={-1}>
       <header className="dorota-header">
         <div>
           <p className="eyebrow">Global assistant</p>
           <h2>DOROTA</h2>
         </div>
-        <Button variant="quiet" className="small-button" onClick={closeDrawer}>Close</Button>
+        <Button variant="quiet" className="small-button" onClick={() => onClose()}>Close</Button>
       </header>
 
       <div className="dorota-context">
@@ -292,7 +283,7 @@ export default function DorotaPanel() {
                 <p>{message.text}</p>
                 {message.references.length > 0 && <ul className="dorota-refs" aria-label="Verified references">
                   {message.references.map(reference => <li key={reference.path + reference.label}>
-                    <Link className="dorota-ref-pill" to={reference.path} onClick={() => setOpen(false)}>{reference.label}</Link>
+                    <Link className="dorota-ref-pill" to={reference.path} onClick={leave}>{reference.label}</Link>
                   </li>)}
                 </ul>}
               </li>)}
@@ -305,9 +296,9 @@ export default function DorotaPanel() {
             <div className="dorota-room-links">
               <span className="mini-label">Go directly to a room</span>
               <ul>
-                <li><Link to="/perfume" onClick={() => setOpen(false)}>Perfume studio</Link></li>
-                <li><Link to="/library" onClick={() => setOpen(false)}>Library</Link></li>
-                <li><Link to="/discovery" onClick={() => setOpen(false)}>Discovery</Link></li>
+                <li><Link to="/perfume" onClick={leave}>Perfume studio</Link></li>
+                <li><Link to="/library" onClick={leave}>Library</Link></li>
+                <li><Link to="/discovery" onClick={leave}>Discovery</Link></li>
               </ul>
             </div>
             {errorState.query && <Button variant="quiet" className="small-button" disabled={loading}
@@ -355,6 +346,5 @@ export default function DorotaPanel() {
             </div>
           </form>
         </>}
-    </aside>}
-  </>
+    </aside>
 }

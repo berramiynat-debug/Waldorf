@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { FabricSpec, FragranceSpec } from '@waldorf/contracts'
+// Only these two schemas belong in the entry bundle.
+import { FabricSpec } from '@waldorf/contracts/material'
+import { FragranceSpec } from '@waldorf/contracts/scent-ai'
 import { useAuth } from './AuthProvider.jsx'
 
 const WorkspaceContext = createContext(null)

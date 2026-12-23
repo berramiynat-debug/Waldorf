@@ -58,7 +58,7 @@ function Studio() {
     design.retry()
   }
 
-  return <PageShell room="sage" className="material-studio">
+  return <PageShell room="park" className="material-studio">
     <RoomHeader title={user ? 'Fabric Lab' : 'Fabric Studio'}
       description="Blend fibers, edit a repeat and preview your design on a garment." />
     {!idValid ? <ErrorState error="This design ID is invalid." /> : !user ?

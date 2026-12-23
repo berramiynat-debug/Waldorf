@@ -24,7 +24,7 @@ export default function AuthPage() {
       setStatus({ pending: false, error })
     }
   }
-  return <PageShell room="rose"><RoomHeader title={title} />
+  return <PageShell room="bordeaux"><RoomHeader title={title} />
     <Panel className="narrow"><form className="stack" onSubmit={submit}>
       <Field label="Email" id="email"><input id="email" type="email" autoComplete="email" required
         value={values.email} onChange={event => setValues({ ...values, email: event.target.value })} /></Field>

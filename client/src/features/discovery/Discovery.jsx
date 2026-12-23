@@ -152,7 +152,7 @@ export default function Discovery() {
   const product = useApiResource(productId ? '/products/' + productId : null)
   const Vision = vision[panel]
 
-  return <PageShell><RoomHeader title="Fashion Discovery" description="Compare the known material details of licensed catalog records." />
+  return <PageShell room="sage"><RoomHeader title="Fashion Discovery" description="Compare the known material details of licensed catalog records." />
     <div className="stack"><Panel>
       <h2>Catalog</h2>
       <div className="cards">

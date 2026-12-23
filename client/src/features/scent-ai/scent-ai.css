@@ -1106,53 +1106,20 @@
   text-decoration: none;
 }
 
-/* DOROTA floating assistant */
-
-.dorota-launcher {
-  position: fixed;
-  right: clamp(.75rem, 3vw, 1.5rem);
-  bottom: clamp(.75rem, 3vw, 1.5rem);
-  z-index: 40;
-  min-height: 3rem;
-  padding: .6rem 1.05rem;
-  border: 2px solid var(--gold);
-  border-radius: 999px;
-  background: var(--navy);
-  color: var(--light);
-  font: 700 .84rem/1 "IBM Plex Mono", monospace;
-  letter-spacing: .13em;
-  box-shadow: 0 8px 24px rgba(33, 28, 34, .35);
-  cursor: pointer;
-  transition: transform var(--motion-hover) var(--ease-waldorf), background-color var(--motion-hover) var(--ease-waldorf);
-}
-
-.dorota-launcher:hover {
-  transform: translateY(-2px);
-  background: var(--bordeaux);
-}
-
-.dorota-launcher:focus-visible {
-  outline: 3px solid var(--gold);
-  outline-offset: 3px;
-}
+/* DOROTA assistant: a panel on the right, the whole screen on a phone */
 
 .dorota-drawer {
   position: fixed;
-  right: clamp(.5rem, 3vw, 1.5rem);
-  bottom: 4.75rem;
+  inset: 0 0 0 auto;
   z-index: 45;
   display: flex;
   flex-direction: column;
-  gap: .65rem;
-  width: min(27rem, calc(100vw - 1rem));
-  max-height: calc(100dvh - 6rem);
-  padding: .9rem;
+  gap: 1rem;
+  width: 27.5rem;
+  padding: 1.25rem 1.5rem;
   overflow-y: auto;
-  border: 2px solid var(--gold);
-  border-radius: .5rem;
-  background: var(--light);
-  color: var(--ink);
-  box-shadow: 0 14px 40px rgba(33, 28, 34, .4);
+  border-left: 1px solid var(--border);
+  background: var(--bg);
 }
 
 .dorota-drawer > * {
@@ -1160,8 +1127,8 @@
 }
 
 .dorota-drawer:focus-visible {
-  outline: 3px solid var(--gold);
-  outline-offset: 3px;
+  outline-offset: -3px;
+  box-shadow: none;
 }
 
 .dorota-header {
@@ -1346,16 +1313,17 @@
   .twin-card-footer {
     align-items: stretch;
   }
+}
+
+@media (max-width: 48rem) {
   .dorota-drawer {
-    right: .5rem;
-    left: .5rem;
-    width: auto;
+    width: 100%;
+    border: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .scent-tab,
-  .dorota-launcher,
   .constellation-node circle {
     transition: none;
   }

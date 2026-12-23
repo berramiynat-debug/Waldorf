@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { api, readSession, writeSession } from '../services/apiClient.js'
-import { ErrorState, LoadingState } from '../ui/index.jsx'
+import { ErrorState, LoadingState, PageShell } from '../ui/index.jsx'
 
 const AuthContext = createContext(null)
 function restoreSession() {
@@ -69,12 +69,12 @@ export function AuthProvider({ children }) {
 
 export const useAuth = () => useContext(AuthContext)
 
-export function withAuth(Component) {
+export function withAuth(Component, room) {
   return function ProtectedPage(props) {
     const auth = useAuth()
     const location = useLocation()
-    if (auth.pending) return <LoadingState>Verifying your session…</LoadingState>
-    if (auth.error) return <ErrorState error={auth.error} onRetry={auth.retry} />
+    if (auth.pending) return <PageShell room={room}><LoadingState>Verifying your session…</LoadingState></PageShell>
+    if (auth.error) return <PageShell room={room}><ErrorState error={auth.error} onRetry={auth.retry} /></PageShell>
     if (!auth.user) return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />
     return <Component {...props} />
   }

@@ -103,7 +103,7 @@ export default function Wardrobe() {
     rev.id === look.fabricRevisionId || rev.id === look.fragranceRevisionId)) : []
   const draft = panel?.useDraft ? (panel.kind === 'fabric' ? drafts.fabricDraft : drafts.fragranceDraft) : null
 
-  return <PageShell room="rose">
+  return <PageShell room="bordeaux">
     <RoomHeader title="The Wardrobe" description="Archive designs, pin revisions to looks and arrange your runway collection." />
     <div className="stack">
       {status.message && <p role="status">{status.message}</p>}

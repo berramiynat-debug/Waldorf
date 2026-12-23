@@ -444,7 +444,7 @@ export default function Loomtrace() {
   const canSave = user && input && ready && !photoBlocked && !inputProblems.length && dirty && !busy
   const canScore = user && saved && ready && !photoBlocked && !dirty && !busy && !pending
 
-  return <PageShell room="sage" className="lt-room">
+  return <PageShell room="navy" className="lt-room">
     <RoomHeader title="Forensics" description="Loomtrace. Rule-based textile inspection: a sound reference, robust pixel statistics, operator decisions,
       a calibrated educational four-point score and a defect-aware cut plan. No AI diagnosis and no certification." />
     <div className="lt-layout">
