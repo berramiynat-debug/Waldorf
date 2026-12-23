@@ -122,7 +122,8 @@ describe('DOROTA deterministic mode', () => {
       registry: createToolRegistry({ disableDynamicImports: true }),
     })
     expect(unavailableClimate.reply).toMatch(/FEATURE_NOT_AVAILABLE/)
-    expect(unavailableClimate.reply).toMatch(/Berkan/)
+    expect(unavailableClimate.reply).toMatch(/not available right now/)
+    expect(unavailableClimate.reply).not.toMatch(/Berkan|owner/)
     expect(unavailableClimate.references).toContainEqual({
       kind: 'room',
       id: 'climate',

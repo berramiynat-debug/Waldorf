@@ -23,7 +23,7 @@ export function FabricPicker({ fibers, value, onChange }) {
     climateApi.fabricDesigns({ signal: controller.signal }).then(({ data }) => setDesigns({ state: 'ready', items: data }))
       .catch(problem => {
         if (controller.signal.aborted) return
-        setDesigns({ state: isPending(problem) ? 'pending' : 'error', items: [], message: problem.message })
+        setDesigns({ state: isPending(problem) ? 'unavailable' : 'error', items: [], message: problem.message })
       })
     return () => controller.abort()
   }, [])
@@ -51,7 +51,7 @@ export function FabricPicker({ fibers, value, onChange }) {
       <div className="stack">
         <h3>Saved fabric designs</h3>
         {designs.state === 'loading' && <p role="status">Loading your designs…</p>}
-        {designs.state === 'pending' && <p className="climate-muted">Saved designs are pending platform integration (Berra’s Wardrobe). Use the draft or a manual composition.</p>}
+        {designs.state === 'unavailable' && <p className="climate-muted">Your saved designs are not available right now. Use the draft or a manual composition.</p>}
         {designs.state === 'error' && <p className="error" role="alert">{designs.message}</p>}
         {designs.state === 'ready' && !designs.items.length && <p className="climate-muted">You have no saved fabric designs yet.</p>}
         {designs.items.map(design => <Button key={design.id} variant="quiet" disabled={full || value.some(item => item.key === design.id)}

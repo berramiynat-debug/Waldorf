@@ -16,7 +16,7 @@ export function describeLocation(location) {
 
 /**
  * Chooses a forecast location without any unapproved geocoder: city names resolve through the shared
- * weather gateway (Open-Meteo geocoding via Berra's service), coordinates can be typed, and device
+ * weather gateway (Open-Meteo geocoding via the server), coordinates can be typed, and device
  * geolocation is requested only after explicit consent.
  */
 export function LocationPicker({ value, onChange }) {
@@ -56,7 +56,7 @@ export function LocationPicker({ value, onChange }) {
       } else setError(result.reason ?? 'No forecast is available for this location.')
     } catch (problem) {
       setError(problem.code === 'WEATHER_LOCATION_NOT_FOUND' ? 'No matching locations were found.'
-        : isPending(problem) ? 'City search needs the shared weather gateway, which is pending platform integration. Enter coordinates instead.'
+        : isPending(problem) ? 'City search is not available right now. Enter coordinates instead.'
           : problem)
     } finally {
       setBusy(false)

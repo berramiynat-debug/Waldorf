@@ -769,7 +769,7 @@ async function runDeterministic({ input, ctx, registry, verified, env, options }
   const describePort = (label, result) => {
     if (!result) return
     if (result.status === 'FEATURE_NOT_AVAILABLE') {
-      lines.push(`${label} status: FEATURE_NOT_AVAILABLE (owner: ${result.owner}).`)
+      lines.push(`${label} is not available right now (FEATURE_NOT_AVAILABLE).`)
     } else if (result.status === 'error') {
       lines.push(`${label} error: ${result.code ?? 'TOOL_ERROR'} (${sanitizeText(result.message ?? 'Tool execution failed.', 240)}).`)
     } else if (result.status === 'ok') {
@@ -805,7 +805,7 @@ async function runDeterministic({ input, ctx, registry, verified, env, options }
     lines.push('The request is unknown / not found in the verified catalog tools.')
   }
   if (perfumeResult?.status === 'FEATURE_NOT_AVAILABLE') {
-    lines.push('Perfume catalog search status: FEATURE_NOT_AVAILABLE.')
+    lines.push('Perfume catalog search is not available right now (FEATURE_NOT_AVAILABLE).')
   }
 
   let reply = lines.join(' ')

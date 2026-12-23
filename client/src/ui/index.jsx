@@ -68,6 +68,6 @@ export function PageShell({ room = 'navy', className = '', children }) {
 
 export function GatedRoom({ title, room = 'navy' }) {
   return <PageShell room={room}><RoomHeader title={title} /><Panel>
-    <EmptyState>This room is not implemented in the current build.</EmptyState>
+    <EmptyState>This room is not available right now.</EmptyState>
   </Panel></PageShell>
 }

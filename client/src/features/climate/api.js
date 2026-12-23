@@ -17,7 +17,7 @@ export const climateApi = {
   deletePlan: (id, options) => api('/climate/plans/' + encodeURIComponent(id), { ...options, method: 'DELETE' }),
   revisions: (id, options) => apiEnvelope('/climate/plans/' + encodeURIComponent(id) + '/revisions', options),
   restore: (id, body, options) => api('/climate/plans/' + encodeURIComponent(id) + '/restore', { ...options, method: 'POST', body }),
-  // Shared platform reads (Berra). They return 503 FEATURE_UNAVAILABLE until the platform is merged.
+  // Shared Wardrobe reads.
   fabricDesigns: options => apiEnvelope('/designs?kind=fabric&limit=50', options),
   looks: options => apiEnvelope('/looks?limit=50', options),
   // Looks carry no version, so re-read the look right before patching to avoid overwriting a newer change.

@@ -146,7 +146,7 @@ function ClimateWorkspace() {
         {!location && <EmptyState>Choose a city, coordinates or your location to load a forecast.</EmptyState>}
         {forecastState.status === 'loading' && <LoadingState>Reading the forecast…</LoadingState>}
         {forecastState.status === 'error' && <ErrorState error={isPending(forecastState.error)
-          ? 'Live weather needs the shared weather gateway, which is pending platform integration. Use a planning assumption below.'
+          ? 'Live weather is not available right now. Use a planning assumption below.'
           : forecastState.error.status === 429 ? 'The weather service is busy. Wait a minute and retry.' : forecastState.error} onRetry={loadForecast} />}
         {forecastState.result?.kind === 'unavailable' && <EmptyState>
           No forecast is available for these dates ({forecastState.result.beyond.length ? 'beyond the forecast horizon' : 'in the past'}).
@@ -245,7 +245,7 @@ function AddToLook({ product }) {
       const { data } = await climateApi.looks()
       setState({ status: 'choose', looks: data })
     } catch (problem) {
-      setState({ status: 'error', message: isPending(problem) ? 'Looks are pending platform integration (Berra’s Wardrobe).' : problem.message })
+      setState({ status: 'error', message: isPending(problem) ? 'Your saved looks are not available right now. Try again shortly.' : problem.message })
     }
   }
   async function add(look) {

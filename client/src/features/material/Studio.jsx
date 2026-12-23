@@ -63,7 +63,7 @@ function Studio() {
       description="Blend fibers, edit a repeat and preview your design on a garment." />
     {!idValid ? <ErrorState error="This design ID is invalid." /> : !user ?
       library.result?.error?.code === 'FEATURE_UNAVAILABLE' ?
-        <><EmptyState>This room is not implemented in the current build.</EmptyState><p>Textile Library integration is pending.</p></> :
+        <ErrorState error="The Textile Library is not available right now. Try again shortly." onRetry={library.retry} /> :
         <div className="stack"><p>Sign in to work with textile evidence and save design revisions.</p><Link to="/login">Sign in to Fabric Lab</Link></div> :
       design.result?.error ?
       <><ErrorState error={design.result.error} onRetry={design.retry} /><Link to="/wardrobe">Open Wardrobe</Link></> :

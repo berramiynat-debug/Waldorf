@@ -5,7 +5,7 @@ export class ApiError extends Error {
   }
 }
 
-export const disabled = () => new ApiError(503, 'FEATURE_UNAVAILABLE', 'This room is not implemented yet.')
+export const disabled = () => new ApiError(503, 'FEATURE_UNAVAILABLE', 'This room is not available right now.')
 export const notFound = () => new ApiError(404, 'NOT_FOUND', 'Record not found.')
 export const failValidation = message => new ApiError(422, 'INVALID_VALUE', message)
 const unavailableDatabase = new Set(['MongoNotConnectedError', 'MongoTopologyClosedError',
