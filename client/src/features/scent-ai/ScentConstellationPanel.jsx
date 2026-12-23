@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { api } from '../../services/apiClient.js'
+import { apiEnvelope } from '../../services/apiClient.js'
 import { Button, EmptyState, ErrorState, Field, LoadingState, Panel } from '../../ui/index.jsx'
 
 const WIDTH = 700
@@ -152,7 +152,8 @@ export default function ScentConstellationPanel() {
     params.set('minSupport', String(minSupport))
     params.set('normalized', controls.normalized ? 'true' : 'false')
     setState(previous => ({ ...previous, loading: true, error: null }))
-    api('/notes/relations?' + params.toString(), { signal: controller.signal })
+    // Sample size, dataset version and truncation travel in the envelope's meta.
+    apiEnvelope('/notes/relations?' + params.toString(), { signal: controller.signal })
       .then(payload => {
         if (controller.signal.aborted) return
         const extracted = extractRelations(payload)

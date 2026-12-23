@@ -124,7 +124,10 @@ test('perfumery studio full journey: Fragnet, Twin, Constellation, Signature DNA
   const relationResponse = page.waitForResponse(response =>
     response.url().includes('/api/v1/notes/relations?') && response.request().method() === 'GET')
   await page.getByRole('tab', { name: /Scent Constellation/ }).click()
-  await relationResponse
+  const relations = await (await relationResponse).json()
+  const summary = page.locator('dl').filter({ hasText: 'Sample size' })
+  await expect(summary.locator('dt:text-is("Sample size") + dd')).toHaveText(String(relations.meta.sampleSize))
+  await expect(summary.locator('dt:text-is("Dataset version") + dd')).toHaveText(relations.meta.datasetVersion ?? 'unknown')
   const graph = page.locator('.constellation-svg')
   await expect(graph).toBeVisible({ timeout: 15000 })
   const nodes = page.locator('.constellation-node')
