@@ -1,46 +1,26 @@
 import * as THREE from 'three'
+import { drawCloth } from './cloth.js'
 import { makeSampler, MAX_PATTERN_REPEAT, MAX_PATTERN_SCALE, RENDERER_VERSION, textureSize } from './pattern.js'
 
+/** One repeat as a canvas. With construction on, the threads of the weave are drawn; otherwise only the flat pattern. */
 export function drawTile(spec, { size = 256, offsets, construction = true, boundedLegacy = false } = {}) {
   textureSize(size)
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = size
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Canvas is unavailable.')
   const pattern = boundedLegacy ? {
     ...spec.pattern,
     scale: Math.max(0.25, Math.min(MAX_PATTERN_SCALE, spec.pattern.scale)),
     repeat: Math.min(MAX_PATTERN_REPEAT, spec.pattern.repeat),
   } : spec.pattern
   const pick = makeSampler(pattern, offsets)
+  if (construction) return drawCloth({ ...spec, pattern }, { size, offsets })
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas is unavailable.')
   const image = ctx.createImageData(size, size)
   const palette = new Map(spec.pattern.colors.map(hex => [hex.toUpperCase(), rgb(hex)]))
-  const weave = construction ? spec.weave : null
-  const warp = weave && rgb(weave.warpColor)
-  const weft = weave && rgb(weave.weftColor)
-  const repeats = weave ? Math.max(1, Math.floor(size / (Math.max(weave.cols, weave.rows) * 6))) : 1
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
-      const u = (x + 0.5) / size
-      const v = (y + 0.5) / size
-      const base = palette.get(pick(u, v))
-      const index = 4 * (y * size + x)
-      let yarn = base
-      let blend = 0
-      if (weave) {
-        const row = Math.floor(v * repeats * weave.rows)
-        const col = Math.floor(u * repeats * weave.cols)
-        const lift = weave.cells[(row % weave.rows) * weave.cols + (col % weave.cols)] === 1
-        yarn = lift ? warp : weft
-        const coordinate = spec.structure === 'knit'
-          ? u * repeats * weave.cols + Math.sin(v * repeats * 2 * Math.PI) * 0.25
-          : lift ? u * repeats * weave.cols : v * repeats * weave.rows
-        blend = 0.15 + 0.17 * Math.sin((coordinate - Math.floor(coordinate)) * Math.PI)
-      }
-      for (let channel = 0; channel < 3; channel += 1) {
-        image.data[index + channel] = base[channel] * (1 - blend) + yarn[channel] * blend
-      }
-      image.data[index + 3] = 255
+      image.data.set([...palette.get(pick((x + 0.5) / size, (y + 0.5) / size)), 255], 4 * (y * size + x))
     }
   }
   ctx.putImageData(image, 0, 0)

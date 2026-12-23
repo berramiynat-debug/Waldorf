@@ -1,0 +1,7 @@
+/* Cloth surfaces shared by every room. Shadow belongs to cloth and to the labels on it. */
+.cloth { display: block; max-width: 100%; }
+.cloth[hidden] { display: none; }
+.cloth-fill { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cloth-swatch { width: 100%; height: auto; filter: drop-shadow(0 1px 2px #211c2266); }
+.cloth-label { background: var(--bg); box-shadow: 0 2px 8px #211c2240; }
+.cloth-problem { position: absolute; inset: auto 0 0 auto; padding: .25rem .75rem; background: var(--bg); color: var(--text); font-size: .875rem; }
