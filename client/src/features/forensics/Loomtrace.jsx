@@ -386,7 +386,7 @@ export default function Loomtrace() {
         throw new Error('This inspection changed. Reopen the saved inspection before exporting.')
       }
       await downloadQualityReport({ inspection: current, profile, operator, photo: sourceHash ? photo : null,
-        photoSha256: photo ? sourceHash : null, plan })
+        photoSha256: photo ? sourceHash : null, plan: plan?.inspectionId === saved.id ? plan : null })
       setStatus('Quality report PDF created on this device.')
     } catch (error) {
       report(error)

@@ -26,7 +26,7 @@ export default function GhostCut({ inspection, serverReady, user, plan, onPlan }
   const [pieces, setPieces] = useState([])
   const [draft, setDraft] = useState(blank)
   const [marginMm, setMarginMm] = useState('10')
-  const [layout, setLayout] = useState(null)
+  const [stored, setLayout] = useState(null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -40,6 +40,11 @@ export default function GhostCut({ inspection, serverReady, user, plan, onPlan }
       return null
     }
   }, [space, margin])
+
+  // A layout only holds for the fabric, defects and pieces it was computed from, and a server plan for its own inspection.
+  const basis = JSON.stringify([space?.kind, constraints, pieces])
+  const layout = stored?.basis === basis && (!stored.inspectionId || stored.inspectionId === inspection.id) ? stored : null
+  const stale = Boolean(stored && !layout)
 
   function addPiece(event) {
     event.preventDefault()
@@ -67,11 +72,13 @@ export default function GhostCut({ inspection, serverReady, user, plan, onPlan }
   }
 
   function show(result, source) {
-    setLayout({ source, positions: result.positions, unplaced: result.unplaced, algorithmVersion: result.algorithmVersion })
     const metrics = cutMetrics(result, pieces, { widthMm: constraints.widthMm, lengthMm: constraints.lengthMm })
-    setMessage(`${result.positions.length}/${copiesOf(pieces)} placed · full sheet ${metrics.fullSheet.utilizationPct.toFixed(1)}% used, ` +
+    const summary = `${result.positions.length}/${copiesOf(pieces)} placed · full sheet ${metrics.fullSheet.utilizationPct.toFixed(1)}% used, ` +
       `${metrics.fullSheet.wastePct.toFixed(1)}% waste · used length ${metrics.usedLengthMm.toFixed(0)} ${space.unit}: ` +
-      `${metrics.usedLength.utilizationPct.toFixed(1)}%` + (result.unplaced.length ? ' · unplaced: ' + result.unplaced.join(', ') : ''))
+      `${metrics.usedLength.utilizationPct.toFixed(1)}%` + (result.unplaced.length ? ' · unplaced: ' + result.unplaced.join(', ') : '')
+    setLayout({ basis, summary, inspectionId: result.inspectionId, source, positions: result.positions, unplaced: result.unplaced,
+      algorithmVersion: result.algorithmVersion })
+    setMessage(summary)
   }
 
   async function planOnServer() {
@@ -206,7 +213,7 @@ export default function GhostCut({ inspection, serverReady, user, plan, onPlan }
     </div>
     {!serverReady && <p className="lt-mono">Server planning needs a saved, fully reviewed, calibrated full-width inspection.</p>}
     {error && <ErrorState error={error} />}
-    <p aria-live="polite" className="lt-status">{message}</p>
+    <p aria-live="polite" className="lt-status">{stale && 'The inspection or the piece list changed. Plan the cut again. '}{stale && message === stored.summary ? '' : message}</p>
     {layout && constraints && <figure className="lt-cut">
       <figcaption>{sourceLabel[layout.source]} · {layout.algorithmVersion} · focus a piece and use arrow keys (Shift = 1 {space.unit}) or R to rotate; drag with a pointer.</figcaption>
       <svg viewBox={`0 0 ${constraints.widthMm} ${constraints.lengthMm}`} role="group" aria-label="Cut layout">

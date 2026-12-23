@@ -64,6 +64,11 @@ test('Loomtrace saves a calibrated scan and links the result to a fabric passpor
   await click('Plan on server')
   const plan = (await (await planning).json()).data
   expect(plan.inspectionId).toBe(inspection.id)
+  const layout = page.getByRole('group', { name: 'Cut layout' })
+  await expect(layout).toBeVisible()
+  await page.getByLabel('Inspected length (mm)').fill('1')
+  await expect(layout).toHaveCount(0)
+  await expect(page.getByText(/Plan the cut again/)).toBeVisible()
   await page.goto('/wardrobe')
   await click('New fabric')
   const dialog = page.getByRole('dialog')
