@@ -18,3 +18,29 @@ services:
         sync: false
       - key: TRUST_PROXY_HOPS
         sync: false
+      # Travel Capsule plans and Open-Meteo weather.
+      - key: CLIMATE_PLAN_STORAGE
+        value: enabled
+      - key: EXTERNAL_REQUESTS_ENABLED
+        value: 'true'
+      - key: WEATHER_NONCOMMERCIAL_ENABLED
+        value: 'true'
+      - key: PROVIDER_PAID_ENABLED
+        value: 'false'
+      # Gemini. Set AI_ENABLED to true in the dashboard once the key and the free-tier model are ready.
+      # GEMINI_MODEL and GEMINI_FREE_TIER_MODEL must be identical.
+      - key: AI_ENABLED
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false
+      - key: GEMINI_FREE_TIER_MODEL
+        sync: false
+      # Each limit must exceed 9216 (output tokens plus thinking reserve), otherwise every call returns 429.
+      - key: AI_USER_DAILY_TOKENS
+        value: '100000'
+      - key: AI_DAILY_TOKENS
+        value: '300000'
+      - key: AI_MONTHLY_TOKENS
+        value: '3000000'
