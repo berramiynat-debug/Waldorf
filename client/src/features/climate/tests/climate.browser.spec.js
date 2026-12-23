@@ -103,7 +103,7 @@ test('Climate Couture is public and opens saved fabrics only after sign-in', asy
     status: 503, json: { error: { code: 'FEATURE_UNAVAILABLE', message: 'Wardrobe is unavailable.' } },
   }), { times: 1 })
   await page.goto('/climate')
-  await expect(page.getByText(/Saved designs are pending platform integration/)).toBeVisible()
+  await expect(page.getByText(/Your saved designs are not available right now/)).toBeVisible()
   await expect(page.getByText('You have no saved fabric designs yet.')).toHaveCount(0)
 
   await page.route(fabricDesigns, route => route.fulfill({
@@ -207,19 +207,56 @@ test('Travel Capsule: generate, lock/exclude rerun, save, reload, history, print
   await expect(page.getByText('Inputs changed since the last run.')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Save as new revision' })).toBeEnabled()
   await expect(page.getByRole('group', { name: /^Assumption for / })).toHaveCount(1)
+  // Edit: change an input, rerun and save the result as the next revision of the same plan.
+  await page.getByLabel('Item limit').fill('2')
+  await expect(page.getByRole('button', { name: 'Save as new revision' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Rerun capsule' }).click()
+  await expect(page.getByRole('heading', { name: /Capsule · \d\/2 items/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Save as new revision' }).click()
+  await expect(page.getByText('Editing saved plan “Synthetic winter trip” · revision 2')).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Capsule · \d\/2 items/ })).toBeVisible()
   await saved.getByRole('button', { name: 'Refresh forecast' }).click()
   await expect(page.getByText('Forecast refreshed as a new revision.')).toBeVisible()
-  await expect(page.getByText('Editing saved plan “Synthetic winter trip” · revision 2')).toBeVisible()
+  await expect(page.getByText('Editing saved plan “Synthetic winter trip” · revision 3')).toBeVisible()
   await saved.getByRole('button', { name: 'History' }).click()
   const dialog = page.getByRole('dialog', { name: /History/ })
-  await expect(dialog.getByText(/Revision 2 · refresh/)).toBeVisible()
-  await dialog.getByRole('button', { name: 'Restore as new revision' }).click()
+  await expect(dialog.getByText(/Revision 3 · refresh/)).toBeVisible()
+  await expect(dialog.getByText(/Revision 2 · edit/)).toBeVisible()
+  await dialog.getByRole('listitem').filter({ hasText: 'Revision 1 · create' }).getByRole('button', { name: 'Restore as new revision' }).click()
   await expect(page.getByText('Restored revision 1 as a new revision.')).toBeVisible()
-  await expect(page.getByText('Editing saved plan “Synthetic winter trip” · revision 3')).toBeVisible()
+  await expect(page.getByText('Editing saved plan “Synthetic winter trip” · revision 4')).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Capsule · \d\/3 items/ })).toBeVisible()
 
   await saved.getByRole('button', { name: 'Delete' }).click()
   await page.getByRole('dialog', { name: 'Delete this plan?' }).getByRole('button', { name: 'Delete plan' }).click()
   await expect(page.getByText('No saved plans yet.')).toBeVisible()
+})
+
+test('Travel Capsule: another account cannot list or open a saved plan', async ({ page, browser }) => {
+  await signUp(page)
+  await page.goto('/climate/travel')
+  await pickCity(page, page)
+  await expect(page.getByText(/Selected: .*Synthetic City/)).toBeVisible()
+  await page.getByRole('button', { name: 'Generate capsule' }).click()
+  await page.getByLabel('Plan name').fill('Private trip')
+  const created = page.waitForResponse(response => response.url().endsWith('/climate/plans') && response.request().method() === 'POST')
+  await page.getByRole('button', { name: 'Save plan' }).click()
+  const { data: plan } = await (await created).json()
+  await expect(page.getByRole('heading', { name: 'Private trip' })).toBeVisible()
+
+  const context = await browser.newContext()
+  const other = await context.newPage()
+  await signUp(other)
+  await other.goto('/climate/travel')
+  await expect(other.getByText('No saved plans yet.')).toBeVisible()
+  await expect(other.getByText('Private trip')).toHaveCount(0)
+  // Reuse the second account's own request, with its real session, for the first account's plan ID.
+  const listed = other.waitForRequest(request => request.url().includes('/climate/plans?'))
+  await other.reload()
+  const request = await listed
+  const direct = await other.request.get(request.url().replace(/\/plans\?.*$/, '/plans/' + plan.id), { headers: await request.allHeaders() })
+  expect(direct.status()).toBe(404)
+  await context.close()
 })
 
 test('Travel Capsule: zero limit, invalid dates and mobile keyboard use', async ({ page }) => {

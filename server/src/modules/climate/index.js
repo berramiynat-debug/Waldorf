@@ -1,12 +1,12 @@
 import { Router } from 'express'
-import { ClimateQuery } from '@waldorf/contracts'
+import { ClimateQuery, MAX_TRIP_DAYS } from '@waldorf/contracts'
 import { requireAuth } from '../../middleware/session.js'
 import { capped } from '../../middleware/rates.js'
 import { ok } from '../../utils/http.js'
 import { DEFAULT_POLICY, FIBER_TRAIT_BASIS } from './domain/comfort.js'
 import { CATEGORY_SLOTS, EXCLUDED_CATEGORIES } from './domain/garments.js'
 import { CAPSULE_VERSION, NEED_WEIGHTS } from './domain/capsule.js'
-import { CLIMATE_SCHEMA_VERSION, MAX_TRIP_DAYS } from './contracts.js'
+import { CLIMATE_SCHEMA_VERSION } from './contracts.js'
 import { portStatus, resolvePort } from './ports.js'
 import { forecastFromQuery, horizonDays } from './services/forecast.js'
 import { compareFabrics, computeCapsule, fiberTraitTable, recommend } from './services/climate.js'
@@ -26,7 +26,7 @@ export function makeClimateRouter({ authorize = requireAuth } = {}) {
 
   // Registered contract route (docs/api/openapi.yaml): single-day forecast by city or coordinates.
   router.get('/climate', weatherLimited, async (req, res) => {
-    await resolvePort('getWeather') // 503 FEATURE_UNAVAILABLE until the shared gateway is merged.
+    await resolvePort('getWeather') // 503 FEATURE_UNAVAILABLE when the weather gateway is absent.
     const query = ClimateQuery.parse(req.query)
     const params = query.city ? { city: query.city } : { latitude: query.latitude, longitude: query.longitude }
     ok(res, await forecastFromQuery({ ...params, startDate: query.date }, req.context))
@@ -34,7 +34,7 @@ export function makeClimateRouter({ authorize = requireAuth } = {}) {
 
   router.get('/climate/status', authorize, async (_req, res) => {
     ok(res, { schemaVersion: CLIMATE_SCHEMA_VERSION, ports: await portStatus(), horizonDays: horizonDays(), maxTripDays: MAX_TRIP_DAYS,
-      planStorage: planStorageEnabled() ? 'enabled' : 'pending_contract_approval' })
+      planStorage: planStorageEnabled() ? 'enabled' : 'disabled' })
   })
 
   router.get('/climate/policy', async (_req, res) => {

@@ -37,7 +37,7 @@ paths:
   /climate/capsule:
     post: { summary: Compute a Travel Capsule, responses: { '200': { description: OK }, '422': { description: LOCK_EXCLUDE_CONFLICT } } }
   /climate/plans:
-    get: { summary: List owned plans, responses: { '200': { description: OK }, '503': { description: 'FEATURE_UNAVAILABLE / pending_contract_approval unless CLIMATE_PLAN_STORAGE=enabled (applies to all plan routes)' } } }
+    get: { summary: List owned plans, responses: { '200': { description: OK }, '503': { description: 'FEATURE_UNAVAILABLE unless CLIMATE_PLAN_STORAGE=enabled (applies to all plan routes)' } } }
     post: { summary: Create plan (server recomputes), responses: { '201': { description: Created } } }
   /climate/plans/{id}:
     parameters: [{ name: id, in: path, required: true, schema: { type: string, pattern: '^[0-9a-f]{24}$' } }]

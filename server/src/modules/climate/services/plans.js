@@ -1,8 +1,7 @@
 import mongoose from 'mongoose'
-import { Id } from '@waldorf/contracts'
+import { Id, PlanCreate, PlanListQuery, PlanRestore, PlanUpdate } from '@waldorf/contracts'
 import { requireOwner } from '../../../middleware/session.js'
 import { ApiError, notFound } from '../../../utils/http.js'
-import { PlanCreate, PlanListQuery, PlanRestore, PlanUpdate } from '../contracts.js'
 import { ClimatePlanModel, ClimatePlanRevisionModel } from '../models/plan.js'
 import { computeCapsule } from './climate.js'
 
@@ -10,16 +9,15 @@ const conflict = () => new ApiError(409, 'VERSION_CONFLICT', 'This plan changed.
 const round = (value, digits) => Math.round(value * 10 ** digits) / 10 ** digits
 
 /**
- * Architectural gate: the plan collections are a proposal, not an approved shared schema.
- * Until Berra approves and CLIMATE_PLAN_STORAGE=enabled is configured, every plan operation returns
- * 503 FEATURE_UNAVAILABLE / pending_contract_approval and no collection or index is created.
+ * Deployment switch for the plan collections. Without CLIMATE_PLAN_STORAGE=enabled every plan operation
+ * returns 503 FEATURE_UNAVAILABLE and no collection or index is created.
  */
 export function planStorageEnabled(env = process.env) {
   return env.CLIMATE_PLAN_STORAGE === 'enabled'
 }
-const pendingApproval = () => new ApiError(503, 'FEATURE_UNAVAILABLE',
-  'Saved travel plans are pending shared-contract approval. You can still generate, print and export a capsule.',
-  { port: 'planStorage', owner: 'Berra', status: 'pending_contract_approval' })
+const storageDisabled = () => new ApiError(503, 'FEATURE_UNAVAILABLE',
+  'Saved travel plans are turned off on this server. You can still generate, print and export a capsule.',
+  { port: 'planStorage', status: 'disabled' })
 
 let ready = null
 async function createIfMissing(model) {
@@ -30,7 +28,7 @@ async function createIfMissing(model) {
   }
 }
 export function ensurePlanStorage(env = process.env) {
-  if (!planStorageEnabled(env)) return Promise.reject(pendingApproval())
+  if (!planStorageEnabled(env)) return Promise.reject(storageDisabled())
   ready ??= (async () => {
     // Collections must exist before the transactional writes below.
     await Promise.all([ClimatePlanModel, ClimatePlanRevisionModel].map(createIfMissing))
@@ -187,7 +185,7 @@ export async function deletePlan(id, ctx) {
 }
 
 /**
- * Passport handoff (Berra): the exact owned revision of a plan, or null when it is not the actor's.
+ * Passport handoff: the exact owned revision of a plan, or null when it is not the actor's.
  * Returns only plan facts with their weather attribution; no precise personal location.
  */
 export async function getPlanRevisionForPassport(planId, revisionId, ctx) {

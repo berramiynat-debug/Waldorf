@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { MAX_TRIP_DAYS } from '@waldorf/contracts'
 import { Button, Dialog, EmptyState, ErrorState, Field, LoadingState, PageShell, Panel, RoomHeader, SourceBadge } from '../../ui/index.jsx'
 import { climateApi, isPending } from './api.js'
 import { addDays, capsuleExport, dayLabel, formatInstant, isIsoDate, percent, slotLabel, todayIn } from './format.js'
@@ -8,7 +9,6 @@ import { defaultPreferences, Preferences, validPreferences } from './components/
 import { ClimateNav, ConditionsEditor, usePolicy } from './shared.jsx'
 import './climate.css'
 
-const MAX_TRIP_DAYS = 21
 const dayCount = (start, end) => Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000) + 1
 
 export default function TravelCapsulePage() {
@@ -157,7 +157,7 @@ function CapsuleResult({ result, locked, excluded, onLock, onExclude }) {
   return <>
     <Panel aria-labelledby="capsule-weather" className="climate-print">
       <h2 id="capsule-weather">Weather coverage</h2>
-      {weather.error && <ErrorState error={isPending(weather.error) ? 'Live weather is pending platform integration. Days use your assumptions or stay unknown.'
+      {weather.error && <ErrorState error={isPending(weather.error) ? 'Live weather is not available right now. Days use your assumptions or stay unknown.'
         : `Forecast unavailable: ${weather.error.message} Days use your assumptions or stay unknown.`} />}
       <ul className="climate-notes">
         <li>Forecast: {weather.coveredDates.length ? weather.coveredDates.map(dayLabel).join(', ') : 'none'}</li>

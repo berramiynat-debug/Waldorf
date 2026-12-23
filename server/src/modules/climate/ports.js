@@ -19,8 +19,10 @@ const labels = {
   listDesigns: 'Saved designs', getDesign: 'Saved designs', listLooks: 'The Wardrobe look list',
 }
 
+const plural = new Set(['listDesigns', 'getDesign'])
+
 export function pendingIntegration(port) {
-  return new ApiError(503, 'FEATURE_UNAVAILABLE', `${labels[port]} is pending ${PORT_OWNERS[port]}'s platform integration.`,
+  return new ApiError(503, 'FEATURE_UNAVAILABLE', `${labels[port]} ${plural.has(port) ? 'are' : 'is'} not available right now.`,
     { port, owner: PORT_OWNERS[port], status: 'pending_integration' })
 }
 

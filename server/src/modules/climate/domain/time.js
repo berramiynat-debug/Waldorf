@@ -5,15 +5,7 @@ const DAY_MS = 86_400_000
 const isoDate = /^(\d{4})-(\d{2})-(\d{2})$/
 const wallTime = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/
 
-export function isValidTimeZone(value) {
-  if (typeof value !== 'string' || !value || value.length > 64) return false
-  try {
-    new Intl.DateTimeFormat('en', { timeZone: value })
-    return true
-  } catch {
-    return false
-  }
-}
+export { isValidTimeZone } from '@waldorf/contracts'
 
 export function isIsoDate(value) {
   const match = isoDate.exec(value ?? '')

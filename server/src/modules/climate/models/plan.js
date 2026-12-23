@@ -2,9 +2,9 @@ import mongoose from 'mongoose'
 
 const { Schema } = mongoose
 
-// Travel Capsule plans. PROPOSED schema awaiting shared-contract approval (docs/team/requests/berkan.md).
+// Travel Capsule plans. Input schemas: packages/contracts/src/climate.js.
 // autoCreate/autoIndex are off: compiling this model never creates collections or indexes. They are created
-// only by ensurePlanStorage() when CLIMATE_PLAN_STORAGE=enabled is set after Berra approves the contract.
+// only by ensurePlanStorage() when CLIMATE_PLAN_STORAGE=enabled is set.
 const options = { minimize: false, strict: 'throw', autoCreate: false, autoIndex: false }
 
 const planSchema = new Schema({

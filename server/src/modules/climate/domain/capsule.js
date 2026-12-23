@@ -1,3 +1,4 @@
+import { MAX_CAPSULE_ITEMS } from '@waldorf/contracts'
 import { assessConditions, DEFAULT_POLICY, scoreFabric } from './comfort.js'
 import { EXPOSED_CATEGORIES, productFabric, productSummary } from './garments.js'
 
@@ -6,7 +7,7 @@ export const CAPSULE_VERSION = 'capsule-greedy-v1'
 // Need weights (documented in docs/api/climate.md). Rain protection can only be met by documented evidence.
 export const NEED_WEIGHTS = Object.freeze({ top: 3, bottom: 3, mid: 2, outer: 2, base: 1, 'rain-protection': 2 })
 export const DEFAULT_SLOT_CAPS = Object.freeze({ top: 4, mid: 2, bottom: 3, onepiece: 2, outer: 2, base: 2 })
-export const MAX_LIMIT = 40
+export const MAX_LIMIT = MAX_CAPSULE_ITEMS
 export const MAX_CANDIDATES = 400
 const COVERS = Object.freeze({ top: ['top', 'onepiece'], bottom: ['bottom', 'onepiece'], mid: ['mid'],
   outer: ['outer'], base: ['base'], 'rain-protection': [] })

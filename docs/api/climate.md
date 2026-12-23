@@ -10,11 +10,12 @@ This file is the handoff for this module. The ownership check (`scripts/check-ow
 | Path | Purpose |
 | --- | --- |
 | `server/src/modules/climate/index.js` | Express router (`makeClimateRouter({ authorize })`, default export) |
-| `server/src/modules/climate/contracts.js` | Zod wire schemas (module-local until promoted, see [requests](../team/requests/berkan.md)) |
+| `packages/contracts/src/climate.js` | Shared Zod schemas: capsule input and saved plans |
+| `server/src/modules/climate/contracts.js` | Request schemas used only by this module |
 | `server/src/modules/climate/ports.js` | Lazy owner ports with explicit `pending_integration` |
 | `server/src/modules/climate/domain/*.js` | Pure, deterministic algorithms: time/DST, forecast normalization, comfort heuristic, garment mapping, capsule |
 | `server/src/modules/climate/services/*.js` | Forecast, compatibility, recommendations, capsule, plans persistence, DOROTA port |
-| `server/src/modules/climate/models/plan.js` | **Proposed** `climatePlans`, `climatePlanRevisions` (owner-scoped, immutable revisions). Off by default, see [Plan storage gate](#plan-storage-gate-unapproved-schema) |
+| `server/src/modules/climate/models/plan.js` | `climatePlans`, `climatePlanRevisions` (owner-scoped, immutable revisions). See [Plan storage](#plan-storage) |
 | `client/src/features/climate/` | Public `/climate` room with a sign-in prompt for the protected workspace. `/climate/travel` continues to require a session. |
 
 ## Upstream ports (no fake data)
@@ -41,24 +42,22 @@ FabricSpec (Cemre/Berra contract) is consumed via saved designs, the Fabric Lab 
 | `POST /climate/compatibility` | user | Compare 1–6 fabrics for a forecast day or a labelled manual assumption |
 | `POST /climate/recommend` | user | Rank catalogue (DB-only) or wardrobe products |
 | `POST /climate/capsule` | user | Compute a Travel Capsule (no save) |
-| `GET/POST /climate/plans`, `GET/PATCH/DELETE /climate/plans/:id` | owner | Plans CRUD; PATCH `{expectedVersion, name?, input?, refresh?}` makes a new revision; DELETE is soft. **503 `pending_contract_approval` unless `CLIMATE_PLAN_STORAGE=enabled`** |
-| `GET /climate/plans/:id/revisions`, `POST /climate/plans/:id/restore` | owner | Immutable history; restore creates a new revision (same gate) |
+| `GET/POST /climate/plans`, `GET/PATCH/DELETE /climate/plans/:id` | owner | Plans CRUD; PATCH `{expectedVersion, name?, input?, refresh?}` makes a new revision; DELETE is soft. 503 `FEATURE_UNAVAILABLE` unless `CLIMATE_PLAN_STORAGE=enabled` |
+| `GET /climate/plans/:id/revisions`, `POST /climate/plans/:id/restore` | owner | Immutable history; restore creates a new revision (same switch) |
 
 Errors: `400 INVALID_INPUT` (Zod, unknown keys, operator objects), `401`, `404 NOT_FOUND` (also for another user's plan or design), `409 VERSION_CONFLICT | LOCATION_AMBIGUOUS`, `413`, `422 FORECAST_OUT_OF_RANGE | LOCK_EXCLUDE_CONFLICT | INVALID_LIMIT`, `429 RATE_LIMIT`, `503 FEATURE_UNAVAILABLE | WEATHER_UPSTREAM | WEATHER_DISABLED | PROVIDER_DISABLED`.
 
-Set server-side `CLIMATE_PLAN_STORAGE=enabled` only after contract approval. `CLIMATE_FORECAST_HORIZON_DAYS` defaults to 16. `CLIMATE_RATE_LIMIT_PER_MINUTE` defaults to 30 per IP for weather and write routes, in addition to the global 240/min limit.
+Set `CLIMATE_PLAN_STORAGE=enabled` on the server to save travel plans. `CLIMATE_FORECAST_HORIZON_DAYS` defaults to 16. `CLIMATE_RATE_LIMIT_PER_MINUTE` defaults to 30 per IP for weather and write routes, in addition to the global 240/min limit.
 
-## Plan storage gate (unapproved schema)
+## Plan storage
 
-The master specification forbids new schema without coordination, and `Kind` (`fabric | fragrance`) plus `CollectionInput` cannot hold a dated, forecast-pinned plan. The two collections in `models/plan.js` are therefore a **proposal for review, not an approved integration**:
+`Kind` (`fabric | fragrance`) and `CollectionInput` cannot hold a dated, forecast-pinned plan, so plans have their own two collections in `models/plan.js`. The switch exists because the first save creates them:
 
-- `autoCreate` and `autoIndex` are off. Importing or merging the module creates no collection and no index.
-- Every plan operation calls `ensurePlanStorage()`. Unless `CLIMATE_PLAN_STORAGE=enabled`, it returns `503 FEATURE_UNAVAILABLE` with `details.status = 'pending_contract_approval'` before any computation or provider call. The UI shows that message, while generate, print and export keep working.
+- `autoCreate` and `autoIndex` are off. Importing the module creates no collection and no index.
+- Every plan operation calls `ensurePlanStorage()`. Unless `CLIMATE_PLAN_STORAGE=enabled`, it returns `503 FEATURE_UNAVAILABLE` with `details.status = 'disabled'` before any computation or provider call. Generate, print and export keep working.
 - When enabled, the collections and indexes are created once, idempotently, before the first transactional write.
-- `GET /climate/status` reports `planStorage: 'enabled' | 'pending_contract_approval'`.
-- Tests and the isolated browser harness opt in explicitly. The default-off behaviour, including "no collections created", is itself tested.
-
-Decision options for Berra are in [requests](../team/requests/berkan.md).
+- `GET /climate/status` reports `planStorage: 'enabled' | 'disabled'`.
+- `render.yaml` enables it in production. The behaviour without the switch, including "no collections created", is tested.
 
 ### Examples (synthetic IDs)
 

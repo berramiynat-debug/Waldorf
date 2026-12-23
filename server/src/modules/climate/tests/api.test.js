@@ -123,17 +123,17 @@ describe.skipIf(platformPresent)('pending integration on the reviewed baseline',
 describe('climate API with synthetic ports', () => {
   beforeAll(() => configureClimatePorts(fixturePorts()))
 
-  test('plan storage is an unapproved proposal: disabled by default, no collections created', async () => {
+  test('plan storage is off without the switch and creates no collections', async () => {
     delete process.env.CLIMATE_PLAN_STORAGE
     const { body } = await auth(http.get('/api/v1/climate/plans')).expect(503)
-    expect(body.error).toMatchObject({ code: 'FEATURE_UNAVAILABLE', details: { port: 'planStorage', status: 'pending_contract_approval' } })
+    expect(body.error).toMatchObject({ code: 'FEATURE_UNAVAILABLE', details: { port: 'planStorage', status: 'disabled' } })
     await auth(http.post('/api/v1/climate/plans')).send({ name: 'x', input: { destination: { city: 'Paris' },
       startDate: today, endDate: today, limit: 1 } }).expect(503)
     expect(weatherCalls).toHaveLength(0) // the gate runs before any capsule computation or provider call
     const names = (await mongoose.connection.db.listCollections().toArray()).map(row => row.name)
     expect(names).not.toContain('climatePlans')
     expect(names).not.toContain('climatePlanRevisions')
-    expect((await auth(http.get('/api/v1/climate/status')).expect(200)).body.data.planStorage).toBe('pending_contract_approval')
+    expect((await auth(http.get('/api/v1/climate/status')).expect(200)).body.data.planStorage).toBe('disabled')
     process.env.CLIMATE_PLAN_STORAGE = 'enabled' // explicit opt-in for the remaining isolated tests
   })
 
