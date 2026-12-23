@@ -15,7 +15,8 @@ export const ConstellationQuery = z.strictObject({
   minSupport: z.coerce.number().int().min(1).max(1000).default(2),
   maxNodes: z.coerce.number().int().min(1).max(80).default(80),
   maxEdges: z.coerce.number().int().min(1).max(250).default(250),
-  normalized: z.coerce.boolean().default(false),
+  // Query strings carry text, and z.coerce would read "false" as true.
+  normalized: z.union([z.boolean(), z.stringbool()]).default(false),
 })
 export const constellationQuerySchema = ConstellationQuery
 

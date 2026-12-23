@@ -17,6 +17,13 @@ const TINY_PERFUMES = [
   { id: 'p3', top: ['lemon'], heart: ['rose'], base: ['bergamot'] },
 ]
 
+test('the query-string flag "false" keeps normalization off, also after the second parse', () => {
+  expect(ConstellationQuery.parse({ normalized: 'false' }).normalized).toBe(false)
+  expect(ConstellationQuery.parse({ normalized: 'true' }).normalized).toBe(true)
+  expect(ConstellationQuery.parse(ConstellationQuery.parse({ normalized: 'false' })).normalized).toBe(false)
+  expect(ConstellationQuery.parse({}).normalized).toBe(false)
+})
+
 describe('Scent Constellation graph builder', () => {
   test('computes exact co-occurrence counts and deterministic node order', () => {
     const graph = buildConstellation(TINY_PERFUMES, NOTES, { minSupport: 2 })
