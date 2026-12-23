@@ -1,2 +1,62 @@
-.match-row { padding: 1rem; border: 1px solid #26364f80; border-radius: .25rem; }
-.table-scroll caption { text-align: left; padding-block: .4rem; }
+/* Library */
+.library-head, .discovery-head { display: grid; gap: 1.5rem 4rem; align-items: end; margin-block-end: 2rem; }
+.library-head p, .discovery-head p { margin-block-start: .875rem; }
+.library-search input[type="search"] { min-height: 3.25rem; padding-inline: 0; font-size: 1.25rem; border-width: 0 0 3px; border-radius: 0; border-color: var(--ink); }
+.library-body { display: grid; gap: 3rem; }
+.cloth-note { font-size: .875rem; color: var(--muted); }
+.fiber-swatches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; gap: 1.75rem 1.5rem; margin: 0; padding: 0; list-style: none; }
+.fiber-swatches button { display: block; width: 100%; }
+.fiber-swatches button:hover .cloth-swatch { filter: drop-shadow(0 3px 6px #211c2273); }
+.fiber-swatches h3 { margin-block: .75rem .125rem; font-size: 1.25rem; }
+.fiber-swatches li > p { font-size: .9375rem; }
+.fiber-detail { grid-column: 1 / -1; display: grid; gap: .5rem; padding: 1.25rem 1.5rem; background: var(--surface); }
+.fiber-detail h4 { font-size: 1.5rem; font-weight: 600; font-stretch: 78%; line-height: 1.02; }
+.fiber-detail dl { display: grid; grid-template-columns: max-content 1fr; gap: .125rem 1.25rem; margin: 0; }
+.fiber-detail dt { color: var(--muted); }
+.reference-list { display: flex; flex-wrap: wrap; gap: 1rem 1.25rem; margin: 0; padding: 0; list-style: none; }
+.reference-list li { display: grid; align-content: end; gap: .375rem; width: 5.5rem; font-size: .9375rem; }
+.museum { display: grid; gap: 1.5rem 4rem; }
+.museum-list { display: grid; gap: 0 3rem; margin: 0; padding: 0; list-style: none; }
+.museum-list li { padding-block: 1rem; border-bottom: 1px solid var(--border); }
+.museum-list a { font-weight: 600; }
+.museum-list .source { display: block; margin-block-start: .25rem; }
+.filter-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 1rem 1.5rem; }
+
+/* Discovery: what is searched on the left, results on the right */
+.discovery-head h2 { font-size: 1.125rem; font-stretch: 100%; }
+.discovery-head .actions { gap: 0 1.5rem; }
+.discovery-split { display: grid; gap: 2rem 4rem; }
+.discovery-split + .discovery-split { margin-block-start: 3rem; }
+.weight-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem 1rem; }
+.match-row { display: grid; gap: .5rem 2rem; padding-block: 1.25rem; border-bottom: 1px solid var(--border); }
+.match-figures { display: flex; gap: 2rem; margin: 0; }
+.match-figures dt { font-size: .875rem; color: var(--muted); }
+.match-figures dd { margin: 0; white-space: nowrap; }
+.match-figures .figure-number { font-size: 2.5rem; font-variant-numeric: tabular-nums; }
+.figure-missing { display: inline-block; padding-block: .75rem; font-weight: 600; }
+.catalog-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 0 2rem; }
+.catalog-list article { display: grid; gap: .25rem; align-content: start; justify-items: start; padding-block: 1.25rem .5rem; border-top: 1px solid var(--border); }
+.catalog-list h3 { font-size: 1.375rem; }
+
+.dialog-wide { width: min(64rem, calc(100vw - 2rem)); }
+.reverse { display: grid; gap: 2rem 3rem; }
+.reverse h3 .muted { font-size: 1rem; font-weight: 450; font-stretch: 100%; }
+.reverse-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .75rem 1.25rem; }
+.facts { display: grid; margin: 0; }
+.facts > div { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 1rem; padding-block: .625rem; border-bottom: 1px solid var(--border); }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+
+@media (min-width: 40rem) { .fiber-swatches { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 48rem) {
+  .museum-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reverse { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+  .match-row { grid-template-columns: 15rem minmax(0, 1fr); }
+}
+@media (min-width: 64rem) {
+  .library-head { grid-template-columns: 1fr 1fr; }
+  .discovery-head { grid-template-columns: 1fr auto; }
+  .discovery-split { grid-template-columns: 22rem minmax(0, 1fr); }
+  .museum { grid-template-columns: 22rem minmax(0, 1fr); }
+  .fiber-swatches { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}

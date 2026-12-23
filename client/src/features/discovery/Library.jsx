@@ -1,12 +1,57 @@
-import { useId, useState } from 'react'
+import { Fragment, useId, useState } from 'react'
 import { TechnicalSampleQuery } from '@waldorf/contracts'
 import { useApiResource, useDebouncedPath } from '../../services/useApiResource.js'
-import { Button, EmptyState, ErrorState, Field, LoadingState, PageShell, Panel, RoomHeader, SourceBadge } from '../../ui/index.jsx'
+import { Button, EmptyState, ErrorState, Field, LoadingState, PageShell, Segmented, SourceBadge } from '../../ui/index.jsx'
+import { ClothCanvas } from '../material/ClothCanvas.jsx'
+import { fiberCloth, fiberLook } from '../material/fiberCloth.js'
+import { PATTERNS } from '../material/pattern.js'
+import { knitRepeat, wovenRepeat } from '../material/weave.js'
+import { describeGaps } from './samples.js'
+import './discovery.css'
 
 const search = value => value.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replaceAll('ı', 'i').trim()
 function Source({ source }) {
   return <><SourceBadge source={source} />{' '}
     {source.url && <a href={source.url} target="_blank" rel="noreferrer">Source record</a>}</>
+}
+
+// Reference cloths for the structures the renderer can draw. Any other structure is listed by name only.
+const weaves = { plain: wovenRepeat('plain', 2, 2), twill: wovenRepeat('twill', 4, 4, 1), satin: wovenRepeat('satin', 5, 5, 2), knit: knitRepeat('jersey') }
+const threads = { warpColor: '#354C41', weftColor: '#A1AD98' }
+const solid = { kind: 'solid', colors: ['#A1AD98'], scale: 1, angleDeg: 0, repeat: 1 }
+const structureCloth = id => weaves[id] && { structure: id, weave: { ...weaves[id], ...threads }, pattern: solid }
+const motifCloth = id => PATTERNS.includes(id) && { structure: 'plain', weave: { ...weaves.plain, ...threads },
+  pattern: { ...solid, kind: id, colors: ['#354C41', '#A1AD98'], repeat: 2 } }
+
+function References({ title, items, cloth }) {
+  return <section className="stack"><h2>{title}</h2>
+    <ul className="reference-list">{items.map(item => <li key={item.id}>
+      {cloth(item.id) && <ClothCanvas spec={cloth(item.id)} width={88} height={88} repeat={88} thread={5} pinked className="cloth-swatch" />}
+      <span>{item.name}</span></li>)}</ul>
+  </section>
+}
+
+function FiberSwatches({ fibers }) {
+  const id = useId()
+  const [open, setOpen] = useState(null)
+  return <ul className="fiber-swatches">{fibers.map(fiber => {
+    const expanded = open === fiber.id
+    return <Fragment key={fiber.id}>
+      <li>
+        <button type="button" aria-expanded={expanded} aria-controls={expanded ? id : undefined}
+          aria-label={fiber.name + ': other names and source'} onClick={() => setOpen(expanded ? null : fiber.id)}>
+          <ClothCanvas spec={fiberCloth(fiber.id)} width={180} height={220} repeat={160} thread={fiberLook(fiber.id).thread} pinked className="cloth-swatch" />
+        </button>
+        <h3>{fiber.name}</h3>
+        <p className="muted">{fiber.synonyms[0] ?? fiber.type}</p>
+      </li>
+      {expanded && <li id={id} className="fiber-detail">
+        <h4>{fiber.name}</h4>
+        <dl><dt>Category</dt><dd>{fiber.type}</dd><dt>Also called</dt><dd>{fiber.synonyms.join(', ') || 'No other names recorded'}</dd></dl>
+        {fiber.sources.map(source => <p key={source.externalId}><Source source={source} /></p>)}
+      </li>}
+    </Fragment>
+  })}</ul>
 }
 
 function TechnicalSamples({ fibers }) {
@@ -25,9 +70,9 @@ function TechnicalSamples({ fibers }) {
   const result = useApiResource(request)
   const source = result.meta?.source
   const pending = valid && (result.loading || path !== request)
-  return <Panel className="stack">
+  return <section className="section-rule stack">
     <h2>Measured knitting samples</h2>
-    <div className="cards">
+    <div className="filter-row">
       <Field label="Knitting construction" id={id + 'construction'}>
         <select id={id + 'construction'} name="construction" value={filters.construction} onChange={change}>
           <option value="">All constructions</option>
@@ -62,13 +107,13 @@ function TechnicalSamples({ fibers }) {
         </tr>)}</tbody></table>
       </div>}
       {result.meta?.total > result.meta?.limit && <div className="actions">
-        <Button variant="quiet" disabled={page <= 1} onClick={() => setPage(current => current - 1)}>Previous sample page</Button>
+        <Button variant="text" disabled={page <= 1} onClick={() => setPage(current => current - 1)}>Previous sample page</Button>
         <span>Page {page} of {Math.ceil(result.meta.total / result.meta.limit)}</span>
-        <Button variant="quiet" disabled={page * result.meta.limit >= result.meta.total}
+        <Button variant="text" disabled={page * result.meta.limit >= result.meta.total}
           onClick={() => setPage(current => current + 1)}>Next sample page</Button>
       </div>}
     </>)}
-  </Panel>
+  </section>
 }
 
 export default function Library() {
@@ -82,47 +127,53 @@ export default function Library() {
     (!type || fiber.type === type)) ?? []
   const samples = data?.samples.filter(sample => [sample.name, sample.id, sample.source.externalId].some(value => search(value).includes(key)) &&
     (!structure || sample.structure === structure)) ?? []
-  return <PageShell room="sage"><RoomHeader title="Textile Library" description="Browse documented fibers, textile structures, motifs and museum samples." />
-    <div className="stack">
-      <Panel className="cards">
-        <Field label="Search library" id={id}><input id={id} type="search" value={query} onChange={e => setQuery(e.target.value)}
-          placeholder="Name, source ID, or alias such as pamuk" /></Field>
-        <Field label="Fiber category" id={id + 'type'}><select id={id + 'type'} value={type} onChange={e => setType(e.target.value)}>
-          <option value="">All categories</option><option value="natural">Natural</option><option value="regenerated">Regenerated</option>
-          <option value="synthetic">Synthetic</option>
-        </select></Field>
-        <Field label="Sample structure" id={id + 'structure'}><select id={id + 'structure'} value={structure} onChange={e => setStructure(e.target.value)}>
-          <option value="">All structures</option>{data?.structures.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select></Field>
-      </Panel>
+  const count = kind => data.fibers.filter(fiber => fiber.type === kind).length
+  return <PageShell room="sage">
+    <header className="library-head">
+      <div><h1>Textile Library</h1>
+        <p className="muted">Browse documented fibers, textile structures, motifs and museum samples.</p></div>
+      <Field label="Search library" id={id} className="library-search"><input id={id} type="search" value={query}
+        onChange={e => setQuery(e.target.value)} placeholder="Name, source ID, or alias such as pamuk" /></Field>
+    </header>
+    <div className="library-body">
       {loading && <LoadingState />}
       {error && <ErrorState error={error} onRetry={reload} />}
       {data && <>
         <section className="stack" aria-label="Fiber reference">
-          <h2>Fibers</h2>
-          {!fibers.length && <EmptyState>No fibers match these filters.</EmptyState>}
-          <div className="cards">{fibers.map(fiber => <Panel key={fiber.id}>
-            <h3>{fiber.name}</h3><p>{fiber.type} · {fiber.synonyms.join(', ')}</p>
-            {fiber.sources.map(source => <p key={source.externalId}><Source source={source} /></p>)}
-          </Panel>)}</div>
+          <h2 className="sr-only">Fibers</h2>
+          <div className="section-heading">
+            <Segmented label="Fiber category" value={type} onChange={setType} options={[
+              { value: '', label: 'All ' + data.fibers.length + ' fibers' }, { value: 'natural', label: 'Natural ' + count('natural') },
+              { value: 'regenerated', label: 'Regenerated ' + count('regenerated') },
+              { value: 'synthetic', label: 'Synthetic ' + count('synthetic') }]} />
+            <p className="cloth-note">Cloth is drawn to show each fiber in a weave. It is not a photograph.</p>
+          </div>
+          {!fibers.length && <EmptyState>No fibers match. Try another name, such as pamuk, or choose all fibers.</EmptyState>}
+          <FiberSwatches fibers={fibers} />
         </section>
         <div className="columns">
-          <Panel><h2>Structures</h2><ul>{data.structures.map(item => <li key={item.id}>{item.name}</li>)}</ul></Panel>
-          <Panel><h2>Motifs</h2><ul>{data.patterns.map(item => <li key={item.id}>{item.name}</li>)}</ul></Panel>
+          <References title="Structures" items={data.structures} cloth={structureCloth} />
+          <References title="Motifs" items={data.patterns} cloth={motifCloth} />
         </div>
-        <Panel><h2>Documented textile samples</h2>
-          {!samples.length ? <EmptyState>No museum samples match these filters.</EmptyState> : <div className="table-scroll">
-            <table><caption>Open-access material records</caption><thead><tr>
-              <th scope="col">Sample</th><th scope="col">Composition</th><th scope="col">Structure</th>
-              <th scope="col">Measured GSM</th><th scope="col">Provenance</th>
-            </tr></thead><tbody>{samples.map(sample => <tr key={sample.id}>
-              <th scope="row">{sample.name}</th>
-              <td>{sample.composition?.map(item => item.pct + '% ' + item.fiberId).join(', ') || 'Unreported'}</td>
-              <td>{data.structures.find(item => item.id === sample.structure)?.name ?? 'Unreported'}</td>
-              <td>{sample.measuredGsm ?? 'Unreported'}</td><td><Source source={sample.source} /></td>
-            </tr>)}</tbody></table>
-          </div>}
-        </Panel>
+        <section className="section-rule museum">
+          <div className="stack">
+            <h2>Documented textile samples</h2>
+            <p>{samples.length} {samples.length === 1 ? 'open-access record' : 'open-access records'}. {describeGaps(samples, data.structures)}</p>
+            <Field label="Sample structure" id={id + 'structure'}><select id={id + 'structure'} value={structure} onChange={e => setStructure(e.target.value)}>
+              <option value="">All structures</option>{data.structures.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select></Field>
+          </div>
+          {!samples.length ? <EmptyState>No museum samples match. Clear the search or choose all structures.</EmptyState> :
+            <ul className="museum-list" aria-label="Open-access material records">{samples.map(sample => {
+              const facts = [sample.composition?.map(item => item.pct + '% ' + item.fiberId).join(', '),
+                data.structures.find(item => item.id === sample.structure)?.name, sample.measuredGsm && sample.measuredGsm + ' g/m²'].filter(Boolean)
+              return <li key={sample.id}>
+                {sample.source.url ? <a href={sample.source.url} target="_blank" rel="noreferrer">{sample.name}</a> : <span>{sample.name}</span>}
+                {!!facts.length && <p>{facts.join(' · ')}</p>}
+                <SourceBadge source={sample.source} />
+              </li>
+            })}</ul>}
+        </section>
         <TechnicalSamples fibers={data.fibers} />
       </>}
     </div>
