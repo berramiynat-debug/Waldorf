@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { ClimateQuery, MAX_TRIP_DAYS } from '@waldorf/contracts'
 import { requireAuth } from '../../middleware/session.js'
 import { capped } from '../../middleware/rates.js'
-import { ok } from '../../utils/http.js'
+import { notFound, ok } from '../../utils/http.js'
 import { DEFAULT_POLICY, FIBER_TRAIT_BASIS } from './domain/comfort.js'
 import { CATEGORY_SLOTS, EXCLUDED_CATEGORIES } from './domain/garments.js'
 import { CAPSULE_VERSION, NEED_WEIGHTS } from './domain/capsule.js'
@@ -10,7 +10,9 @@ import { CLIMATE_SCHEMA_VERSION } from './contracts.js'
 import { portStatus, resolvePort } from './ports.js'
 import { forecastFromQuery, horizonDays } from './services/forecast.js'
 import { compareFabrics, computeCapsule, fiberTraitTable, recommend } from './services/climate.js'
-import { createPlan, deletePlan, getPlan, listPlanRevisions, listPlans, planStorageEnabled, restorePlan, updatePlan } from './services/plans.js'
+import {
+  createPlan, deletePlan, getPlan, getPlanRevisionForPassport, listPlanRevisions, listPlans, planStorageEnabled, restorePlan, updatePlan,
+} from './services/plans.js'
 
 /** Per-IP requests per minute for weather-touching and write routes (default 30, bounded 1–600). */
 export function climateRateLimit(env = process.env) {
@@ -75,6 +77,11 @@ export function makeClimateRouter({ authorize = requireAuth } = {}) {
   router.get('/climate/plans/:id/revisions', authorize, async (req, res) => {
     const { data, meta } = await listPlanRevisions(req.params.id, req.query, req.context)
     ok(res, data, 200, meta)
+  })
+  router.get('/climate/plans/:id/revisions/:revisionId/passport', authorize, async (req, res) => {
+    const facts = await getPlanRevisionForPassport(req.params.id, req.params.revisionId, req.context)
+    if (!facts) throw notFound()
+    ok(res, facts)
   })
   router.post('/climate/plans/:id/restore', authorize, writeLimited, async (req, res) => {
     ok(res, await restorePlan(req.params.id, req.body, req.context))

@@ -37,14 +37,15 @@ export async function getDesign(id, ctx) {
   return designDto(doc)
 }
 
-// The optional owner module registers these models on the shared connection.
+// The optional owner modules register these models on the shared connection.
 // Validate only new links. Historic revisions keep their original IDs after a deletion.
+const referenceModels = { inspection: 'Inspection', cutPlan: 'CutPlan', travelPlan: 'ClimatePlanRevision' }
 async function verifyReferences(references, ownerId, session) {
   if (!references?.length) return
   const inspectionId = references.find(ref => ref.kind === 'inspection')?.id
-  for (const { kind, id } of references) {
-    const model = kind === 'inspection' ? mongoose.models.Inspection : mongoose.models.CutPlan
-    const filter = { _id: id, ownerId }
+  for (const { kind, id, revisionId } of references) {
+    const model = mongoose.models[referenceModels[kind]]
+    const filter = kind === 'travelPlan' ? { _id: revisionId, planId: id, ownerId } : { _id: id, ownerId }
     if (kind === 'cutPlan' && inspectionId) filter.inspectionId = inspectionId
     if (!model || !await model.exists(filter).session(session)) throw notFound()
   }

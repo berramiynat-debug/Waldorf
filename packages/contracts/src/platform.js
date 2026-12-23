@@ -20,9 +20,13 @@ export const Spec = z.union([FabricSpec, FragranceSpec])
 export function parseSpec(kind, value) {
   return (kind === 'fabric' ? FabricSpec : FragranceSpec).parse(value)
 }
-const References = z.array(z.strictObject({
-  kind: z.enum(['inspection', 'cutPlan']), id: Id,
-})).max(2).refine(items => unique(items.map(item => item.kind)), 'Choose one record of each kind.')
+const Reference = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('inspection'), id: Id }),
+  z.strictObject({ kind: z.literal('cutPlan'), id: Id }),
+  // Travel plans keep immutable revisions, so the passport pins the exact one that was linked.
+  z.strictObject({ kind: z.literal('travelPlan'), id: Id, revisionId: Id }),
+])
+const References = z.array(Reference).max(3).refine(items => unique(items.map(item => item.kind)), 'Choose one record of each kind.')
 
 function byKind(fields) {
   return z.discriminatedUnion('kind', [

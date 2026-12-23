@@ -16,7 +16,28 @@ async function font() {
   return embeddedFont
 }
 
-async function analysisLine({ kind, id }) {
+async function travelPlanLines({ id, revisionId }) {
+  try {
+    const plan = await api('/climate/plans/' + id + '/revisions/' + revisionId + '/passport')
+    const coverage = Number.isFinite(plan.coverage?.ratio) ? (plan.coverage.ratio * 100).toFixed(0) + '% of needs covered' : 'Coverage unavailable'
+    const items = plan.items.map(item => (item.name ?? item.id) + ' (' + item.slot + ', ' + (item.owned ? 'owned' : 'not owned') + ')')
+    return [
+      'Travel plan ' + plan.name + ' · v' + plan.version + ' · ' + (plan.destination ?? 'Destination unreported') + ' · ' +
+        plan.startDate + ' to ' + plan.endDate,
+      'Travel plan ID ' + plan.planId + ' · Revision ID ' + plan.revisionId,
+      'Packing suggestion · ' + (items.join(', ') || 'No items') + ' · ' + coverage,
+      plan.forecast ? 'Forecast at planning · ' + plan.forecast.fetchedAt + ' · ' + plan.forecast.attribution : 'Forecast at planning · Unavailable',
+      plan.limitations,
+    ]
+  } catch (error) {
+    if (![0, 404, 408, 429, 503].includes(error.status)) throw error
+    return ['Travel plan ' + id + ' · Unavailable at export']
+  }
+}
+
+async function analysisLine(reference) {
+  if (reference.kind === 'travelPlan') return travelPlanLines(reference)
+  const { kind, id } = reference
   const inspection = kind === 'inspection'
   const label = inspection ? 'Inspection' : 'Cut plan'
   try {
@@ -119,7 +140,8 @@ export async function downloadWaldorfPdf(title, entries) {
     const references = entry.fabric?.snapshot.references ?? []
     if (references.length) {
       line('Linked analyses at export')
-      for (const result of await Promise.all(references.map(analysisLine))) line(result)
+      const results = await Promise.all(references.map(analysisLine))
+      for (const result of results.flat()) line(result)
     }
   }
   y += 4

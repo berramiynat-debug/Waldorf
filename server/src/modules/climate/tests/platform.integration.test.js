@@ -56,8 +56,9 @@ describe.skipIf(!platformPresent)('climate on real platform modules (synthetic u
       const hourly = { time }
       const units = {}
       for (const key of target.searchParams.get('hourly').split(',')) {
-        hourly[key] = time.map((_, index) => key === 'temperature_2m' ? 1 + (index % 24) / 6 : key === 'weather_code' ? 3 : 0)
-        units[key] = { temperature_2m: '°C', relative_humidity_2m: '%', precipitation: 'mm', wind_speed_10m: 'km/h', weather_code: 'wmo code' }[key]
+        hourly[key] = time.map((_, index) => key === 'temperature_2m' ? 1 + (index % 24) / 6 : key === 'weather_code' ? 3 :
+          key === 'precipitation_probability' ? 40 : 0)
+        units[key] = { temperature_2m: '°C', relative_humidity_2m: '%', precipitation: 'mm', precipitation_probability: '%', wind_speed_10m: 'km/h', weather_code: 'wmo code' }[key]
       }
       body = { timezone: target.searchParams.get('timezone'), hourly_units: units, hourly }
     }
@@ -118,6 +119,9 @@ describe.skipIf(!platformPresent)('climate on real platform modules (synthetic u
     expect(first.body.data.forecast).toMatchObject({ cacheHit: false, source: { provider: 'Open-Meteo', mode: 'live' } })
     expect(second.body.data.forecast).toMatchObject({ cacheHit: true, source: { mode: 'snapshot' } })
     expect(second.body.data.forecast.fetchedAt).toBe(first.body.data.forecast.fetchedAt)
+    expect(upstream.find(url => url.includes('/v1/forecast'))).toContain('precipitation_probability')
+    expect(first.body.data.forecast.precipitationProbabilityAvailable).toBe(true)
+    expect(first.body.data.forecast.daily[0].precipitationProbabilityMaxPct).toBe(40)
     const before = upstream.length
     await as(http.get('/api/v1/climate/forecast')).query({ ...query, startDate: plus(30) }).expect(200)
     expect(upstream.length).toBe(before)
@@ -174,5 +178,44 @@ describe.skipIf(!platformPresent)('climate on real platform modules (synthetic u
       startDate: today, endDate: today, limit: 3 } }).expect(201)
     expect(plan.body.data.result.capsule.every(item => item.owned)).toBe(true)
     expect(plan.body.data.forecastSnapshot.available).toBe(true)
+
+    // Digital Passport: a fabric design pins one owned plan revision.
+    const { id: planId, revisionId } = plan.body.data
+    const link = { kind: 'travelPlan', id: planId, revisionId }
+    const linked = await as(http.patch('/api/v1/designs/' + design.id)).send({ expectedVersion: 1, references: [link] }).expect(200)
+    expect(linked.body.data.references).toEqual([link])
+    const facts = `/api/v1/climate/plans/${planId}/revisions/${revisionId}/passport`
+    const before = await as(http.get(facts)).expect(200)
+    expect(before.body.data).toMatchObject({ kind: 'travel-capsule', name: 'Synthetic platform trip', version: 1, destination: 'Synthetic City' })
+    expect(before.body.data.items[0].name).toEqual(expect.any(String))
+    expect(JSON.stringify(before.body.data)).not.toContain('latitude')
+
+    const foreign = await as(http.post('/api/v1/designs'), 'bob').send({ kind: 'fabric', name: 'Foreign link', spec: fabric, references: [link] })
+    expect(foreign.status).toBe(404)
+    await as(http.get(facts), 'bob').expect(404)
+    await http.get(facts).expect(401)
+    // The plan and revision must belong together, and the revision is required.
+    await as(http.patch('/api/v1/designs/' + design.id)).send({ expectedVersion: 2, references: [{ ...link, id: design.id }] }).expect(404)
+    await as(http.patch('/api/v1/designs/' + design.id)).send({ expectedVersion: 2, references: [{ kind: 'travelPlan', id: planId }] }).expect(400)
+
+    // Later edits and deletion leave the pinned facts unchanged.
+    await as(http.patch('/api/v1/climate/plans/' + planId)).send({ expectedVersion: 1, name: 'Renamed later' }).expect(200)
+    await as(http.delete('/api/v1/climate/plans/' + planId)).expect(204)
+    expect((await as(http.get(facts)).expect(200)).body.data).toEqual(before.body.data)
+  })
+  test('with weather switched off climate reports 503 while catalogue, library and saved designs keep working', async () => {
+    const { createWeatherService } = await import('../../../services/data/weather.js')
+    // The previous tests cached this place, so use another one: a cached forecast may still be served when offline.
+    configureClimatePorts({ getWeather: createWeatherService({ env: {}, fetcher: syntheticOpenMeteo }).getWeather })
+    const before = upstream.length
+    const offline = await http.get('/api/v1/climate').query({ latitude: 48.85, longitude: 2.35, date: today }).expect(503)
+    expect(offline.body.error.code).toBe('PROVIDER_DISABLED')
+    expect(upstream.length).toBe(before)
+
+    await http.get('/api/v1/health').expect(200)
+    await http.get('/api/v1/library').expect(200)
+    const catalogue = await http.get('/api/v1/products').query({ market: 'TR' }).expect(200)
+    expect(catalogue.body.data.length).toBeGreaterThan(0)
+    await as(http.post('/api/v1/designs')).send({ kind: 'fabric', name: 'Saved without weather', spec: fabric }).expect(201)
   })
 })

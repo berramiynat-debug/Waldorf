@@ -196,7 +196,7 @@ export async function getPlanRevisionForPassport(planId, revisionId, ctx) {
   const { name, input, result, forecastSnapshot, policyVersion, algorithmVersion } = revision.snapshot
   return { kind: 'travel-capsule', planId: String(revision.planId), revisionId: String(revision._id), version: revision.version,
     name, destination: input.destination.label ?? input.destination.city ?? null, startDate: input.startDate, endDate: input.endDate,
-    items: (result.capsule ?? []).map(item => ({ id: item.id, slot: item.slot, owned: item.owned, source: item.product?.source ?? null })),
+    items: (result.capsule ?? []).map(item => ({ id: item.id, name: item.product?.name ?? null, slot: item.slot, owned: item.owned, source: item.product?.source ?? null })),
     coverage: result.coverage, unmetNeeds: result.unmetNeeds, forecast: forecastSnapshot?.available
       ? { snapshotId: forecastSnapshot.snapshotId, fetchedAt: forecastSnapshot.fetchedAt, provider: forecastSnapshot.source?.provider ?? null,
         attribution: forecastSnapshot.attribution } : null,

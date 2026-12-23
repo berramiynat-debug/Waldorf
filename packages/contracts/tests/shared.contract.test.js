@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { CutPlanInput, InspectionInput, hasModifiedComposition } from '../src/index.js'
+import { CutPlanInput, InspectionInput, UpdateDesign, hasModifiedComposition } from '../src/index.js'
 import { Composition, Credentials, CollectionInput, FragranceSpec, Pattern, Source, Weave } from '../src/index.js'
 
 test('basis points, unique fibers and stable IDs are enforced', () => {
@@ -45,4 +45,14 @@ test('slot membership and privilege field rejection', () => {
   const b = '000000000000000000000002'
   expect(CollectionInput.safeParse({ name: 'Podyum', lookIds: [a], slots: [{ slot: 0, lookId: b, light: 'day' }] }).success).toBe(false)
   expect(Credentials.safeParse({ email: 'a@example.test', password: 'password', role: 'admin' }).success).toBe(false)
+})
+
+test('passport references accept one record of each kind and pin a travel plan revision', () => {
+  const id = '1'.repeat(24)
+  const trip = { kind: 'travelPlan', id, revisionId: '2'.repeat(24) }
+  const accepts = references => UpdateDesign.safeParse({ expectedVersion: 1, references }).success
+  expect(accepts([{ kind: 'inspection', id }, { kind: 'cutPlan', id }, trip])).toBe(true)
+  expect(accepts([trip, trip])).toBe(false)
+  expect(accepts([{ kind: 'travelPlan', id }])).toBe(false)
+  expect(accepts([{ kind: 'inspection', id, revisionId: id }])).toBe(false)
 })

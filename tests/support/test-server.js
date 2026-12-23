@@ -9,6 +9,8 @@ import { seedLibrary } from '../../server/src/modules/discovery/services/library
 import { startReplicaSet } from './repl.js'
 import { productData, productEvidence } from './specs.js'
 
+// This disposable database may hold travel plans, so the passport link can be tested end to end.
+process.env.CLIMATE_PLAN_STORAGE = 'enabled'
 const repl = await startReplicaSet()
 await connectDb(repl.getUri('waldorf_browser_test'))
 await Promise.all([UserModel, SessionModel, ProductModel, ...archiveModels].map(model => model.init()))

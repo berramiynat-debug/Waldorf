@@ -86,14 +86,23 @@ function PassportLinks({ references, onChange }) {
   const [open, setOpen] = useState(false)
   const inspections = useApiResource(open ? '/inspections?limit=100' : null, { all: true })
   const plans = useApiResource(open ? '/cut-plans?limit=100' : null, { all: true })
+  const trips = useApiResource(open ? '/climate/plans?limit=50' : null, { all: true })
+  const trip = references.find(item => item.kind === 'travelPlan')
+  const tripValue = item => item ? item.id + ':' + item.revisionId : ''
+  // The link stays on the revision that was chosen, even after the plan is edited or deleted.
+  const pinnedElsewhere = trip && !trips.data?.some(plan => tripValue(plan) === tripValue(trip))
   const selected = kind => references.find(item => item.kind === kind)?.id ?? ''
   const inspectionId = selected('inspection')
   const availablePlans = (plans.data ?? []).filter(plan => !inspectionId || plan.inspectionId === inspectionId)
   function choose(kind, id) {
     const next = references.filter(item => item.kind !== kind &&
-      (kind !== 'inspection' || !id || plans.data?.some(plan => plan.id === item.id && plan.inspectionId === id)))
+      (kind !== 'inspection' || !id || item.kind === 'travelPlan' || plans.data?.some(plan => plan.id === item.id && plan.inspectionId === id)))
     if (id) next.push({ kind, id })
     onChange(next)
+  }
+  function chooseTrip(value) {
+    const [id, revisionId] = value.split(':')
+    onChange([...references.filter(item => item.kind !== 'travelPlan'), ...(value ? [{ kind: 'travelPlan', id, revisionId }] : [])])
   }
   const error = inspections.error ?? plans.error
   return <details onToggle={event => setOpen(event.currentTarget.open)}>
@@ -114,6 +123,15 @@ function PassportLinks({ references, onChange }) {
         </select>
       </Field>
     </>}
+    {trips.error ? <p>{trips.error.message}</p> :
+      <Field label="Saved travel plan" id="passport-trip">
+        <select id="passport-trip" disabled={!trips.data} value={tripValue(trip)} onChange={event => chooseTrip(event.target.value)}>
+          <option value="">None</option>
+          {pinnedElsewhere && <option value={tripValue(trip)}>Linked revision (plan edited or removed since)</option>}
+          {trips.data?.map(plan => <option key={plan.id} value={tripValue(plan)}>
+            {plan.name} · {plan.startDate} to {plan.endDate} · v{plan.version}</option>)}
+        </select>
+      </Field>}
     {!!references.length && <Button variant="quiet" onClick={() => onChange([])}>Clear references</Button>}
   </details>
 }

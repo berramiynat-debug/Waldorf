@@ -47,6 +47,11 @@ paths:
   /climate/plans/{id}/revisions:
     parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
     get: { summary: Immutable revision history, responses: { '200': { description: OK } } }
+  /climate/plans/{id}/revisions/{revisionId}/passport:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, pattern: '^[0-9a-f]{24}$' } }
+      - { name: revisionId, in: path, required: true, schema: { type: string, pattern: '^[0-9a-f]{24}$' } }
+    get: { summary: Plan facts of one owned revision for the Digital Passport, responses: { '200': { description: OK }, '404': { description: Not found or not owned } } }
   /climate/plans/{id}/restore:
     parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
     post: { summary: Restore a revision as a new revision, responses: { '200': { description: OK }, '409': { description: VERSION_CONFLICT } } }
