@@ -54,7 +54,7 @@ export default function ImagePicker({ image, label = 'Image (PNG, JPEG or WebP u
       context.fillRect(0, region.y + region.h, target.width, target.height - region.y - region.h)
       context.fillRect(0, region.y, region.x, region.h)
       context.fillRect(region.x + region.w, region.y, target.width - region.x - region.w, region.h)
-      context.strokeStyle = '#BDA16E'
+      context.strokeStyle = '#FFFFFF'
       context.lineWidth = Math.max(2, target.width / 300)
       context.strokeRect(region.x, region.y, region.w, region.h)
     }

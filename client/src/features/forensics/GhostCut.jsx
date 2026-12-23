@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from 'react'
 import { api } from '../../services/apiClient.js'
-import { Button, EmptyState, ErrorState, Field, Panel } from '../../ui/index.jsx'
+import { Button, EmptyState, ErrorState, Field } from '../../ui/index.jsx'
 import { cutConstraints, cutMetrics, GRAINS, MAX_QUANTITY, pieceQuantity, pieceShape, placementAllowed, planCut, segmentCoverage,
   validatePieces } from './lib/geometry.js'
 import { cutPlanSvg } from './lib/report.js'
@@ -176,8 +176,8 @@ export default function GhostCut({ inspection, serverReady, user, plan, onPlan }
   const sourceLabel = { server: 'Server plan (saved)', adjusted: 'Server plan with manual adjustments (local)',
     preview: 'Local preview — save and plan on the server for the stored result', schematic: 'Schematic only: uncalibrated, units are image pixels' }
 
-  return <Panel aria-labelledby={id + 'title'} className="lt-wide">
-    <h2 id={id + 'title'}>7 · Ghost Cut</h2>
+  return <section aria-labelledby={id + 'title'} className="section-rule stack">
+    <h2 id={id + 'title'}>Ghost Cut</h2>
     <p>Pieces are placed first-fit (largest area first, then name) away from approved defects plus a clearance.
       The piece height is its grain line. This is a comparison aid, not optimal nesting or a savings guarantee.</p>
     {space?.kind === 'schematic' && <p className="lt-warning">No calibrated full-width segment: only a schematic layout in pixels is possible.</p>}
@@ -200,10 +200,10 @@ export default function GhostCut({ inspection, serverReady, user, plan, onPlan }
       <Button type="submit" variant="quiet">Add piece</Button>
     </form>
     {pieces.length ? <ul className="lt-pieces">{pieces.map(piece => <li key={piece.id}>
-      <span className="lt-mono">{piece.id} · {round(piece.wMm)} × {round(piece.hMm)} · {piece.grain}{piece.rotate90 ? ' · may rotate' : ''}
+      <span>{piece.id} · {round(piece.wMm)} × {round(piece.hMm)} · {piece.grain}{piece.rotate90 ? ' · may rotate' : ''}
         {pieceQuantity(piece) > 1 ? ' · × ' + piece.quantity : ''}{piece.polygonMm ? ' · outline with ' + piece.polygonMm.length + ' points' : ''}</span>
-      <Button variant="quiet" onClick={() => { setPieces(value => value.filter(item => item.id !== piece.id)); setLayout(null); onPlan(null) }}>Remove</Button>
-    </li>)}</ul> : <EmptyState>No pieces yet.</EmptyState>}
+      <Button variant="text" aria-label={'Remove ' + piece.id} onClick={() => { setPieces(value => value.filter(item => item.id !== piece.id)); setLayout(null); onPlan(null) }}>Remove</Button>
+    </li>)}</ul> : <EmptyState>No pieces yet. Add the first pattern piece with its size along the grain.</EmptyState>}
     <div className="actions">
       <Field label="Defect clearance (mm)" id={id + 'margin'}><input id={id + 'margin'} type="number" min="0" max="500" step="1" value={marginMm}
         onChange={event => { setMarginMm(event.target.value); setLayout(null); onPlan(null) }} /></Field>
@@ -211,7 +211,7 @@ export default function GhostCut({ inspection, serverReady, user, plan, onPlan }
       <Button onClick={planOnServer} disabled={!pieces.length || !serverReady || !user || busy || space?.kind !== 'calibrated'}>
         {busy ? 'Planning…' : 'Plan on server'}</Button>
     </div>
-    {!serverReady && <p className="lt-mono">Server planning needs a saved, fully reviewed, calibrated full-width inspection.</p>}
+    {!serverReady && <p>Server planning needs a saved, fully reviewed, calibrated full-width inspection.</p>}
     {error && <ErrorState error={error} />}
     <p aria-live="polite" className="lt-status">{stale && 'The inspection or the piece list changed. Plan the cut again. '}{stale && message === stored.summary ? '' : message}</p>
     {layout && constraints && <figure className="lt-cut">
@@ -233,5 +233,5 @@ export default function GhostCut({ inspection, serverReady, user, plan, onPlan }
         {plan && layout.source === 'adjusted' && <Button variant="quiet" onClick={() => show(plan, 'server')}>Reset to server plan</Button>}
       </div>
     </figure>}
-  </Panel>
+  </section>
 }

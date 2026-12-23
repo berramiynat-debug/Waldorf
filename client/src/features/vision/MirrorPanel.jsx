@@ -101,14 +101,13 @@ export default function MirrorPanel() {
     <p>Get inspiration from a garment photo: pattern, category and style. A photo cannot reveal fibre content, so none is suggested.</p>
     <ImagePicker image={image} label="Inspiration photo" />
     {image.photo && <fieldset className="vision-box"><legend>Local measurements of the selected region</legend>
-      <div className="actions">
-        <label className="vision-inline" htmlFor={id + 'edge'}>Edge threshold (Sobel, luma units)</label>
-        <input id={id + 'edge'} type="number" min="1" max="1000" step="1" value={edgeThreshold}
-          onChange={event => setEdgeThreshold(Math.max(1, Number(event.target.value) || 1))} />
-        <Button onClick={measure}>Measure region</Button>
+      <div className="actions vision-row">
+        <Field label="Edge threshold (Sobel, luma units)" id={id + 'edge'}><input id={id + 'edge'} type="number" min="1" max="1000" step="1" value={edgeThreshold}
+          onChange={event => setEdgeThreshold(Math.max(1, Number(event.target.value) || 1))} /></Field>
+        <Button variant="quiet" onClick={measure}>Measure region</Button>
       </div>
-      {stats && (stats.pixels ? <table className="vision-table">
-        <caption className="vision-mono">{stats.method} · region {stats.region.x},{stats.region.y} {stats.region.w} × {stats.region.h} preview px · {stats.pixels} opaque pixels</caption>
+      {stats && (stats.pixels ? <div className="table-scroll"><table>
+        <caption>{stats.method} · region {stats.region.x},{stats.region.y} {stats.region.w} × {stats.region.h} preview px · {stats.pixels} opaque pixels</caption>
         <tbody>
           <tr><th scope="row">Mean colour</th><td><span className="vision-swatch" style={{ background: stats.meanHex }} /> {stats.meanHex} (RGB {stats.meanRgb.join(', ')})</td></tr>
           <tr><th scope="row">Normalized RGB r : g : b</th><td>{stats.normalizedRgb.join(' : ')}</td></tr>
@@ -116,8 +115,8 @@ export default function MirrorPanel() {
           <tr><th scope="row">Contrast σ(Y′) · RMS contrast</th><td>{stats.lumaStd.toFixed(1)} · {stats.rmsContrast === null ? 'n/a' : stats.rmsContrast.toFixed(3)}</td></tr>
           <tr><th scope="row">Edge density (Sobel &gt; {stats.edgeThreshold})</th><td>{stats.edgeDensity === null ? 'n/a (region too small)' : (stats.edgeDensity * 100).toFixed(1) + '%'}</td></tr>
         </tbody>
-      </table> : <p className="vision-mono">No result: the selected region has no opaque pixels.</p>)}
-      <p className="vision-mono">Photo statistics only. They do not reveal fibre, brand, authenticity or verified composition.</p>
+      </table></div> : <p>No result: the selected region has no opaque pixels.</p>)}
+      <p>Photo statistics only. They do not reveal fibre, brand, authenticity or verified composition.</p>
     </fieldset>}
     <fieldset className="vision-box"><legend>Suggestion ({origin === 'dorota' ? 'from Dorota, edited by you' : 'manual'})</legend>
       <Field label="Pattern" id={id + 'pattern'}><select id={id + 'pattern'} value={suggestion.pattern}
@@ -132,8 +131,8 @@ export default function MirrorPanel() {
       <label className="vision-check"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />
         I agree to send this cropped, downscaled image to Waldorf's assistant (Dorota) for one style suggestion. It is not stored by Waldorf.</label>
       <div className="actions">
-        <Button onClick={ask} disabled={!consent || busy}>{busy ? 'Asking Dorota…' : 'Ask Dorota'}</Button>
-        {busy && <Button variant="quiet" onClick={() => controller.current?.abort()}>Cancel</Button>}
+        <Button variant="quiet" onClick={ask} disabled={!consent || busy}>{busy ? 'Asking Dorota…' : 'Ask Dorota'}</Button>
+        {busy && <Button variant="text" onClick={() => controller.current?.abort()}>Cancel</Button>}
       </div>
     </fieldset>}
     {error && <ErrorState error={error} />}
@@ -142,6 +141,6 @@ export default function MirrorPanel() {
       <Button onClick={applyPattern} disabled={!suggestion.pattern || !fabricDraft}>Apply pattern to my Fabric Lab draft</Button>
       <Button variant="quiet" onClick={sendPalette} disabled={!image.photo}>Send photo palette to Fabric Lab</Button>
     </div>
-    {!fabricDraft && <p className="vision-mono">No Fabric Lab draft is open; the pattern can be applied once one exists.</p>}
+    {!fabricDraft && <p>No Fabric Lab draft is open; the pattern can be applied once one exists.</p>}
   </div>
 }

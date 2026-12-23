@@ -119,15 +119,14 @@ export default function LabelDecoderPanel() {
   return <div className="vision-panel">
     <p>Photograph or type a care label. Values are read locally, then you correct and approve them. Nothing is guessed when a value is missing.</p>
     <ImagePicker image={image} label="Label photo (optional)" />
-    {image.photo && <div className="actions">
-      <label className="vision-inline" htmlFor={id + 'rot'}>Rotate</label>
-      <select id={id + 'rot'} value={rotate} onChange={event => setRotate(Number(event.target.value))}>
-        {[0, 90, 180, 270].map(value => <option key={value} value={value}>{value}°</option>)}</select>
+    {image.photo && <div className="actions vision-row">
+      <Field label="Rotate" id={id + 'rot'}><select id={id + 'rot'} value={rotate} onChange={event => setRotate(Number(event.target.value))}>
+        {[0, 90, 180, 270].map(value => <option key={value} value={value}>{value}°</option>)}</select></Field>
       <label className="vision-check"><input type="checkbox" checked={binarize} onChange={event => setBinarize(event.target.checked)} /> Black/white threshold</label>
-      <Button onClick={runOcr} disabled={ocr.running}>Read label locally (Türkçe + English)</Button>
-      <Button variant="quiet" onClick={() => controller.current?.abort()} disabled={!ocr.running}>Cancel</Button>
+      <Button variant={rows.length ? 'quiet' : 'primary'} onClick={runOcr} disabled={ocr.running}>Read label locally (Türkçe + English)</Button>
+      <Button variant="text" onClick={() => controller.current?.abort()} disabled={!ocr.running}>Cancel</Button>
       {ocr.running && <progress max="1" value={ocr.progress} aria-label="OCR progress" />}
-      <span className="vision-mono" aria-live="polite">{ocr.status}{ocr.confidence !== null ? ' · mean confidence ' + Math.round(ocr.confidence) + '%' : ''}</span>
+      <span aria-live="polite">{ocr.status}{ocr.confidence !== null ? ' · mean confidence ' + Math.round(ocr.confidence) + '%' : ''}</span>
     </div>}
     <Field label="Label text (OCR result or typed)" id={id + 'text'}>
       <textarea id={id + 'text'} rows={5} maxLength={4000} value={text} placeholder={'Ana kumaş: %60 pamuk, %40 polyester\nAstar: 100% viscose'}
@@ -137,15 +136,15 @@ export default function LabelDecoderPanel() {
     {error && <ErrorState error={error} />}
     {rows.length > 0 && <>
       <div className="table-scroll"><table>
-        <caption className="vision-mono">Parsed rows. Unknown terms need a fibre choice; low-confidence OCR lines are marked.</caption>
+        <caption>Parsed rows. Unknown terms need a fibre choice; low-confidence OCR lines are marked.</caption>
         <thead><tr><th scope="col">Part</th><th scope="col">Label text</th><th scope="col">OCR</th><th scope="col">Fibre</th><th scope="col">%</th><th scope="col">Confirmed</th></tr></thead>
         <tbody>{rows.map(row => {
           const confidence = confidenceOf(row)
           return <tr key={row.key} className={!row.fiberId || (confidence !== null && confidence < LOW_CONFIDENCE) ? 'vision-flag' : undefined}>
             <td>{PARTS[row.part]}</td>
-            <td className="vision-mono" title={row.span ? 'line ' + (row.line + 1) + ', characters ' + row.span.join('–') : undefined}>
+            <td title={row.span ? 'line ' + (row.line + 1) + ', characters ' + row.span.join('–') : undefined}>
               {row.label || '—'}{!row.fiberId && <strong> · unknown term</strong>}<br /><small>line {row.line + 1}: {sourceLines[row.line]?.slice(0, 80)}</small></td>
-            <td className="vision-mono">{confidence === null ? 'typed' : Math.round(confidence) + '%'}{confidence !== null && confidence < LOW_CONFIDENCE ? ' · low' : ''}</td>
+            <td>{confidence === null ? 'typed' : Math.round(confidence) + '%'}{confidence !== null && confidence < LOW_CONFIDENCE && <strong> · low, check it</strong>}</td>
             <td><select aria-label={'Fibre for ' + (row.label || row.part)} value={row.fiberId} onChange={event => update(row.key, { fiberId: event.target.value })}>
               <option value="">Choose fibre</option>
               {library.fibers.map(fiber => <option key={fiber.id} value={fiber.id}>{fiber.name}</option>)}</select></td>
@@ -156,22 +155,22 @@ export default function LabelDecoderPanel() {
           </tr>
         })}</tbody>
         <tfoot><tr><th scope="row" colSpan={4}>Main fabric total</th>
-          <td colSpan={2} className={shellTotal === 100 ? 'vision-mono' : 'vision-mono error'}>{shellTotal}%</td></tr></tfoot>
+          <td colSpan={2} className={shellTotal === 100 ? undefined : 'error'}>{shellTotal}%</td></tr></tfoot>
       </table></div>
-      <div className="table-scroll"><table className="vision-table">
-        <caption className="vision-mono">Per part (parts are never merged; lining is not added to the main fabric)</caption>
+      <div className="table-scroll"><table>
+        <caption>Per part (parts are never merged; lining is not added to the main fabric)</caption>
         <thead><tr><th scope="col">Part</th><th scope="col">Total</th><th scope="col">Status</th><th scope="col">Conflicts</th></tr></thead>
         <tbody>{summaries.map(([part, summary]) => <tr key={part}>
-          <th scope="row">{PARTS[part]}</th><td className="vision-mono">{summary.total}%</td><td>{summary.status}</td>
+          <th scope="row">{PARTS[part]}</th><td>{summary.total}%</td><td>{summary.status}</td>
           <td className={summary.conflicts.length ? 'vision-conflict' : undefined}>{summary.conflicts.map(item => item.code).join(', ') || 'none'}</td>
         </tr>)}</tbody>
       </table></div>
-      <p className="vision-mono">Care symbols: unknown (not interpreted). Only the main fabric (shell) is transferred.</p>
+      <p>Care symbols: unknown (not interpreted). Only the main fabric (shell) is transferred.</p>
       <label className="vision-check"><input type="checkbox" checked={reviewed} onChange={event => setReviewed(event.target.checked)} />
         I compared every value with the physical label and approve them (user_confirmed, observed — not independently verified).</label>
       <div className="actions">
         <Button onClick={transfer} disabled={!reviewed || !shellReady}>Send main fabric to Fabric Lab</Button>
-        {!shellReady && <span className="vision-mono">Confirm every main-fabric row; it must be complete: mapped, unique and exactly 100%.</span>}
+        {!shellReady && <span>Confirm every main-fabric row; it must be complete: mapped, unique and exactly 100%.</span>}
       </div>
     </>}
   </div>

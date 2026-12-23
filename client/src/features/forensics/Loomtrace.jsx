@@ -2,21 +2,33 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider.jsx'
 import { api, apiEnvelope } from '../../services/apiClient.js'
-import { Button, EmptyState, ErrorState, Field, LoadingState, PageShell, Panel, RoomHeader } from '../../ui/index.jsx'
+import { Button, EmptyState, ErrorState, Field, LoadingState, PageShell, RoomHeader, Segmented } from '../../ui/index.jsx'
 import { openImage } from '../vision/image.js'
 import ImageStage from './ImageStage.jsx'
 import GhostCut from './GhostCut.jsx'
 import QualityTable from './QualityTable.jsx'
+import CandidatePanel from './CandidatePanel.jsx'
+import { STEP_NAMES, Steps } from './Steps.jsx'
 import { useScan } from './useScan.js'
 import { calibratePixelsPerMm, checkPerspective, DEFAULT_PROFILE_ID, DEFECT_TYPES, reviewComplete, segmentCoverage } from './lib/geometry.js'
 import { downloadQualityReport } from './lib/report.js'
 import { matchesSource, readSource, rememberSource, sameInspectionVersion } from './lib/evidence.js'
 import { detectorSettings, nextManualNumber, restoreDetectorSettings, STORES_DETECTOR } from './lib/support.js'
+import { nextPending, reviewKey } from './lib/review.js'
 import { MAX_FLATTEN_RADIUS } from './lib/detect.js'
 import './forensics.css'
 
 const TYPE_LABELS = { stain: 'Stain / leke', 'yarn-anomaly': 'Yarn anomaly / iplik kaçığı', hole: 'Hole / delik', other: 'Other / diğer' }
-const MODES = [['roi', 'Inspection region'], ['reference', 'Sound reference'], ['ruler', 'Ruler'], ['ruler2', 'Second ruler (perspective)'], ['defect', 'Add defect box']]
+// Drawing tools belong to a step, so a drag during the review can never move the scanned region.
+const TOOLS = {
+  scale: [['ruler', 'Ruler'], ['ruler2', 'Second ruler (perspective)'], ['roi', 'Inspection region'], ['reference', 'Sound reference']],
+  review: [['none', 'Choose a box'], ['defect', 'Add defect box']],
+}
+// Measured on 500 public test images at IoU 0.5: docs/evidence/caglar.md, photo mode.
+const ACCURACY = {
+  photo: 'On 500 public test photos, 6.33% of the candidates in photo mode were real defects and 11.35% of the real defects were found.',
+  reference: 'On 500 public test photos, 0.029% of the candidates in reference mode were real defects and 5.95% of the real defects were found.',
+}
 const AXES = [['x', 'X'], ['y', 'Y'], ['w', 'Width'], ['h', 'Height']]
 const round = (value, digits = 2) => Math.round(value * 10 ** digits) / 10 ** digits
 const num = value => value === '' || value === null || value === undefined ? NaN : Number(value)
@@ -63,16 +75,16 @@ function SavedInspections({ refresh, onOpen }) {
   }, [refresh])
   if (state.loading) return <LoadingState>Loading saved inspections…</LoadingState>
   if (state.error) return <ErrorState error={state.error} />
-  if (!state.data.length) return <EmptyState>No saved inspections yet.</EmptyState>
+  if (!state.data.length) return <EmptyState>No saved inspections yet. Save one in the Score step.</EmptyState>
   return <div className="table-scroll"><table>
-    <caption className="lt-caption">{state.total} saved inspections (latest 20)</caption>
-    <thead><tr><th scope="col">Roll</th><th scope="col">Segment (mm)</th><th scope="col">Grade</th><th scope="col">Updated</th><th scope="col"><span className="lt-sr">Action</span></th></tr></thead>
+    <caption>{state.total} saved inspections (latest 20)</caption>
+    <thead><tr><th scope="col">Roll</th><th scope="col">Segment (mm)</th><th scope="col">Grade</th><th scope="col">Updated</th><th scope="col"><span className="sr-only">Action</span></th></tr></thead>
     <tbody>{state.data.map(item => <tr key={item.id}>
       <th scope="row">{item.rollId}</th>
       <td>{round(item.segment.startMm, 0)}–{round(item.segment.startMm + item.segment.lengthMm, 0)}</td>
       <td>{item.result ? item.result.grade + ' · ' + round(item.result.score100) : 'Not scored'}</td>
       <td><time dateTime={item.updatedAt}>{item.updatedAt.slice(0, 16).replace('T', ' ')}</time></td>
-      <td><Button variant="quiet" onClick={() => onOpen(item)}>Open</Button></td>
+      <td><Button variant="text" onClick={() => onOpen(item)}>Open</Button></td>
     </tr>)}</tbody>
   </table></div>
 }
@@ -103,7 +115,12 @@ export default function Loomtrace() {
   const [sourceHash, setSourceHash] = useState(null)
   const fileInput = useRef(null)
   const [regions, setRegions] = useState({ roi: null, reference: null })
-  const [mode, setMode] = useState('roi')
+  const [step, setStep] = useState('photo')
+  const [mode, setMode] = useState('none')
+  const [fileName, setFileName] = useState('')
+  const [currentId, setCurrentId] = useState(null)
+  const heading = useRef(null)
+  const moved = useRef(false)
   const [rulers, setRulers] = useState({ ruler: { px: '', mm: '', line: null }, ruler2: { px: '', mm: '', line: null } })
   const [samePlane, setSamePlane] = useState(false)
   const [patterned, setPatterned] = useState(false)
@@ -134,6 +151,13 @@ export default function Loomtrace() {
   const [plan, setPlan] = useState(null)
   const calibration = useCalibration(rulers, samePlane)
 
+  // The heading of the new step takes the focus, so the keyboard and screen readers follow.
+  useEffect(() => {
+    if (!moved.current) return
+    moved.current = false
+    heading.current?.focus()
+  }, [step])
+
   const boxes = candidates.map(candidate => ({ ...candidate, ...decisions[candidate.id] }))
   const confirmed = boxes.filter(box => box.status !== 'pending')
     .map(({ id: boxId, boxPx, type, status: decision }) => ({ id: boxId, boxPx, type, status: decision }))
@@ -147,6 +171,13 @@ export default function Loomtrace() {
   const dirty = !saved || JSON.stringify(savedInput) !== JSON.stringify(input)
   const coverage = input && calibration.pixelsPerMm && input.segment.widthMm > 0 && input.segment.lengthMm > 0 ? segmentCoverage(input) : null
   const pending = boxes.filter(box => box.status === 'pending').length
+  const current = boxes.find(box => box.id === currentId) ?? boxes.find(box => box.status === 'pending') ?? boxes[0]
+
+  function goTo(name) {
+    moved.current = name !== step
+    setStep(name)
+    setMode(TOOLS[name]?.[0][0] ?? 'none')
+  }
 
   function report(error) {
     if (error.code === 'CONFLICT') setListVersion(value => value + 1)
@@ -161,6 +192,7 @@ export default function Loomtrace() {
     setCandidates([])
     setDecisions({})
     setSelected(new Set())
+    setCurrentId(null)
     setPlan(null)
   }
 
@@ -189,6 +221,7 @@ export default function Loomtrace() {
           : 'This tab cannot verify the original photo. Start a new inspection to analyse this file.')
       }
       setPhoto(image)
+      setFileName(file.name)
       if (!saved) {
         setImageSize(size)
         setRegions({
@@ -197,6 +230,7 @@ export default function Loomtrace() {
         })
       }
       setStatus(`${size.w} × ${size.h} px photo loaded locally (analysed at ${image.canvas.width} × ${image.canvas.height}). It is not uploaded.`)
+      if (!saved) goTo('scale')
     } catch (error) {
       if (current !== fileRun.current) return
       setFileError(error.message)
@@ -205,9 +239,13 @@ export default function Loomtrace() {
     }
   }
 
+  function clearFile() {
+    if (fileInput.current) fileInput.current.value = ''
+  }
+
   function newInspection() {
     fileRun.current++
-    fileInput.current.value = ''
+    clearFile()
     setReadingPhoto(false)
     setSourceHash(null)
     setFileError('')
@@ -219,7 +257,9 @@ export default function Loomtrace() {
     setRulers({ ruler: { px: '', mm: '', line: null }, ruler2: { px: '', mm: '', line: null } })
     setSamePlane(false)
     resetAnalysis()
+    setProblem(null)
     setStatus('Started a new inspection.')
+    goTo('photo')
   }
 
   function onDraw(shape) {
@@ -249,6 +289,7 @@ export default function Loomtrace() {
     const boxId = 'manual-' + counter
     setCandidates(value => [...value, { id: boxId, boxPx: rect, areaPx: Math.max(1, Math.round(rect.w * rect.h)), typeHint: 'other', deviation: 0 }])
     setDecisions(value => ({ ...value, [boxId]: { type: 'other', status: 'pending' } }))
+    setCurrentId(boxId)
     setStatus('Manual box ' + boxId + ' added. Choose its type and decision.')
   }
 
@@ -273,11 +314,36 @@ export default function Loomtrace() {
       ...result.candidates.map(candidate => [candidate.id, { type: candidate.typeHint, status: 'pending' }]),
     ]))
     setSelected(new Set())
+    setCurrentId(null)
+    goTo('review')
     setStatus(`${result.candidates.length} candidates at z > ${threshold} and area ≥ ${minArea} px${flattenRadius ? `, shading correction ${flattenRadius} px` : ''}${chroma ? ', colour channels on' : ''}. Review each one; the detector does not find every defect.`)
   }
 
   function decide(ids, change) {
     setDecisions(value => Object.fromEntries(Object.entries(value).map(([key, item]) => [key, ids.includes(key) ? { ...item, ...change } : item])))
+  }
+
+  function decideCurrent(status) {
+    const next = nextPending(boxes, current.id)
+    decide([current.id], { status })
+    setCurrentId(next ?? current.id)
+    setStatus(`Candidate ${boxes.indexOf(current) + 1} ${status}. ` +
+      (next ? `Candidate ${boxes.findIndex(box => box.id === next) + 1} is next.` : 'Every candidate is decided.'))
+  }
+
+  function onReviewKey(event) {
+    const action = step === 'review' && current && reviewKey(event)
+    if (!action) return
+    event.preventDefault()
+    if (action === 'approve') decideCurrent('approved')
+    else if (action === 'reject') decideCurrent('rejected')
+    else setCurrentId(boxes[Math.max(0, Math.min(boxes.length - 1, boxes.indexOf(current) + (action === 'next' ? 1 : -1)))].id)
+  }
+
+  function pick(boxId, select) {
+    if (select) return toggle(boxId)
+    setCurrentId(boxId)
+    if (step !== 'review') goTo('review')
   }
 
   function merge() {
@@ -313,6 +379,7 @@ export default function Loomtrace() {
     setDecisions(value => ({ ...Object.fromEntries(Object.entries(value).filter(([key]) => !removed.has(key))),
       ...Object.fromEntries(next.map(item => [item.id, { type, status: 'pending' }])) }))
     setSelected(new Set(next.map(item => item.id)))
+    setCurrentId(next[0].id)
   }
 
   function toggle(boxId) {
@@ -370,6 +437,7 @@ export default function Loomtrace() {
       setSaved(result)
       setListVersion(value => value + 1)
       setStatus(`Server score: ${round(result.result.score100)} points per 100 yd², ${result.result.grade} (profile ${profile.id}, threshold ${profile.reviewThreshold}).`)
+      goTo('report')
     } catch (error) {
       if (current === fileRun.current) report(error)
     } finally {
@@ -398,7 +466,7 @@ export default function Loomtrace() {
   function open(item) {
     fileRun.current++
     setProblem(null)
-    fileInput.current.value = ''
+    clearFile()
     setReadingPhoto(false)
     setFileError('')
     const digest = readSource(item)
@@ -429,6 +497,8 @@ export default function Loomtrace() {
     setPlan(null)
     scan.reset()
     setPhoto(null)
+    setCurrentId(null)
+    goTo(item.result ? 'report' : reviewComplete(item) ? 'score' : 'review')
     setStatus(`Opened ${item.rollId}. ` + (digest ? 'Load the original photo to see overlays and evidence.'
       : 'No verified photo in this tab. Reports will omit photo evidence.')
       + (item.detector && !restored ? ' The stored scan settings could not be read, so check them before any re-scan.' : ''))
@@ -444,182 +514,232 @@ export default function Loomtrace() {
   const canSave = user && input && ready && !photoBlocked && !inputProblems.length && dirty && !busy
   const canScore = user && saved && ready && !photoBlocked && !dirty && !busy && !pending
 
+  const scored = Boolean(saved?.result && !dirty && ready)
+  const started = Boolean(regions.roi)
+  const items = {
+    photo: { open: true, done: Boolean(photo), detail: photo ? fileName : saved ? 'Original not loaded' : readingPhoto ? 'Reading' : 'Choose a file' },
+    scale: { open: started, done: Boolean(calibration.pixelsPerMm), detail: calibration.pixelsPerMm ? round(calibration.pixelsPerMm) + ' px per mm' : 'Not calibrated' },
+    scan: { open: started && Boolean(photo), done: ready, detail: scan.running ? Math.round(scan.progress * 100) + '%' : ready ? boxes.length + (boxes.length === 1 ? ' candidate' : ' candidates') : 'Not scanned' },
+    review: { open: started, done: boxes.length > 0 && !pending, detail: boxes.length ? boxes.length - pending + ' of ' + boxes.length + ' done' : ready ? 'Nothing to review' : 'After the scan' },
+    score: { open: started, done: scored, detail: scored ? round(saved.result.score100) + ' points' : saved && !dirty ? 'Not scored' : 'After review' },
+    report: { open: started, done: false, detail: scored ? 'PDF ready' : 'After the score' },
+  }
+  const tools = photo && TOOLS[step]
+  const photoModeUsed = detector ? Boolean(restoreDetectorSettings(detector)?.photoMode) : photoMode
+  const accuracy = <p className="lt-accuracy">{ACCURACY[photoModeUsed ? 'photo' : 'reference']} Look over the whole cloth too.</p>
+  const warnings = scan.result?.warnings.map(warning => <p key={warning.code} className="lt-warning" role="alert">{warning.message}</p>)
+  const scanFirst = !ready && !scan.running && <p>Complete a scan of the selected fabric before saving or scoring this photo.</p>
+  const title = <h2 ref={heading} tabIndex={-1} id={id + 'step'}>{STEP_NAMES[step]}</h2>
+
   return <PageShell room="navy" className="lt-room">
-    <RoomHeader title="Forensics" description="Loomtrace. Rule-based textile inspection: a sound reference, robust pixel statistics, operator decisions,
-      a calibrated educational four-point score and a defect-aware cut plan. No AI diagnosis and no certification." />
-    <div className="lt-layout">
-      <Panel aria-labelledby={id + 'capture'}>
-        <div className="section-heading"><h2 id={id + 'capture'}>1 · Controlled capture</h2>
-          {(saved || photo) && <Button variant="quiet" onClick={newInspection}>New inspection</Button>}</div>
-        <p>Use uniform light, a flat camera directly above the fabric and a ruler on the same plane. Shadows, folds and perspective imitate defects.</p>
-        <Field label="Fabric photo (PNG, JPEG or WebP up to 10 MB and 16 MP)" id={id + 'file'} error={fileError}>
-          <input ref={fileInput} id={id + 'file'} type="file" disabled={Boolean(busy)} accept="image/png,image/jpeg,image/webp" aria-describedby={fileError ? id + 'file-error' : undefined}
-            onChange={event => chooseFile(event.target.files[0])} />
-        </Field>
-        {saved && fileError && <Button variant="quiet" onClick={() => {
-          fileInput.current.value = ''
-          setFileError('')
-        }}>Continue without photo</Button>}
-        {saved && !photo && !analysed && <p>Complete a scan of the selected fabric before saving or scoring this photo.</p>}
-        <label className="lt-check"><input type="checkbox" checked={patterned} onChange={event => setPatterned(event.target.checked)} />
-          Patterned fabric (stripe, plaid, print)</label>
-        {patterned && <p className="lt-note" role="note">Choose a reference covering whole pattern repeats in the same phase as the region. A mismatched phase is reported as a warning.</p>}
-        {photo && <>
-          <fieldset className="lt-modes"><legend>Drawing tool</legend>
-            {MODES.map(([value, label]) => <label key={value}><input type="radio" name={id + 'mode'} value={value} checked={mode === value}
-              onChange={() => setMode(value)} />{label}</label>)}
-          </fieldset>
-          <div className="lt-toolbar">
+    <RoomHeader title="Forensics" className="lt-header"
+      description="Loomtrace marks candidates with fixed pixel rules. You decide which are defects. It is not an AI diagnosis or a certification.">
+      {(saved || photo) && <div className="lt-roll">{segment.rollId && <strong>{segment.rollId}</strong>}
+        <Button variant="text" onClick={newInspection}>New inspection</Button></div>}
+    </RoomHeader>
+    <Steps items={items} step={step} onStep={goTo} />
+    <p aria-live="polite" className="lt-status">{status}</p>
+    {problem && <ErrorState error={problem.code === 'PARTIAL_SEGMENT' ? problem.message + ' Partial area only.' : problem} />}
+
+    <div className="lt-work" onKeyDown={onReviewKey}>
+      <div className="lt-stage-wrap"><div className="lt-stage-sticky">
+        {photo ? <ImageStage photo={photo} regions={regions} rulers={rulers} boxes={boxes} current={step === 'review' ? current?.id : null}
+          selected={selected} result={scan.result} layer={layer} zoom={zoom} mode={mode} scan={scan} onDraw={onDraw} onPick={pick} />
+          : <EmptyState className="lt-placeholder"><p>{saved ? `Load the original ${saved.imageSize.w} × ${saved.imageSize.h} px photo to view overlays.`
+            : 'Load a fabric photo. It is processed in this browser and is not uploaded.'}</p></EmptyState>}
+        {photo && <div className="lt-stage-foot">
+          {tools && <Segmented label="Drawing tool" options={tools.map(([value, label]) => ({ value, label }))} value={mode} onChange={setMode} />}
+          <div className="lt-view">
             <Field label="Overlay" id={id + 'layer'}><select id={id + 'layer'} value={layer} onChange={event => setLayer(event.target.value)}>
               <option value="boxes">Boxes only</option><option value="mask">X-ray mask</option><option value="heat">Heatmap</option></select></Field>
             <Field label={'Zoom ' + zoom + '×'} id={id + 'zoom'}><input id={id + 'zoom'} type="range" min="1" max="4" step="0.5" value={zoom}
               onChange={event => setZoom(Number(event.target.value))} /></Field>
           </div>
-        </>}
-      </Panel>
-
-      <div className="lt-stage-wrap"><div className="lt-stage-sticky">
-        {photo ? <ImageStage photo={photo} regions={regions} rulers={rulers} boxes={boxes} selected={selected} result={scan.result} layer={layer}
-          zoom={zoom} mode={mode} scan={scan} onDraw={onDraw} onPick={toggle} />
-          : <EmptyState className="lt-placeholder">{saved ? `Load the original ${saved.imageSize.w} × ${saved.imageSize.h} px photo to view overlays.`
-            : 'Load a fabric photo. It is processed in this browser and is not uploaded.'}</EmptyState>}
-        <p className="lt-legend"><span className="lt-key lt-key-roi" /> region <span className="lt-key lt-key-ref" /> reference
-          <span className="lt-key lt-key-pending" /> pending <span className="lt-key lt-key-ok" /> approved <span className="lt-key lt-key-no" /> rejected</p>
+          <p>{calibration.pixelsPerMm ? `Region ${round(regions.roi.w / calibration.pixelsPerMm, 0)} × ${round(regions.roi.h / calibration.pixelsPerMm, 0)} mm. `
+            : `Photo ${photo.originalWidth} × ${photo.originalHeight} px. `}
+            Dashed boxes with a number are waiting, solid boxes are approved, crossed boxes are rejected.</p>
+        </div>}
       </div></div>
 
-      {regions.roi && <Panel aria-labelledby={id + 'regions'}>
-        <h2 id={id + 'regions'}>2 · Regions and calibration</h2>
-        <p className="lt-mono">Coordinates are original image pixels{photo ? ` (preview ×${round(photo.scaleX, 3)})` : ''}.</p>
-        {['roi', 'reference'].map(name => <fieldset key={name} className="lt-grid4"><legend>{name === 'roi' ? 'Inspection region (ROI)' : 'Sound reference'}</legend>
-          {AXES.map(([axis, label]) => <Field key={axis} label={label} id={id + name + axis}>
-            <input id={id + name + axis} type="number" min="0" step="1" value={round(regions[name][axis], 1)} onChange={event => {
-              const value = Number(event.target.value)
-              if (!Number.isFinite(value)) return
-              const rect = clampRegion({ ...regions[name], [axis]: value }, imageSize)
-              resetAnalysis()
-              setRegions(current => ({ ...current, [name]: photo ? workerRegion(rect, photo).original : rect }))
-            }} /></Field>)}
-        </fieldset>)}
-        {['ruler', 'ruler2'].map(name => <fieldset key={name} className="lt-grid2"><legend>{name === 'ruler' ? 'Ruler' : 'Optional second ruler (other axis)'}</legend>
-          <Field label="Measured length (px)" id={id + name + 'px'}><input id={id + name + 'px'} type="number" min="0" step="0.01" value={rulers[name].px}
-            onChange={event => setRulers(value => ({ ...value, [name]: { ...value[name], px: event.target.value, line: null } }))} /></Field>
-          <Field label="Known length (mm)" id={id + name + 'mm'}><input id={id + name + 'mm'} type="number" min="0" step="0.1" value={rulers[name].mm}
-            onChange={event => setRulers(value => ({ ...value, [name]: { ...value[name], mm: event.target.value } }))} /></Field>
-        </fieldset>)}
-        <label className="lt-check"><input type="checkbox" checked={samePlane} onChange={event => setSamePlane(event.target.checked)} />
-          The ruler lies flat on the same plane as the fabric</label>
-        <p className="lt-mono" aria-live="polite">{calibration.error ? <span className="error">{calibration.error}</span>
-          : calibration.pixelsPerMm ? `Scale ${round(calibration.pixelsPerMm, 4)} px/mm (e.g. 400 px / 100 mm = 4 px/mm)` : 'Not calibrated: only pixel sizes and a schematic cut are available.'}</p>
-      </Panel>}
+      <section className="lt-panel stack" aria-labelledby={id + 'step'}>
+        {step === 'photo' && <>
+          {title}
+          <p>Use uniform light, a flat camera directly above the fabric and a ruler on the same plane. Shadows, folds and perspective imitate defects.</p>
+          <Field label="Fabric photo (PNG, JPEG or WebP up to 10 MB and 16 MP)" id={id + 'file'} error={fileError}>
+            <input ref={fileInput} id={id + 'file'} type="file" disabled={Boolean(busy)} accept="image/png,image/jpeg,image/webp" aria-describedby={fileError ? id + 'file-error' : undefined}
+              onChange={event => chooseFile(event.target.files[0])} />
+          </Field>
+          {photo && <p className="muted">Loaded: {fileName}</p>}
+          {saved && fileError && <Button variant="quiet" onClick={() => { clearFile(); setFileError('') }}>Continue without photo</Button>}
+          {saved && !photo && !analysed && <p>Complete a scan of the selected fabric before saving or scoring this photo.</p>}
+          <label className="lt-check"><input type="checkbox" checked={patterned} onChange={event => setPatterned(event.target.checked)} />
+            Patterned fabric (stripe, plaid, print)</label>
+          {patterned && <p role="note">Choose a reference covering whole pattern repeats in the same phase as the region. A mismatched phase is reported as a warning.</p>}
+          {started && <div><Button onClick={() => goTo('scale')}>Continue to Scale</Button></div>}
+        </>}
 
-      {photo && regions.roi && <Panel aria-labelledby={id + 'scan'}>
-        <h2 id={id + 'scan'}>3 · Pixel analysis</h2>
-        <label className="lt-check"><input type="checkbox" checked={photoMode} disabled={scan.running}
-          onChange={event => setPhotoMode(event.target.checked)} />Photo mode (local contrast)</label>
-        {photoMode && <p className="lt-note">Use on unevenly lit fabric to reduce false alarms. Faint or broad defects can be missed.
-          Check the entire region and add missing boxes manually. An empty scan does not establish that the fabric is clear.</p>}
-        <div className="lt-grid2">
+        {step === 'scale' && started && <>
+          {title}
+          {photo && <p>Drag along the ruler in the photo, or type its length in pixels. Then enter what it measures in millimetres.</p>}
+          {['ruler', 'ruler2'].map(name => {
+            const fields = <fieldset className="lt-grid2"><legend>{name === 'ruler' ? 'Ruler' : 'Optional second ruler (other axis)'}</legend>
+              <Field label="Measured length (px)" id={id + name + 'px'}><input id={id + name + 'px'} type="number" min="0" step="0.01" value={rulers[name].px}
+                onChange={event => setRulers(value => ({ ...value, [name]: { ...value[name], px: event.target.value, line: null } }))} /></Field>
+              <Field label="Known length (mm)" id={id + name + 'mm'}><input id={id + name + 'mm'} type="number" min="0" step="0.1" value={rulers[name].mm}
+                onChange={event => setRulers(value => ({ ...value, [name]: { ...value[name], mm: event.target.value } }))} /></Field>
+            </fieldset>
+            return name === 'ruler' ? <div key={name}>{fields}</div> :
+              <details key={name}><summary>Check perspective with a second ruler</summary>{fields}</details>
+          })}
+          <label className="lt-check"><input type="checkbox" checked={samePlane} onChange={event => setSamePlane(event.target.checked)} />
+            The ruler lies flat on the same plane as the fabric</label>
+          <p aria-live="polite">{calibration.error ? <span className="error">{calibration.error}</span>
+            : calibration.pixelsPerMm ? `Scale ${round(calibration.pixelsPerMm, 4)} px/mm (e.g. 400 px / 100 mm = 4 px/mm)` : 'Not calibrated: only pixel sizes and a schematic cut are available.'}</p>
+          <details><summary>Inspection region and sound reference</summary><div className="stack">
+            <p className="muted">Coordinates are original image pixels{photo ? ` (preview ×${round(photo.scaleX, 3)})` : ''}. A change clears the last scan.</p>
+            {['roi', 'reference'].map(name => <fieldset key={name} className="lt-grid4"><legend>{name === 'roi' ? 'Inspection region (ROI)' : 'Sound reference'}</legend>
+              {AXES.map(([axis, label]) => <Field key={axis} label={label} id={id + name + axis}>
+                <input id={id + name + axis} type="number" min="0" step="1" value={round(regions[name][axis], 1)} onChange={event => {
+                  const value = Number(event.target.value)
+                  if (!Number.isFinite(value)) return
+                  const rect = clampRegion({ ...regions[name], [axis]: value }, imageSize)
+                  resetAnalysis()
+                  setRegions(current => ({ ...current, [name]: photo ? workerRegion(rect, photo).original : rect }))
+                }} /></Field>)}
+            </fieldset>)}
+          </div></details>
+          <div><Button onClick={() => goTo(photo ? 'scan' : 'review')}>{photo ? 'Continue to Scan' : 'Continue to Review'}</Button></div>
+        </>}
+
+        {step === 'scan' && photo && started && <>
+          {title}
+          <label className="lt-check"><input type="checkbox" checked={photoMode} disabled={scan.running}
+            onChange={event => setPhotoMode(event.target.checked)} />Photo mode (local contrast)</label>
+          {photoMode && <p>Use on unevenly lit fabric to reduce false alarms. Faint or broad defects can be missed.
+            Check the entire region and add missing boxes manually. An empty scan does not establish that the fabric is clear.</p>}
           <Field label={'Sensitivity threshold z = ' + threshold} id={id + 'z'}><input id={id + 'z'} type="range" min="1.5" max="8" step="0.5" value={threshold}
             onChange={event => setThreshold(Number(event.target.value))} /></Field>
-          <Field label="Minimum area (preview px)" id={id + 'area'}><input id={id + 'area'} type="number" min="1" max="10000" step="1" value={minArea}
-            onChange={event => setMinArea(Math.max(1, Math.round(Number(event.target.value) || 1)))} /></Field>
-          <Field label="Shading correction radius (preview px, 0 = off)" id={id + 'flatten'}><input id={id + 'flatten'} type="number" min="0"
-            max={MAX_FLATTEN_RADIUS} step="1" value={flattenRadius}
-            onChange={event => setFlattenRadius(Math.min(MAX_FLATTEN_RADIUS, Math.max(0, Math.round(Number(event.target.value) || 0))))} /></Field>
-          <label className="lt-check"><input type="checkbox" checked={chroma} disabled={scan.running}
-            onChange={event => (photoMode ? setPhotoColour : setReferenceColour)(event.target.checked)} />
-            Colour channels (coloured stains on pale fabric)</label>
-        </div>
-        <p className="lt-note">Shading correction subtracts the local mean brightness, which reduces folds and uneven light but also weakens
-          large uniform stains. Changes apply on the next scan. Review every box, especially near seams, prints and folds.</p>
-        {analysed && detector && <p className="lt-mono">Last scan · {detector.algorithmVersion} · z {detector.threshold} · minimum {detector.minArea} px</p>}
-        <div className="actions">
-          <Button onClick={runScan} disabled={scan.running}>{candidates.length ? 'Re-scan' : 'Scan region'}</Button>
-          <Button variant="quiet" onClick={scan.cancel} disabled={!scan.running}>Cancel</Button>
-          <progress max="1" value={scan.progress} aria-label="Scan progress">{Math.round(scan.progress * 100)}%</progress>
-        </div>
-        {!ready && !scan.running && <p>Complete a scan of the selected fabric before saving or scoring this photo.</p>}
-        {scan.error && <ErrorState error={scan.error} />}
-        {scan.result?.warnings.map(warning => <p key={warning.code} className="lt-warning" role="alert">{warning.message}</p>)}
-      </Panel>}
-
-      {regions.roi && <Panel aria-labelledby={id + 'review'}>
-        <div className="section-heading"><h2 id={id + 'review'}>4 · Operator review</h2>
-          <span className="lt-mono">{boxes.length} boxes · {pending} pending</span></div>
-        {!boxes.length ? <EmptyState>No candidates yet. Scan the region or draw boxes with the “Add defect box” tool.</EmptyState> : <>
+          <details><summary>Area, shading and color</summary><div className="stack">
+            <Field label="Minimum area (preview px)" id={id + 'area'}><input id={id + 'area'} type="number" min="1" max="10000" step="1" value={minArea}
+              onChange={event => setMinArea(Math.max(1, Math.round(Number(event.target.value) || 1)))} /></Field>
+            <Field label="Shading correction radius (preview px, 0 = off)" id={id + 'flatten'}><input id={id + 'flatten'} type="number" min="0"
+              max={MAX_FLATTEN_RADIUS} step="1" value={flattenRadius}
+              onChange={event => setFlattenRadius(Math.min(MAX_FLATTEN_RADIUS, Math.max(0, Math.round(Number(event.target.value) || 0))))} /></Field>
+            <label className="lt-check"><input type="checkbox" checked={chroma} disabled={scan.running}
+              onChange={event => (photoMode ? setPhotoColour : setReferenceColour)(event.target.checked)} />
+              Colour channels (coloured stains on pale fabric)</label>
+            <p className="muted">Shading correction subtracts the local mean brightness, which reduces folds and uneven light but also weakens
+              large uniform stains. Changes apply on the next scan. Review every box, especially near seams, prints and folds.</p>
+          </div></details>
+          {analysed && detector && <p className="muted">Last scan · {detector.algorithmVersion} · z {detector.threshold} · minimum {detector.minArea} px</p>}
           <div className="actions">
-            <Button variant="quiet" onClick={() => setSelected(new Set(boxes.map(box => box.id)))}>Select all</Button>
-            <Button variant="quiet" onClick={() => setSelected(new Set())} disabled={!selected.size}>Clear selection</Button>
-            <Button variant="quiet" onClick={() => decide([...selected], { status: 'approved' })} disabled={!selected.size}>Approve selected</Button>
-            <Button variant="quiet" onClick={() => decide([...selected], { status: 'rejected' })} disabled={!selected.size}>Reject selected</Button>
-            <Button variant="quiet" onClick={merge} disabled={selected.size < 2}>Merge</Button>
-            <Button variant="quiet" onClick={split} disabled={selected.size !== 1}>Split</Button>
+            <Button onClick={runScan} disabled={scan.running}>{candidates.length ? 'Re-scan' : 'Scan region'}</Button>
+            <Button variant="text" onClick={scan.cancel} disabled={!scan.running}>Cancel</Button>
+            <progress max="1" value={scan.progress} aria-label="Scan progress">{Math.round(scan.progress * 100)}%</progress>
           </div>
-          <div className="table-scroll lt-candidates"><table>
-            <thead><tr><th scope="col">Select</th><th scope="col">Box</th><th scope="col">Size (px)</th><th scope="col">z / hint</th>
-              <th scope="col">Type</th><th scope="col">Decision</th></tr></thead>
-            <tbody>{boxes.map(box => <tr key={box.id} className={'lt-row-' + box.status}>
-              <td><input type="checkbox" checked={selected.has(box.id)} onChange={() => toggle(box.id)} aria-label={'Select ' + box.id} /></td>
-              <th scope="row" className="lt-mono">{box.id}</th>
-              <td className="lt-mono">{round(box.boxPx.w, 0)} × {round(box.boxPx.h, 0)}{calibration.pixelsPerMm
-                ? ` · ${round(Math.max(box.boxPx.w, box.boxPx.h) / calibration.pixelsPerMm, 1)} mm` : ''}</td>
-              <td className="lt-mono">{round(box.deviation, 1)} · {box.typeHint}</td>
-              <td><select aria-label={'Type of ' + box.id} value={box.type} onChange={event => decide([box.id], { type: event.target.value })}>
-                {DEFECT_TYPES.map(type => <option key={type} value={type}>{TYPE_LABELS[type]}</option>)}</select></td>
-              <td><select aria-label={'Decision for ' + box.id} value={box.status} onChange={event => decide([box.id], { status: event.target.value })}>
-                <option value="pending">Pending</option><option value="approved">Approve</option><option value="rejected">Reject</option></select></td>
-            </tr>)}</tbody>
-          </table></div>
+          {scanFirst}
+          {scan.error && <ErrorState error={scan.error} />}
+          {warnings}
+          {accuracy}
         </>}
-      </Panel>}
 
-      {regions.roi && <Panel aria-labelledby={id + 'segment'}>
-        <h2 id={id + 'segment'}>5 · Segment, save and score</h2>
-        <div className="lt-grid2">
-          <Field label="Roll ID" id={id + 'roll'}><input id={id + 'roll'} maxLength={120} value={segment.rollId}
-            onChange={event => setSegment(value => ({ ...value, rollId: event.target.value }))} /></Field>
-          <Field label="Segment start along roll (mm)" id={id + 'start'}><input id={id + 'start'} type="number" min="0" step="0.1" value={segment.startMm}
-            onChange={event => setSegment(value => ({ ...value, startMm: event.target.value }))} /></Field>
-          <Field label="Full fabric width (mm)" id={id + 'width'}><input id={id + 'width'} type="number" min="0" step="0.1" value={segment.widthMm}
-            onChange={event => setSegment(value => ({ ...value, widthMm: event.target.value }))} /></Field>
-          <Field label="Inspected length (mm)" id={id + 'length'}><input id={id + 'length'} type="number" min="0" step="0.1" value={segment.lengthMm}
-            onChange={event => setSegment(value => ({ ...value, lengthMm: event.target.value }))} /></Field>
-        </div>
-        <div className="actions"><Button variant="quiet" onClick={fillSegmentFromRoi}>Use calibrated ROI size</Button></div>
-        {coverage && <p className={coverage.full ? 'lt-mono' : 'lt-warning'} aria-live="polite">ROI measures {round(coverage.roiWidthMm, 1)} × {round(coverage.roiLengthMm, 1)} mm.
-          {coverage.full ? ' It covers the declared full-width segment.' : ' Partial area: it does not match the declared segment, so no normalized score or production cut plan.'}</p>}
-        {inputProblems.map(text => <p key={text} className="lt-mono">{text}</p>)}
-        {!user && <p>Analysis runs locally without an account. <Link to="/login" state={{ from: '/forensics' }}>Sign in</Link> to save, score and plan cuts.</p>}
-        <div className="actions">
-          <Button onClick={save} disabled={!canSave}>{busy === 'save' ? 'Saving…' : saved ? 'Save changes' : 'Save inspection'}</Button>
-          <Button onClick={score} disabled={!canScore || !profile}>{busy === 'score' ? 'Scoring…' : 'Score on server'}</Button>
-        </div>
-        {profileError && <p className="lt-warning">Formal scoring is blocked: the source inspection profile {DEFAULT_PROFILE_ID} is unavailable ({profileError.code ?? profileError.message}). Detection and review still work.</p>}
-        {profile && <p className="lt-note">Scoring profile <a href={profile.sourceUrl} target="_blank" rel="noreferrer">{profile.id}</a> · review threshold {profile.reviewThreshold} points per {profile.reportAreaYd2} yd². {profile.context}</p>}
-        {saved && dirty && <p className="lt-mono">Unsaved changes. Saving invalidates the stored score.</p>}
-        {pending > 0 && saved && <p className="lt-mono">Decide every pending box before scoring.</p>}
-        {problem && <ErrorState error={problem.code === 'PARTIAL_SEGMENT' ? problem.message + ' Partial area only.' : problem} />}
-        <p aria-live="polite" className="lt-status">{status}</p>
-      </Panel>}
+        {step === 'review' && started && <>
+          {title}
+          {warnings}
+          {!boxes.length ? <EmptyState><p>{ready ? 'The scan marked nothing. That does not mean the cloth is clear: look it over and use “Add defect box” under the photo.'
+            : 'No candidates yet. Scan the region, or draw boxes with “Add defect box” under the photo.'}</p>
+            {photo && !ready && <Button onClick={() => goTo('scan')}>Go to Scan</Button>}</EmptyState> : <>
+            <CandidatePanel photo={photo} boxes={boxes} current={current} pixelsPerMm={calibration.pixelsPerMm} profile={profile}
+              onType={type => decide([current.id], { type })} onDecide={decideCurrent} onMove={setCurrentId} />
+            {!pending && <div className="stack"><p>Every candidate is decided. Add any defect the scan missed, then score the segment.</p>
+              <div><Button variant="quiet" onClick={() => goTo('score')}>Continue to Score</Button></div></div>}
+          </>}
+          {accuracy}
+        </>}
 
-      {saved?.result && !dirty && ready && <Panel aria-labelledby={id + 'result'} className="lt-wide">
-        <h2 id={id + 'result'}>6 · Quality report</h2>
-        <QualityTable inspection={saved} profile={profile} />
-        <div className="lt-grid2">
-          <Field label="Operator name for the report" id={id + 'operator'}><input id={id + 'operator'} maxLength={80} value={operator}
-            onChange={event => setOperator(event.target.value)} /></Field>
-        </div>
-        {(!photo || !sourceHash) && <p className="lt-note">The PDF will omit photo evidence until the original file is verified.</p>}
-        <div className="actions"><Button onClick={exportPdf} disabled={Boolean(busy) || photoBlocked}>{busy === 'pdf' ? 'Preparing PDF…' : 'Download PDF report'}</Button></div>
-      </Panel>}
+        {step === 'score' && started && <>
+          {title}
+          <div className="lt-grid2">
+            <Field label="Roll ID" id={id + 'roll'}><input id={id + 'roll'} maxLength={120} value={segment.rollId}
+              onChange={event => setSegment(value => ({ ...value, rollId: event.target.value }))} /></Field>
+            <Field label="Segment start along roll (mm)" id={id + 'start'}><input id={id + 'start'} type="number" min="0" step="0.1" value={segment.startMm}
+              onChange={event => setSegment(value => ({ ...value, startMm: event.target.value }))} /></Field>
+            <Field label="Full fabric width (mm)" id={id + 'width'}><input id={id + 'width'} type="number" min="0" step="0.1" value={segment.widthMm}
+              onChange={event => setSegment(value => ({ ...value, widthMm: event.target.value }))} /></Field>
+            <Field label="Inspected length (mm)" id={id + 'length'}><input id={id + 'length'} type="number" min="0" step="0.1" value={segment.lengthMm}
+              onChange={event => setSegment(value => ({ ...value, lengthMm: event.target.value }))} /></Field>
+          </div>
+          <div><Button variant="text" onClick={fillSegmentFromRoi}>Use calibrated ROI size</Button></div>
+          {coverage && <p className={coverage.full ? undefined : 'lt-warning'} aria-live="polite">ROI measures {round(coverage.roiWidthMm, 1)} × {round(coverage.roiLengthMm, 1)} mm.
+            {coverage.full ? ' It covers the declared full-width segment.' : ' Partial area: it does not match the declared segment, so no normalized score or production cut plan.'}</p>}
+          {inputProblems.map(text => <p key={text}>{text}</p>)}
+          {photoBlocked && <p>{readingPhoto ? 'The photo is still loading.' : 'The chosen photo was refused. Correct it in the Photo step.'}</p>}
+          {scanFirst}
+          {!user && <p>Analysis runs locally without an account. <Link to="/login" state={{ from: '/forensics' }}>Sign in</Link> to save, score and plan cuts.</p>}
+          {saved && dirty && <p>Unsaved changes. Saving invalidates the stored score.</p>}
+          {pending > 0 && <p>Decide every pending box before scoring. {pending} left.</p>}
+          <div className="actions">
+            <Button variant={saved && !dirty ? 'quiet' : 'primary'} onClick={save} disabled={!canSave}>{busy === 'save' ? 'Saving…' : saved ? 'Save changes' : 'Save inspection'}</Button>
+            <Button variant={saved && !dirty ? 'primary' : 'quiet'} onClick={score} disabled={!canScore || !profile}>{busy === 'score' ? 'Scoring…' : 'Score on server'}</Button>
+          </div>
+          {profileError && <p className="lt-warning">Formal scoring is blocked: the source inspection profile {DEFAULT_PROFILE_ID} is unavailable ({profileError.code ?? profileError.message}). Detection and review still work.</p>}
+          {profile && <p className="muted">Scoring profile <a href={profile.sourceUrl} target="_blank" rel="noreferrer">{profile.id}</a> · review threshold {profile.reviewThreshold} points per {profile.reportAreaYd2} yd². {profile.context}</p>}
+        </>}
 
-      {regions.roi && <GhostCut inspection={saved && !dirty ? saved : input} serverReady={Boolean(ready && !photoBlocked && saved && !dirty && reviewComplete(saved))}
-        user={user} onPlan={setPlan} plan={plan} />}
-
-      {user && <Panel aria-labelledby={id + 'saved'} className="lt-wide">
-        <h2 id={id + 'saved'}>Saved inspections</h2>
-        <SavedInspections refresh={listVersion} onOpen={open} />
-      </Panel>}
+        {step === 'report' && started && <>
+          {title}
+          {scored ? <>
+            <dl className="lt-facts"><div><dt>Points per 100 yd²</dt><dd>{round(saved.result.score100)}</dd></div>
+              <div><dt>Grade</dt><dd>{saved.result.grade.replaceAll('-', ' ')}</dd></div></dl>
+            <Field label="Operator name for the report" id={id + 'operator'}><input id={id + 'operator'} maxLength={80} value={operator}
+              onChange={event => setOperator(event.target.value)} /></Field>
+            {(!photo || !sourceHash) && <p>The PDF will omit photo evidence until the original file is verified.</p>}
+            <div><Button onClick={exportPdf} disabled={Boolean(busy) || photoBlocked}>{busy === 'pdf' ? 'Preparing PDF…' : 'Download PDF report'}</Button></div>
+          </> : <EmptyState><p>The quality report opens after the segment is saved and scored on the server. Ghost Cut below can already plan around the approved boxes.</p>
+            <Button onClick={() => goTo('score')}>Go to Score</Button></EmptyState>}
+        </>}
+      </section>
     </div>
+
+    {/* Ghost Cut keeps its pieces while another step is open. */}
+    {started && <div hidden={step !== 'report'}>
+      {scored && <section className="section-rule stack" aria-labelledby={id + 'result'}><h2 id={id + 'result'}>Quality report</h2>
+        <QualityTable inspection={saved} profile={profile} /></section>}
+      <GhostCut inspection={saved && !dirty ? saved : input} serverReady={Boolean(ready && !photoBlocked && saved && !dirty && reviewComplete(saved))}
+        user={user} onPlan={setPlan} plan={plan} />
+    </div>}
+
+    {step === 'review' && boxes.length > 0 && <details className="section-rule lt-all"><summary>All candidates</summary>
+      <div className="stack">
+        <p>Select boxes here, or hold Shift and click them in the photo, to decide, merge or split them together.</p>
+        <div className="actions">
+          <Button variant="text" onClick={() => setSelected(new Set(boxes.map(box => box.id)))}>Select all</Button>
+          <Button variant="text" onClick={() => setSelected(new Set())} disabled={!selected.size}>Clear selection</Button>
+          <Button variant="text" onClick={() => decide([...selected], { status: 'approved' })} disabled={!selected.size}>Approve selected</Button>
+          <Button variant="text" onClick={() => decide([...selected], { status: 'rejected' })} disabled={!selected.size}>Reject selected</Button>
+          <Button variant="text" onClick={merge} disabled={selected.size < 2}>Merge</Button>
+          <Button variant="text" onClick={split} disabled={selected.size !== 1}>Split</Button>
+        </div>
+        <div className="table-scroll lt-candidates"><table>
+          <thead><tr><th scope="col">Select</th><th scope="col">Box</th><th scope="col">Size (px)</th><th scope="col">z / hint</th>
+            <th scope="col">Type</th><th scope="col">Decision</th></tr></thead>
+          <tbody>{boxes.map((box, index) => <tr key={box.id}>
+            <td><label className="lt-check"><input type="checkbox" checked={selected.has(box.id)} onChange={() => toggle(box.id)} aria-label={'Select ' + box.id} /></label></td>
+            <th scope="row">{index + 1} <span className="muted">{box.id}</span></th>
+            <td>{round(box.boxPx.w, 0)} × {round(box.boxPx.h, 0)}{calibration.pixelsPerMm
+              ? ` · ${round(Math.max(box.boxPx.w, box.boxPx.h) / calibration.pixelsPerMm, 1)} mm` : ''}</td>
+            <td>{round(box.deviation, 1)} · {box.typeHint}</td>
+            <td><select aria-label={'Type of ' + box.id} value={box.type} onChange={event => decide([box.id], { type: event.target.value })}>
+              {DEFECT_TYPES.map(type => <option key={type} value={type}>{TYPE_LABELS[type]}</option>)}</select></td>
+            <td><select aria-label={'Decision for ' + box.id} value={box.status} onChange={event => decide([box.id], { status: event.target.value })}>
+              <option value="pending">Pending</option><option value="approved">Approve</option><option value="rejected">Reject</option></select></td>
+          </tr>)}</tbody>
+        </table></div>
+      </div></details>}
+
+    {user && <section className="section-rule stack" aria-labelledby={id + 'saved'}>
+      <h2 id={id + 'saved'}>Saved inspections</h2>
+      <SavedInspections refresh={listVersion} onOpen={open} />
+    </section>}
   </PageShell>
 }

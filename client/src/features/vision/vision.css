@@ -1,22 +1,18 @@
-/* Vision panels render inside Discovery dialogs (champagne surface, ink text). */
-.vision-panel { display: grid; gap: .85rem; }
-.vision-picker { display: grid; gap: .6rem; }
-.vision-canvas { display: block; width: 100%; height: auto; max-height: 22rem; object-fit: contain; touch-action: none; cursor: crosshair;
-  border: 1px solid var(--border); background: var(--navy); border-radius: .1875rem; }
-.vision-grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; border: 1px solid var(--border); padding: .5rem; border-radius: .1875rem; }
-.vision-box { display: grid; gap: .6rem; border: 1px solid var(--border); padding: .7rem; border-radius: .1875rem; }
-.vision-mono { font: .82rem/1.5 "IBM Plex Mono", monospace; }
-.vision-check { display: flex; gap: .5rem; align-items: start; font-weight: 600; }
-.vision-check input { width: 1.15rem; height: 1.15rem; margin-top: .2rem; flex: none; }
-.vision-colors { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
-.vision-colors li { display: grid; grid-template-columns: 3.25rem 1fr auto auto; gap: .6rem; align-items: center; }
-.vision-flag td:first-child { box-shadow: inset 4px 0 var(--bordeaux); }
-.vision-panel table select, .vision-panel table input { min-height: 2.25rem; padding: .25rem .4rem; }
-@media (max-width: 30rem) { .vision-grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-
-.vision-inline { font-size: 0.875rem; }
-.vision-table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
-.vision-table th, .vision-table td { text-align: left; padding: 0.25rem 0.5rem; border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
-.vision-table th { font-weight: 500; }
+/* Vision panels open in the dialogs of Discovery. */
+.vision-panel { display: grid; gap: 1.25rem; }
+.vision-picker { display: grid; gap: .75rem; }
+.vision-canvas { display: block; width: 100%; height: auto; max-height: 22rem; object-fit: contain; touch-action: none; cursor: crosshair; background: var(--navy); }
+.vision-grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: .75rem; }
+.vision-box { display: grid; gap: .75rem; padding-block-start: 1rem; border-top: 1px solid var(--border); }
+.vision-box legend { float: left; width: 100%; font-size: 1.125rem; font-weight: 600; color: var(--ink); }
+.vision-row { align-items: end; }
+.vision-row .field { flex: 0 1 11rem; }
+.vision-check { display: flex; gap: .625rem; align-items: center; min-height: 2.75rem; }
+.vision-colors { list-style: none; margin: 0; padding: 0; }
+.vision-colors li { display: grid; grid-template-columns: 3.25rem 1fr auto auto; gap: .75rem; align-items: center; padding-block: .375rem; border-bottom: 1px solid var(--border); }
+.vision-flag { background: var(--surface); }
+.vision-panel :is(td, th) { padding-inline-end: .75rem; }
+.vision-panel table select { min-width: 9rem; }
+.vision-panel table input[type="number"] { min-width: 5rem; }
 .vision-swatch { display: inline-block; width: 1rem; height: 1rem; vertical-align: middle; border: 1px solid currentColor; }
-.vision-conflict { color: var(--bordeaux); font-weight: 600; }
+.vision-conflict { color: var(--danger); font-weight: 600; }

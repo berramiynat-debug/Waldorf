@@ -14,7 +14,7 @@ export default function QualityTable({ inspection, profile }) {
   const { result } = inspection
   return <div className="table-scroll lt-report">
     <table>
-      <caption className="lt-caption">Roll {inspection.rollId} · segment {fixed(inspection.segment.startMm, 0)}–
+      <caption>Roll {inspection.rollId} · segment {fixed(inspection.segment.startMm, 0)}–
         {fixed(inspection.segment.startMm + inspection.segment.lengthMm, 0)} mm · profile {inspection.profileVersion}</caption>
       <thead>
         <tr><th scope="col" rowSpan={2}>Yard strip</th><th scope="colgroup" colSpan={3}>Approved defect</th>
@@ -28,19 +28,19 @@ export default function QualityTable({ inspection, profile }) {
           const total = items.reduce((sum, row) => sum + row.points, 0)
           return items.map((row, index) => <tr key={row.id}>
             {index === 0 && <th scope="rowgroup" rowSpan={items.length}>{strip}</th>}
-            <td className="lt-mono">{row.id}</td><td>{row.type}</td>
-            <td className="lt-mono">{fixed(row.lengthMm)} / {fixed(row.lengthMm / 25.4, 2)}</td>
-            <td className="lt-mono">{row.points}</td>
-            {index === 0 && <td rowSpan={items.length} className="lt-mono">{Math.min(total, profile.capPerLinearYard)} of {total}</td>}
+            <td>{row.id}</td><td>{row.type}</td>
+            <td>{fixed(row.lengthMm)} / {fixed(row.lengthMm / 25.4, 2)}</td>
+            <td>{row.points}</td>
+            {index === 0 && <td rowSpan={items.length}>{Math.min(total, profile.capPerLinearYard)} of {total}</td>}
           </tr>)
         })}
       </tbody>
       <tfoot>
-        <tr><th scope="row" colSpan={4}>Raw / capped points (server)</th><td className="lt-mono" colSpan={2}>{result.rawPoints} / {result.cappedPoints}</td></tr>
+        <tr><th scope="row" colSpan={4}>Raw / capped points (server)</th><td colSpan={2}>{result.rawPoints} / {result.cappedPoints}</td></tr>
         <tr><th scope="row" colSpan={4}>Area · score per {profile.reportAreaYd2} yd² · review threshold {profile.reviewThreshold}</th>
-          <td className="lt-mono" colSpan={2}>{fixed(result.areaYd2, 3)} yd² · {fixed(result.score100, 2)} · <strong>{result.grade}</strong></td></tr>
+          <td colSpan={2}>{fixed(result.areaYd2, 3)} yd² · {fixed(result.score100, 2)} · <strong>{result.grade}</strong></td></tr>
       </tfoot>
     </table>
-    <p className="lt-note">Profile <a href={profile.sourceUrl} target="_blank" rel="noreferrer">{profile.id}</a>: {profile.context} {STRIP_POLICY} Holes use the {profile.holeBreakpointMm} mm rule. Not an official certification and not a whole-roll grade unless the full roll was inspected.</p>
+    <p className="muted">Profile <a href={profile.sourceUrl} target="_blank" rel="noreferrer">{profile.id}</a>: {profile.context} {STRIP_POLICY} Holes use the {profile.holeBreakpointMm} mm rule. Not an official certification and not a whole-roll grade unless the full roll was inspected.</p>
   </div>
 }
