@@ -16,8 +16,8 @@ export function formatInstant(iso, timeZone) {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return 'unknown time'
   try {
-    return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: timeZone || undefined,
-      timeZoneName: 'short' }).format(date)
+    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+      timeZone: timeZone || undefined, timeZoneName: 'short' }).format(date)
   } catch {
     return date.toISOString()
   }

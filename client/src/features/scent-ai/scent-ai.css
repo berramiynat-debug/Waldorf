@@ -62,10 +62,6 @@
 .layer-badge-unknown { font-style: italic; }
 
 /* Scent Constellation */
-.scent-views { display: flex; gap: 1.5rem; }
-.scent-views button { min-height: 2.75rem; box-shadow: inset 0 0 transparent; }
-.scent-views button:hover { box-shadow: inset 0 -3px var(--border); }
-.scent-views button[aria-pressed="true"] { font-weight: 600; box-shadow: inset 0 -3px var(--accent); }
 .constellation-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); align-items: end; gap: .75rem 1.25rem; }
 .constellation-split { display: grid; gap: 1.5rem 2.75rem; }
 .constellation-svg { display: block; width: 100%; touch-action: pan-y; cursor: grab; user-select: none; border-block: 1px solid var(--border); }

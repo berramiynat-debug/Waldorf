@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { addDays, capsuleExport, citySearchDates, compositionTotal, dayLabel, isIsoDate, linePath, measure, niceRange, todayIn, wallHour, windValue } from '../format.js'
+import { addDays, capsuleExport, citySearchDates, compositionTotal, dayLabel, formatInstant, isIsoDate, linePath, measure, niceRange, todayIn, wallHour, windValue } from '../format.js'
 import { conditionsError, emptyConditions, makeInput, toApiLocation } from '../input.js'
 
 describe('climate client helpers', () => {
@@ -7,6 +7,11 @@ describe('climate client helpers', () => {
     expect(wallHour('2026-12-16T23:00')).toBe('23:00')
     expect(wallHour('bad')).toBe('—')
     expect(dayLabel('2026-12-16')).toBe('Wed 16 Dec')
+  })
+
+  test('an instant reads as a date in the zone of the place', () => {
+    expect(formatInstant('2026-12-23T09:59:35.201Z', 'Europe/Istanbul')).toMatch(/^23 Dec 2026, 12:59 /)
+    expect(formatInstant('bad')).toBe('unknown time')
   })
 
   test('a city search asks for today and tomorrow, so either calendar day of the city is covered', () => {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { apiEnvelope } from '../../services/apiClient.js'
 import { Button, EmptyState, ErrorState, Field, LoadingState } from '../../ui/index.jsx'
+import { useWidth } from '../../ui/useWidth.js'
 
 const LAYER_OPTIONS = [
   { value: 'all', label: 'All layers' },
@@ -134,15 +135,7 @@ export default function ScentConstellationPanel() {
   const [focusedId, setFocusedId] = useState(null)
   const [dragging, setDragging] = useState(false)
   const dragRef = useRef(null)
-  const [shell, setShell] = useState(null)
-  const [width, setWidth] = useState(700)
-
-  useEffect(() => {
-    if (!shell) return
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(280, Math.round(entry.contentRect.width))))
-    observer.observe(shell)
-    return () => observer.disconnect()
-  }, [shell])
+  const [shell, width] = useWidth()
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -273,7 +266,7 @@ export default function ScentConstellationPanel() {
   return <section aria-labelledby="constellation-title" className="stack">
     <div className="section-heading">
       <h2 id="constellation-title">Note co-occurrence graph</h2>
-      <div className="scent-views" role="group" aria-label="Constellation view">
+      <div className="words" role="group" aria-label="Constellation view">
         <button type="button" aria-pressed={graph} onClick={() => setView('graph')}>Graph view</button>
         <button type="button" aria-pressed={!graph} onClick={() => setView('table')}>Table view</button>
       </div>
@@ -322,7 +315,7 @@ export default function ScentConstellationPanel() {
             <Button variant="text" onClick={resetView}>Reset view</Button>
           </div>
         </div>
-        <div ref={setShell}>
+        <div ref={shell}>
           <svg className={'constellation-svg' + (dragging ? ' is-dragging' : '')} height={height}
             viewBox={'0 0 ' + width + ' ' + height} role="group" aria-label="Note co-occurrence constellation graph"
             onPointerDown={handlePointerDown} onPointerMove={handlePointerMove}

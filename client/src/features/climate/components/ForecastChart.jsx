@@ -1,10 +1,16 @@
 import { useId, useMemo, useState } from 'react'
-import { Button, Field } from '../../../ui/index.jsx'
+import { Field } from '../../../ui/index.jsx'
+import { useWidth } from '../../../ui/useWidth.js'
 import { dayLabel, linePath, measure, niceRange, wallHour, windValue } from '../format.js'
 
-const W = 720
-const H = 220
-const PAD = { left: 44, right: 44, top: 12, bottom: 28 }
+const H = 280
+const PAD = { left: 40, right: 60, top: 14, bottom: 30 }
+// Shape tells the series apart, so the chart also reads without its colors.
+const samples = {
+  temperature: <path className="chart-temp" d="M0 9H34" />,
+  precipitation: <path className="chart-rain" d="M4 18V6h7v12zM14 18V1h7v17zM24 18V9h7v9z" />,
+  wind: <path className="chart-wind" d="M0 9H34" />,
+}
 
 /**
  * Hourly forecast chart in the forecast's local time. Missing values are gaps, never zeros.
@@ -21,6 +27,7 @@ export function ForecastChart({ forecast, windUnit = 'km/h' }) {
   const hours = useMemo(() => forecast.hourly.filter(hour => day === 'all' || hour.date === day), [forecast, day])
   const hourIndex = hours.findIndex(hour => hour.time === chosenHour)
   const inspected = hourIndex >= 0 ? hours[hourIndex] : null
+  const [host, W] = useWidth()
   const innerW = W - PAD.left - PAD.right
   const innerH = H - PAD.top - PAD.bottom
   const temps = hours.map(hour => hour.temperatureC)
@@ -31,23 +38,25 @@ export function ForecastChart({ forecast, windUnit = 'km/h' }) {
   const rMax = Math.max(1, ...rain.filter(Number.isFinite))
   const step = hours.length > 1 ? innerW / (hours.length - 1) : innerW
   const missing = temps.filter(value => !Number.isFinite(value)).length
-  const tickEvery = Math.max(1, Math.ceil(hours.length / 8))
+  const tickEvery = Math.max(1, Math.ceil(hours.length / Math.max(2, Math.floor(innerW / (day === 'all' ? 100 : 60)))))
   const summary = `Hourly forecast for ${day === 'all' ? 'all days' : dayLabel(day)}. Temperature ${tRange.min} to ${tRange.max} °C` +
     `${missing ? `, ${missing} hours missing` : ''}. A data table follows.`
 
   return <div className="stack climate-chart">
-    <div className="actions" role="group" aria-label="Day">
-      <Button variant={day === 'all' ? 'primary' : 'quiet'} aria-pressed={day === 'all'} onClick={() => setDay('all')}>All days</Button>
-      {days.map(date => <Button key={date} variant={day === date ? 'primary' : 'quiet'} aria-pressed={day === date}
-        onClick={() => setDay(date)}>{dayLabel(date)}</Button>)}
+    <div className="section-heading">
+    <div className="words" role="group" aria-label="Day">
+      <button type="button" aria-pressed={day === 'all'} onClick={() => setDay('all')}>All days</button>
+      {days.map(date => <button key={date} type="button" aria-pressed={day === date} onClick={() => setDay(date)}>{dayLabel(date)}</button>)}
     </div>
     <fieldset className="climate-legend">
-      <legend>Series</legend>
+      <legend className="sr-only">Series</legend>
       {[['temperature', 'Temperature (°C)'], ['precipitation', 'Precipitation (mm)'], ['wind', `Wind (${windUnit})`]].map(([key, label]) =>
-        <label key={key} className={'legend-' + key}><input type="checkbox" checked={series[key]}
-          onChange={event => setSeries(value => ({ ...value, [key]: event.target.checked }))} /> {label}</label>)}
+        <label key={key}><input type="checkbox" checked={series[key]}
+          onChange={event => setSeries(value => ({ ...value, [key]: event.target.checked }))} />
+          <svg width="34" height="18" aria-hidden="true">{samples[key]}</svg>{label}</label>)}
     </fieldset>
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby={id + '-desc'} className="climate-svg">
+    </div>
+    <div ref={host}><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby={id + '-desc'} className="climate-svg" height={H}>
       <desc id={id + '-desc'}>{summary}</desc>
       <g transform={`translate(${PAD.left},${PAD.top})`}>
         <rect width={innerW} height={innerH} className="chart-frame" />
@@ -61,9 +70,10 @@ export function ForecastChart({ forecast, windUnit = 'km/h' }) {
         <text className="chart-tick" x={-8} y={8} textAnchor="end">{tRange.max}°</text>
         <text className="chart-tick" x={-8} y={innerH} textAnchor="end">{tRange.min}°</text>
         {series.precipitation && <text className="chart-tick" x={innerW - 6} y={14} textAnchor="end">{Math.round(rMax * 10) / 10} mm max</text>}
+        {series.wind && [[wRange.max, 8], [wRange.min, innerH]].map(([value, y]) => <text key={y} className="chart-tick" x={innerW + 6} y={y}>{value} {windUnit}</text>)}
         {inspected && <line className="chart-marker" x1={hourIndex * step} x2={hourIndex * step} y1={0} y2={innerH} />}
       </g>
-    </svg>
+    </svg></div>
     <div className="climate-inline">
       <Field label="Inspect an hour" id={id + '-hour'}><select id={id + '-hour'} value={inspected ? chosenHour : ''}
         onChange={event => setHour(event.target.value)}>

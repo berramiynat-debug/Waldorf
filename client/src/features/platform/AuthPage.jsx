@@ -3,7 +3,10 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../../services/apiClient.js'
 import { useAuth } from '../../app/AuthProvider.jsx'
 import { returnPath } from '../../app/returnPath.js'
-import { Button, ErrorState, Field, Panel, PageShell, RoomHeader } from '../../ui/index.jsx'
+import { Button, ErrorState, Field, PageShell } from '../../ui/index.jsx'
+import { FlatCloth } from '../material/ClothCanvas.jsx'
+import { houseCloth } from './houseCloth.js'
+import './entrance.css'
 
 export default function AuthPage() {
   const location = useLocation()
@@ -24,16 +27,19 @@ export default function AuthPage() {
       setStatus({ pending: false, error })
     }
   }
-  return <PageShell room="bordeaux"><RoomHeader title={title} />
-    <Panel className="narrow"><form className="stack" onSubmit={submit}>
+  return <PageShell room="bordeaux" className="auth">
+    <div className="auth-cloth"><FlatCloth spec={houseCloth} repeat={620} thread={5} folds /></div>
+    <form className="stack auth-form" onSubmit={submit}>
+      <h1>{title}</h1>
+      <p>{registering ? 'An account keeps your designs, their revisions and your looks.' : 'Open your designs, looks and saved plans.'}</p>
       <Field label="Email" id="email"><input id="email" type="email" autoComplete="email" required
         value={values.email} onChange={event => setValues({ ...values, email: event.target.value })} /></Field>
       <Field label="Password" id="password"><input id="password" type="password" minLength={8} maxLength={72}
         autoComplete={registering ? 'new-password' : 'current-password'} required value={values.password}
         onChange={event => setValues({ ...values, password: event.target.value })} /></Field>
       {status.error && <ErrorState error={status.error} />}
-      <Button type="submit" disabled={status.pending}>{status.pending ? 'Please wait…' : title}</Button>
-      <Link to={registering ? '/login' : '/register'} state={location.state}>{registering ? 'Sign in instead' : 'Create an account'}</Link>
-    </form></Panel>
+      <div className="actions"><Button type="submit" disabled={status.pending}>{status.pending ? 'Please wait…' : title}</Button>
+      <Link className="button button-text" to={registering ? '/login' : '/register'} state={location.state}>{registering ? 'Sign in instead' : 'Create an account'}</Link></div>
+    </form>
   </PageShell>
 }

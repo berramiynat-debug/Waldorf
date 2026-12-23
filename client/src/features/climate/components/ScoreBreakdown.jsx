@@ -6,8 +6,7 @@ export function ScoreHeadline({ result }) {
   if (result.score === null) return <p><strong>Not rankable</strong> · {result.notes[0] ?? 'Critical data is missing.'}</p>
   return <p className="climate-score">
     <span className="climate-score-value">{Math.round(result.score)}</span><span>/100 heuristic fit</span>
-    <span className={'climate-badge confidence-' + result.confidence}>{result.confidence} confidence</span>
-    <span>coverage {percent(result.coverage)}</span>
+    <span>{result.confidence} confidence, coverage {percent(result.coverage)}</span>
   </p>
 }
 
@@ -20,7 +19,7 @@ export function ScoreBreakdown({ result }) {
       <tbody>{result.criteria.map(row => <tr key={row.key}>
         <th scope="row">{criterionNames[row.key] ?? row.key}</th><td>{row.weight}</td>
         <td>{row.score === null ? 'unknown' : Math.round(row.score * 100) + '/100'}</td>
-        <td><span className={'climate-badge status-' + row.status}>{row.status}</span></td>
+        <td className={'status-' + row.status}>{row.status}</td>
         <td>{row.basis.length ? row.basis.join('; ') : 'No evidence'}</td></tr>)}</tbody>
     </table></div>
     {result.notes.length > 0 && <ul className="climate-notes">{result.notes.map(note => <li key={note}>{note}</li>)}</ul>}

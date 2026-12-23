@@ -17,9 +17,9 @@ export function describeLocation(location) {
 /**
  * Chooses a forecast location without any unapproved geocoder: city names resolve through the shared
  * weather gateway (Open-Meteo geocoding via the server), coordinates can be typed, and device
- * geolocation is requested only after explicit consent.
+ * geolocation is requested only after explicit consent. Children, such as the dates, join the same row.
  */
-export function LocationPicker({ value, onChange }) {
+export function LocationPicker({ value, onChange, children }) {
   const id = useId()
   const [mode, setMode] = useState('city')
   const [city, setCity] = useState('')
@@ -89,22 +89,24 @@ export function LocationPicker({ value, onChange }) {
   }
 
   return <div className="stack climate-location">
-    <div className="climate-segmented" role="group" aria-label="Location input">
-      <Button variant={mode === 'city' ? 'primary' : 'quiet'} aria-pressed={mode === 'city'} onClick={() => setMode('city')}>City</Button>
-      <Button variant={mode === 'coordinates' ? 'primary' : 'quiet'} aria-pressed={mode === 'coordinates'} onClick={() => setMode('coordinates')}>Coordinates</Button>
-      <Button variant="quiet" onClick={() => setConsent(true)} disabled={busy}>Use my location</Button>
+    <div className="actions">
+      <div className="words" role="group" aria-label="Location input">
+        <button type="button" aria-pressed={mode === 'city'} onClick={() => setMode('city')}>City</button>
+        <button type="button" aria-pressed={mode === 'coordinates'} onClick={() => setMode('coordinates')}>Coordinates</button>
+      </div>
+      <Button variant="text" onClick={() => setConsent(true)} disabled={busy}>Use my location</Button>
     </div>
-    {mode === 'city' ? <form className="climate-inline" onSubmit={findCity}>
+    <div className="climate-bar">{mode === 'city' ? <form className="climate-inline" onSubmit={findCity}>
       <Field label="City" id={id + '-city'}><input id={id + '-city'} value={city} maxLength={100} autoComplete="address-level2"
         onChange={event => setCity(event.target.value)} placeholder="e.g. İzmir" /></Field>
-      <Button type="submit" disabled={busy}>{busy ? 'Searching…' : 'Find city'}</Button>
+      <Button type="submit" variant={value ? 'quiet' : 'primary'} disabled={busy}>{busy ? 'Searching…' : 'Find city'}</Button>
     </form> : <form className="climate-inline" onSubmit={useCoordinates}>
       <Field label="Latitude" id={id + '-lat'}><input id={id + '-lat'} inputMode="decimal" value={lat} onChange={event => setLat(event.target.value)} /></Field>
       <Field label="Longitude" id={id + '-lon'}><input id={id + '-lon'} inputMode="decimal" value={lon} onChange={event => setLon(event.target.value)} /></Field>
       <Field label="Timezone" id={id + '-zone'}><select id={id + '-zone'} value={zone} onChange={event => setZone(event.target.value)}>
         {zoneList.map(item => <option key={item} value={item}>{item}</option>)}</select></Field>
-      <Button type="submit">Use coordinates</Button>
-    </form>}
+      <Button type="submit" variant={value ? 'quiet' : 'primary'}>Use coordinates</Button>
+    </form>}{children}</div>
     {candidates.length > 0 && <fieldset className="climate-candidates">
       <legend>Several places match. Choose one:</legend>
       {candidates.map(item => <Button key={`${item.latitude},${item.longitude}`} variant="quiet" onClick={() => choose({

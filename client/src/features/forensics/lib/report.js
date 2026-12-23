@@ -63,14 +63,11 @@ export async function buildQualityReport({ inspection, profile, operator, photo,
   let y = 0
 
   function page() {
-    pdf.setFillColor('#A1AD98')
-    pdf.rect(0, 0, 210, 297, 'F')
-    pdf.setFillColor('#354C41')
-    pdf.rect(0, 0, 210, 32, 'F')
-    pdf.setTextColor('#F1E6D9')
+    pdf.setTextColor('#211C22')
     pdf.setFontSize(18)
     pdf.text('WALDORF · LOOMTRACE kalite raporu / quality report', 14, 20)
-    pdf.setTextColor('#211C22')
+    pdf.setFillColor('#211C22')
+    pdf.rect(14, 28, 182, 0.8, 'F')
     y = 42
   }
   function ensure(height) {

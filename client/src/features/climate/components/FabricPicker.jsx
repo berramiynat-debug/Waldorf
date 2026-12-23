@@ -47,17 +47,17 @@ export function FabricPicker({ fibers, value, onChange }) {
   }
 
   return <div className="stack">
-    <div className="climate-grid">
+    <div className="climate-pick">
       <div className="stack">
         <h3>Saved fabric designs</h3>
         {designs.state === 'loading' && <p role="status">Loading your designs…</p>}
         {designs.state === 'unavailable' && <p className="climate-muted">Your saved designs are not available right now. Use the draft or a manual composition.</p>}
         {designs.state === 'error' && <p className="error" role="alert">{designs.message}</p>}
         {designs.state === 'ready' && !designs.items.length && <p className="climate-muted">You have no saved fabric designs yet.</p>}
-        {designs.items.map(design => <Button key={design.id} variant="quiet" disabled={full || value.some(item => item.key === design.id)}
+        {designs.items.map(design => <Button key={design.id} variant="text" disabled={full || value.some(item => item.key === design.id)}
           onClick={() => add({ key: design.id, label: design.name + ' (saved design)', ref: { type: 'design', designId: design.id } })}>
           Add “{design.name}”</Button>)}
-        {fabricDraft && <Button variant="quiet" disabled={full || value.some(item => item.key === 'draft')}
+        {fabricDraft && <Button variant="text" disabled={full || value.some(item => item.key === 'draft')}
           onClick={() => add({ key: 'draft', label: 'Current Fabric Lab draft', ref: { type: 'spec', name: 'Fabric Lab draft', spec: fabricDraft } })}>
           Add current Fabric Lab draft</Button>}
       </div>
@@ -71,24 +71,24 @@ export function FabricPicker({ fibers, value, onChange }) {
           <Field label="Percent" id={`${id}-pct-${index}`}>
             <input id={`${id}-pct-${index}`} type="number" min={0.01} max={100} step={0.01} value={row.pct}
               onChange={event => setRows(rows.map((item, at) => at === index ? { ...item, pct: Number(event.target.value) } : item))} /></Field>
-          {rows.length > 1 && <Button variant="quiet" aria-label={`Remove fiber ${index + 1}`} onClick={() => setRows(rows.filter((_, at) => at !== index))}>Remove</Button>}
+          {rows.length > 1 && <Button variant="text" aria-label={`Remove fiber ${index + 1}`} onClick={() => setRows(rows.filter((_, at) => at !== index))}>Remove</Button>}
         </div>)}
         <p className={total === 100 && !duplicate ? 'climate-muted' : 'error'} aria-live="polite">Total {total}%{duplicate ? ' · duplicate fibers' : ''}</p>
         <div className="actions">
-          <Button variant="quiet" disabled={rows.length >= 6} onClick={() => setRows([...rows, { fiberId: fibers.find(fiber => !rows.some(row => row.fiberId === fiber)) ?? fibers[0], pct: 0 }])}>Add fiber</Button>
+          <Button variant="text" disabled={rows.length >= 6} onClick={() => setRows([...rows, { fiberId: fibers.find(fiber => !rows.some(row => row.fiberId === fiber)) ?? fibers[0], pct: 0 }])}>Add fiber</Button>
         </div>
         <div className="climate-inline">
           <Field label="Structure (optional)" id={id + '-structure'}><select id={id + '-structure'} value={structure} onChange={event => setStructure(event.target.value)}>
             <option value="">Unknown</option>{STRUCTURES.map(item => <option key={item} value={item}>{item}</option>)}</select></Field>
           <Field label="Mass g/m² (optional)" id={id + '-gsm'}><input id={id + '-gsm'} type="number" min={1} max={6000} value={gsm} onChange={event => setGsm(event.target.value)} /></Field>
         </div>
-        <Button type="submit" disabled={full}>Add manual fabric</Button>
+        <div><Button type="submit" variant="quiet" disabled={full}>Add manual fabric</Button></div>
       </form>
     </div>
     {error && <p className="error" role="alert">{error}</p>}
-    {value.length > 0 && <ul className="climate-chips" aria-label="Fabrics to compare">
+    {value.length > 0 && <ul className="climate-chosen" aria-label="Fabrics to compare">
       {value.map(item => <li key={item.key}>{item.label}
-        <Button variant="quiet" aria-label={'Remove ' + item.label} onClick={() => onChange(value.filter(row => row.key !== item.key))}>×</Button></li>)}
+        <Button variant="text" aria-label={'Remove ' + item.label} onClick={() => onChange(value.filter(row => row.key !== item.key))}>Remove</Button></li>)}
     </ul>}
   </div>
 }

@@ -1,0 +1,26 @@
+/* Maison and the sign-in pages: cloth from edge to edge, words on a sewn label. */
+:is(.maison, .auth) { padding-block-start: 0; }
+:is(.maison, .auth) .page-inner { max-width: none; }
+.maison-cloth { position: relative; display: grid; align-items: center; min-height: min(40rem, 72svh); margin-inline: calc(-1 * var(--gutter)); padding: 3rem clamp(1rem, 5vw, 4.5rem); overflow: hidden; background: #4A2234; }
+.maison-label { position: relative; display: grid; gap: 1.5rem; max-width: 37.5rem; padding: 3.25rem; }
+.maison-label::before { content: ""; position: absolute; inset: .625rem .75rem; border: solid transparent; border-width: 0 2px; border-image: repeating-linear-gradient(to bottom, #9A8890 0 8px, transparent 8px 13px) 2; pointer-events: none; }
+.maison-label h1 { font-size: clamp(2.5rem, 5vw, 3.75rem); }
+.maison-label .actions { position: relative; gap: .75rem 1.5rem; }
+.maison-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 2.75rem 2rem; max-width: 90rem; margin: 2.75rem auto 0; }
+.maison-groups section { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: start; gap: 1.25rem; }
+.maison-groups ul { display: grid; gap: .5rem; margin: .5rem 0 0; padding: 0; list-style: none; }
+.maison-groups a { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 600; }
+.maison-groups p { margin-block-start: -.375rem; }
+
+.auth { padding-block-end: 0; }
+.auth .page-inner { display: grid; margin-inline: calc(-1 * var(--gutter)); }
+.auth-cloth { position: relative; min-height: 9rem; overflow: hidden; background: #4A2234; }
+.auth-form { align-content: center; gap: 1.5rem; width: 100%; max-width: 33rem; padding: 2rem var(--gutter) 3rem; }
+@media (min-width: 56rem) {
+  .auth .page-inner { grid-template-columns: minmax(0, 1fr) minmax(0, 36rem); min-height: calc(100svh - var(--header)); }
+  .auth-form { padding-inline: 4rem; max-width: none; }
+}
+@media (max-width: 48rem) {
+  .maison-cloth { padding: 6rem var(--gutter) 1.5rem; }
+  .maison-label { padding: 2rem 1.75rem; }
+}

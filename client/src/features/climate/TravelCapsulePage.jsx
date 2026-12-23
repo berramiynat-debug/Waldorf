@@ -94,19 +94,18 @@ export default function TravelCapsulePage() {
   const dirty = lastInput && JSON.stringify(makeInput(state)) !== JSON.stringify(lastInput)
 
   return <PageShell room="navy" className="climate-room">
-    <RoomHeader title="Travel Capsule" description="Plan a small, weather-aware capsule from your own wardrobe, with optional archived catalogue suggestions. Uses the forecast where it exists and your labeled assumptions elsewhere." />
+    <RoomHeader title="Travel Capsule" description="Pack a small capsule from your own wardrobe. Days with a forecast use it. For the other days you add your own labeled assumption." />
     <ClimateNav />
     <div className="stack">
       <Panel aria-labelledby={id + '-trip'}>
         <h2 id={id + '-trip'}>Trip</h2>
-        {plan && <p className="climate-badge">Editing saved plan “{plan.name}” · revision {plan.version}</p>}
-        <LocationPicker value={destination} onChange={setDestination} />
-        <div className="climate-inline">
+        {plan && <p>Editing saved plan “{plan.name}” · revision {plan.version}</p>}
+        <LocationPicker value={destination} onChange={setDestination}>
           <Field label="Departure (local date)" id={id + '-start'}><input id={id + '-start'} type="date" value={startDate} onChange={event => setStartDate(event.target.value)} /></Field>
           <Field label="Return (inclusive)" id={id + '-end'}><input id={id + '-end'} type="date" value={endDate} onChange={event => setEndDate(event.target.value)} /></Field>
           <Field label="Item limit" id={id + '-limit'}><input id={id + '-limit'} type="number" min={0} max={40} value={limit}
             onChange={event => setLimit(Math.max(0, Math.min(40, Math.trunc(Number(event.target.value) || 0))))} /></Field>
-        </div>
+        </LocationPicker>
         {dateError && <p className="error" role="alert">{dateError}</p>}
         <label className="climate-check"><input type="checkbox" checked={includeCatalog} onChange={event => setIncludeCatalog(event.target.checked)} />
           Include suggestions from the verified catalogue (labeled “not owned”)</label>
@@ -124,8 +123,8 @@ export default function TravelCapsulePage() {
           {uncovered.map(date => assumptions[date]
             ? <div key={date} className="stack"><ConditionsEditor legend={`Assumption for ${dayLabel(date)}`} value={assumptions[date]}
               onChange={value => setAssumptions({ ...assumptions, [date]: value })} />
-            <Button variant="quiet" onClick={() => { const next = { ...assumptions }; delete next[date]; setAssumptions(next) }}>Remove assumption for {dayLabel(date)}</Button></div>
-            : <Button key={date} variant="quiet" onClick={() => setAssumptions({ ...assumptions, [date]: emptyConditions })}>Add assumption for {dayLabel(date)}</Button>)}
+            <Button variant="text" onClick={() => { const next = { ...assumptions }; delete next[date]; setAssumptions(next) }}>Remove assumption for {dayLabel(date)}</Button></div>
+            : <Button key={date} variant="text" onClick={() => setAssumptions({ ...assumptions, [date]: emptyConditions })}>Add assumption for {dayLabel(date)}</Button>)}
         </fieldset>}
         <div className="actions">
           <Button onClick={() => generate()} disabled={!destination || Boolean(dateError) || Boolean(assumptionError) || run.status === 'loading'}>
@@ -174,15 +173,15 @@ function CapsuleResult({ result, locked, excluded, onLock, onExclude }) {
       <meter className="climate-meter" min={0} max={1} value={result.coverage.ratio} aria-label="Weighted need coverage">{percent(result.coverage.ratio)}</meter>
       {result.warnings.map(row => <p key={row.code + (row.id ?? '')} className="error" role="alert">{row.message}</p>)}
       {!result.capsule.length && <EmptyState>No items were selected. {result.feasible ? 'Add items to your saved looks, include catalogue suggestions or raise the limit.' : ''}</EmptyState>}
-      <ul className="cards">{result.capsule.map(item => <li key={item.id} className="climate-card">
+      <ul className="climate-rows">{result.capsule.map(item => <li key={item.id} className="climate-card">
         <h3>{item.product.name}</h3>
-        <p>{slotLabel(item.slot)} · {item.owned ? <span className="climate-badge">owned (saved look)</span> : <span className="climate-badge status-unknown">not owned · catalogue suggestion</span>}
-          {item.locked && <span className="climate-badge">locked</span>}</p>
+        <p>{slotLabel(item.slot)} · {item.owned ? <span>owned (saved look)</span> : <strong>not owned · catalogue suggestion</strong>}
+          {item.locked && <> · <strong>locked</strong></>}</p>
         <p>Shell: {item.product.shellComposition?.map(row => `${row.pct}% ${row.fiberId}`).join(', ') ?? 'unknown'} · suits {item.compatibleDays} of {result.days.length} days</p>
         <SourceBadge source={item.product.source} />
         <div className="actions no-print">
-          <Button variant="quiet" aria-pressed={locked.includes(item.id)} onClick={() => onLock(item.id)}>{locked.includes(item.id) ? 'Unlock' : 'Lock'}</Button>
-          <Button variant="quiet" aria-pressed={excluded.includes(item.id)} onClick={() => onExclude(item.id)}>{excluded.includes(item.id) ? 'Include again' : 'Exclude'}</Button>
+          <Button variant="text" aria-pressed={locked.includes(item.id)} onClick={() => onLock(item.id)}>{locked.includes(item.id) ? 'Unlock' : 'Lock'}</Button>
+          <Button variant="text" aria-pressed={excluded.includes(item.id)} onClick={() => onExclude(item.id)}>{excluded.includes(item.id) ? 'Include again' : 'Exclude'}</Button>
         </div>
       </li>)}</ul>
       {excluded.length > 0 && <p className="climate-muted">Excluded for the next run: {excluded.length} item(s). Use “Rerun capsule” to apply lock and exclude changes.</p>}
@@ -192,25 +191,25 @@ function CapsuleResult({ result, locked, excluded, onLock, onExclude }) {
 
     <Panel aria-labelledby="capsule-days" className="climate-print">
       <h2 id="capsule-days">Daily outfits</h2>
-      <div className="table-scroll"><table>
+      <div className="table-scroll climate-outfits"><table>
         <thead><tr><th scope="col">Date</th><th scope="col">Weather basis</th><th scope="col">Conditions</th><th scope="col">Outfit</th><th scope="col">Unmet needs</th></tr></thead>
         <tbody>{result.days.map(day => <tr key={day.date}>
           <th scope="row">{dayLabel(day.date)}</th>
           <td>{day.source === 'forecast' ? 'Forecast' : day.source === 'manual' ? 'Your assumption' : 'Unknown'}</td>
           <td>{day.weatherKnown ? (day.conditions.flags.join(', ') || 'comfortable') : day.note}</td>
           <td>{Object.entries(day.outfit).map(([slot, itemId]) => `${slotLabel(slot)}: ${names[itemId]}`).join(' · ') || '—'}</td>
-          <td>{day.unmet.length ? day.unmet.map(row => row.reason).join(' ') : 'None'}</td>
+          <td>{day.unmet.length ? <ul className="climate-notes">{day.unmet.map(row => <li key={row.reason}>{row.reason}</li>)}</ul> : 'None'}</td>
         </tr>)}</tbody>
       </table></div>
     </Panel>
 
     <Panel aria-labelledby="capsule-checklist" className="climate-print">
       <h2 id="capsule-checklist">Packing checklist</h2>
-      {Object.entries(bySlot).map(([slot, items]) => <fieldset key={slot} className="climate-prefs"><legend>{slotLabel(slot)}</legend>
+      <div className="climate-list">{Object.entries(bySlot).map(([slot, items]) => <fieldset key={slot} className="climate-prefs"><legend>{slotLabel(slot)}</legend>
         {items.map(item => <label key={item.id} className="climate-check"><input type="checkbox" checked={packed.includes(item.id)}
           onChange={event => setPacked(event.target.checked ? [...packed, item.id] : packed.filter(value => value !== item.id))} />
           {item.product.name}{item.owned ? '' : ' (not owned)'}</label>)}
-      </fieldset>)}
+      </fieldset>)}</div>
       {result.unmetNeeds.length > 0 && <p>Still missing: {result.unmetNeeds.map(slotLabel).join(', ')}. These are generic needs, not product claims.</p>}
       {result.reminders.map(text => <p key={text} className="climate-muted">{text}</p>)}
       <p className="climate-muted">{result.disclaimer} Checklist ticks stay in this browser tab only.</p>
@@ -247,8 +246,8 @@ function SavePanel({ input, result, plan, dirty, onSaved }) {
       <Field label="Plan name" id={id + '-name'}><input id={id + '-name'} value={name} maxLength={120} onChange={event => setName(event.target.value)} /></Field>
       <Button onClick={() => save(false)} disabled={dirty || state.status === 'saving'}>{plan ? 'Save as new revision' : 'Save plan'}</Button>
       {plan && <Button variant="quiet" onClick={() => save(true)} disabled={dirty || state.status === 'saving'}>Save as a new plan</Button>}
-      <Button variant="quiet" onClick={() => window.print()}>Print checklist</Button>
-      <Button variant="quiet" onClick={exportJson}>Export JSON</Button>
+      <Button variant="text" onClick={() => window.print()}>Print checklist</Button>
+      <Button variant="text" onClick={exportJson}>Export JSON</Button>
     </div>
     <p className="climate-muted">The server recomputes the capsule when saving. Saved destinations keep only rounded coordinates.</p>
     {state.status === 'saved' && <p role="status">Saved {formatInstant(state.at)}.</p>}
@@ -299,16 +298,16 @@ function PlansPanel({ refreshKey, activeId, onOpen, onChanged, onDeleted }) {
     <h2 id={id + '-plans'}>Saved plans</h2>
     {list.status === 'loading' && <LoadingState>Loading your plans…</LoadingState>}
     {list.status === 'error' && <ErrorState error={list.error} onRetry={() => load()} />}
-    {list.status === 'ready' && !list.items.length && <EmptyState>No saved plans yet.</EmptyState>}
+    {list.status === 'ready' && !list.items.length && <EmptyState><p>No saved plans yet.</p><p>Generate a capsule, then save it to keep its revisions.</p></EmptyState>}
     {message && <p role="status">{message}</p>}
-    {list.status === 'ready' && list.items.length > 0 && <ul className="stack climate-plan-list">{list.items.map(item => <li key={item.id} className={'climate-card' + (item.id === activeId ? ' is-selected' : '')}>
+    {list.status === 'ready' && list.items.length > 0 && <ul className="climate-rows climate-plan-list">{list.items.map(item => <li key={item.id} className="climate-card" aria-current={item.id === activeId || undefined}>
       <h3>{item.name}</h3>
       <p>{item.destination ?? 'Destination'} · {dayLabel(item.startDate)} – {dayLabel(item.endDate)} · {item.itemCount}/{item.limit} items · coverage {percent(item.coverage)} · revision {item.version}</p>
       <p className="climate-muted">Forecast fetched {item.forecastFetchedAt ? formatInstant(item.forecastFetchedAt) : 'not available'} · updated {formatInstant(item.updatedAt)}</p>
       <div className="actions">
-        <Button variant="quiet" onClick={async () => { try { onOpen(await climateApi.getPlan(item.id)) } catch (problem) { setMessage(problem.message) } }}>Open</Button>
-        <Button variant="quiet" onClick={() => act(() => climateApi.updatePlan(item.id, { expectedVersion: item.version, refresh: true }), 'Forecast refreshed as a new revision.')}>Refresh forecast</Button>
-        <Button variant="quiet" onClick={() => showHistory(item)}>History</Button>
+        <Button variant="text" onClick={async () => { try { onOpen(await climateApi.getPlan(item.id)) } catch (problem) { setMessage(problem.message) } }}>Open</Button>
+        <Button variant="text" onClick={() => act(() => climateApi.updatePlan(item.id, { expectedVersion: item.version, refresh: true }), 'Forecast refreshed as a new revision.')}>Refresh forecast</Button>
+        <Button variant="text" onClick={() => showHistory(item)}>History</Button>
         <Button variant="danger" onClick={() => setConfirm(item)}>Delete</Button>
       </div>
     </li>)}</ul>}

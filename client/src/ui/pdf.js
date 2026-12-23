@@ -62,14 +62,11 @@ export async function downloadWaldorfPdf(title, entries) {
   let y
 
   function page() {
-    pdf.setFillColor('#C9A3AE')
-    pdf.rect(0, 0, 210, 297, 'F')
-    pdf.setFillColor('#26364F')
-    pdf.rect(0, 0, 210, 35, 'F')
-    pdf.setTextColor('#F1E6D9')
+    pdf.setTextColor('#211C22')
     pdf.setFontSize(19)
     pdf.text(title, 16, 22)
-    pdf.setTextColor('#211C22')
+    pdf.setFillColor('#211C22')
+    pdf.rect(16, 30, 178, 0.8, 'F')
     y = 46
   }
   function line(value, size = 10) {

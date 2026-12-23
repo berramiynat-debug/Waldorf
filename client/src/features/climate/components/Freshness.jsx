@@ -13,13 +13,13 @@ export function Freshness({ forecast, onRefresh, refreshing, lastRequestAt }) {
   }, [])
   const stale = forecast.stale || (forecast.freshUntil && now >= Date.parse(forecast.freshUntil))
   const wait = lastRequestAt ? Math.max(0, REFRESH_COOLDOWN_MS - (now - lastRequestAt)) : 0
-  return <div className={'climate-freshness' + (stale ? ' is-stale' : '')} role="status">
+  return <div className="climate-freshness" role="status">
     <p><strong>{stale ? 'Stale forecast' : 'Forecast'}</strong> · model output, not observations · fetched {formatInstant(forecast.fetchedAt, forecast.timezone)}
       {forecast.freshUntil && <> · fresh until {formatInstant(forecast.freshUntil, forecast.timezone)}</>}
       {forecast.cacheHit && ' · served from the shared cache'}</p>
-    {stale && <p>This forecast is older than its freshness window. Refresh before relying on it.</p>}
+    {stale && <p className="error">This forecast is older than its freshness window. Refresh before relying on it.</p>}
     <p className="source">{forecast.attribution} <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather data by Open-Meteo.com</a></p>
-    {onRefresh && <Button variant="quiet" onClick={onRefresh} disabled={refreshing || wait > 0}>
+    {onRefresh && <Button variant="text" onClick={onRefresh} disabled={refreshing || wait > 0}>
       {refreshing ? 'Refreshing…' : wait > 0 ? `Refresh available in ${Math.ceil(wait / 1000)} s` : 'Refresh forecast'}</Button>}
   </div>
 }

@@ -1,56 +1,79 @@
-/* Climate room styles. Uses the shared Waldorf tokens; scoped to .climate-room. */
-.climate-room .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.climate-subnav { display: flex; gap: 1.25rem; margin: -1rem 0 1.5rem; font-weight: 650; }
-.climate-subnav a { padding: .4rem 0; text-decoration: none; border-bottom: 2px solid transparent; }
-.climate-subnav a[aria-current="page"], .climate-subnav a:hover { border-color: var(--gold); }
-.climate-room h2 { font-size: clamp(1.5rem, 3vw, 2.1rem); }
-.climate-room h3 { font-size: 1.25rem; }
-.climate-inline { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
-.climate-inline .field { flex: 1 1 10rem; }
-.climate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .75rem 1rem; }
-.climate-segmented { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
-.climate-candidates, .climate-prefs, .climate-legend { border: 1px solid var(--border); border-radius: .25rem; padding: .75rem; display: grid; gap: .5rem; }
-.climate-legend { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
-.climate-candidates legend, .climate-prefs legend, .climate-legend legend { font-weight: 650; padding: 0 .25rem; }
-.climate-muted { color: #2a242d; font-size: .92rem; }
-.climate-room .page-inner > .climate-subnav, .climate-room .room-header p { color: var(--muted); }
-.climate-check { display: flex; gap: .5rem; align-items: center; }
-.climate-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .25rem 1rem; }
-.climate-chips { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; margin: 0; }
-.climate-chips li { display: flex; gap: .25rem; align-items: center; padding: 0 0 0 .75rem; border: 1px solid var(--navy); border-radius: 999px; }
-.climate-chips .button { min-height: 2.25rem; border: 0; }
-.climate-notes { margin: 0; padding-left: 1.2rem; display: grid; gap: .25rem; }
-.climate-card { background: #f1e6d9d9; color: var(--ink); border: 1px solid var(--border); border-radius: .375rem; padding: 1rem; display: grid; gap: .5rem; align-content: start; }
-.climate-card.is-selected, .climate-day.is-selected { outline: 2px solid var(--navy); outline-offset: 2px; }
-.climate-days { list-style: none; padding: 0; margin: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
-.climate-day { width: 100%; text-align: left; display: grid; gap: .2rem; padding: .75rem; background: #f1e6d9d9; color: var(--ink);
-  border: 1px solid var(--border); border-radius: .375rem; font: inherit; min-height: 2.75rem; }
-.climate-badge { display: inline-block; margin-inline: .25rem; padding: .05rem .5rem; border-radius: 999px; font-size: .78rem; font-weight: 650;
-  background: var(--navy); color: var(--light); }
-.climate-badge.status-unknown, .climate-badge.confidence-low, .climate-badge.confidence-unrankable { background: var(--bordeaux); }
-.climate-badge.status-estimated, .climate-badge.status-user_entered, .climate-badge.confidence-medium { background: #5b4a2a; }
-.climate-badge.status-measured, .climate-badge.status-observed, .climate-badge.confidence-high { background: var(--park); }
-.climate-score { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .5rem; }
-.climate-score-value { font: 600 2rem/1 "Cormorant Garamond", Georgia, serif; }
-.climate-freshness { border-left: 4px solid var(--park); padding: .5rem .75rem; display: grid; gap: .35rem; background: #f1e6d980; }
-.climate-freshness.is-stale { border-color: var(--bordeaux); }
-.climate-meter { width: 100%; height: 1rem; }
-.climate-svg { width: 100%; height: auto; background: #f1e6d9; border: 1px solid var(--border); border-radius: .25rem; }
-.chart-frame { fill: none; stroke: #26364f33; }
-.chart-temp { fill: none; stroke: var(--bordeaux); stroke-width: 2.5; }
-.chart-wind { fill: none; stroke: var(--park); stroke-width: 2; stroke-dasharray: 6 4; }
-.chart-rain { fill: #26364f8c; }
-.chart-marker { stroke: var(--navy); stroke-width: 1.5; stroke-dasharray: 3 3; }
+/* Climate Couture and Travel Capsule */
+.climate-room .room-header { margin-block-end: 1rem; }
+.climate-room h3 { font-size: 1.375rem; }
+.climate-subnav { display: flex; gap: 1.5rem; margin-block-end: 1.75rem; border-bottom: 1px solid var(--border); }
+.climate-subnav a { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: none; }
+.climate-subnav a:hover { box-shadow: inset 0 -3px var(--border); }
+.climate-subnav a[aria-current="page"] { font-weight: 600; box-shadow: inset 0 -3px var(--accent); }
+.climate-room .panel { gap: 1.25rem; padding-block: 1.75rem; }
+.climate-room .climate-subnav + .stack > .panel:first-child, .climate-room .climate-subnav + .panel { padding-block-start: 0; border: 0; }
+.climate-room > .page-inner > .stack { gap: .5rem; }
+.climate-muted { font-size: .9375rem; font-weight: 450; color: var(--muted); }
+.climate-inline, .climate-bar { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem 1.25rem; }
+.climate-inline .field { flex: 1 1 8rem; max-width: 18rem; }
+.climate-bar > .climate-inline { flex: 2 1 22rem; }
+.climate-bar > .field { flex: 1 1 8rem; max-width: 12rem; }
+.climate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem 1.25rem; }
+.climate-pick { display: grid; gap: 2rem 3.5rem; }
+.climate-pick .stack > .button { justify-self: start; text-align: left; }
+.climate-candidates, .climate-prefs { display: grid; gap: .5rem 1rem; justify-items: start; }
+.climate-prefs > * { width: 100%; }
+.climate-prefs > .button { width: auto; }
+.climate-prefs > .field { max-width: 12rem; }
+.climate-prefs legend, .climate-candidates legend { margin-block-end: .5rem; font-weight: 600; color: var(--ink); }
+.climate-check { display: flex; gap: .625rem; align-items: center; min-height: 2.75rem; }
+.climate-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0 1rem; }
+.climate-notes { display: grid; gap: .25rem; margin: 0; padding-inline-start: 1.125rem; list-style: disc; }
+
+.climate-rows, .climate-chosen, .climate-days { margin: 0; padding: 0; list-style: none; }
+.climate-rows, .climate-chosen { border-top: 1px solid var(--border); }
+.climate-rows > li { padding-block: 1.25rem; border-bottom: 1px solid var(--border); }
+.climate-rows > li[aria-current] { border-bottom: 3px solid var(--accent); }
+.climate-chosen li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; border-bottom: 1px solid var(--border); }
+.climate-card { display: grid; align-content: start; gap: .5rem; min-width: 0; }
+.climate-card .actions a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+
+.climate-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 1rem 1.5rem; }
+.climate-day { display: grid; align-content: start; gap: .125rem; width: 100%; height: 100%; padding: .75rem 0 .875rem; border-top: 1px solid var(--border); font-size: .9375rem; text-align: left; box-shadow: inset 0 0 transparent; }
+.climate-day:hover { box-shadow: inset 0 -3px var(--border); }
+.climate-day[aria-pressed="true"] { box-shadow: inset 0 -3px var(--accent); }
+.climate-day-range { font-size: 1.625rem; font-weight: 600; font-stretch: 78%; line-height: 1.2; }
+.climate-gap, .status-unknown { font-style: italic; }
+.climate-freshness { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; font-size: .9375rem; }
+.climate-freshness p { max-width: none; }
+.climate-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1.25rem 2rem; }
+.climate-basis { display: grid; gap: .25rem; }
+
+.climate-legend { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.climate-legend label { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; color: var(--ink); font-size: 1rem; }
+.climate-svg { display: block; width: 100%; }
+.chart-frame { fill: none; stroke: var(--border); }
+.chart-temp { fill: none; stroke: var(--ink); stroke-width: 2.5; }
+.chart-wind { fill: none; stroke: var(--park); stroke-width: 2; stroke-dasharray: 7 5; }
+.chart-rain { fill: var(--blue); }
+.chart-marker { stroke: var(--accent); stroke-width: 2; }
+.chart-tick { font-size: 14px; fill: var(--muted); }
 .climate-readout { flex: 2 1 18rem; align-self: center; }
-.chart-tick { font: 11px "IBM Plex Mono", monospace; fill: var(--ink); }
-.legend-temperature { border-bottom: 3px solid var(--bordeaux); }
-.legend-precipitation { border-bottom: 3px solid #26364f8c; }
-.legend-wind { border-bottom: 3px dashed var(--park); }
-.climate-breakdown td, .climate-breakdown th { font-size: .9rem; }
-.climate-plan-list { list-style: none; padding: 0; margin: 0; }
+
+.climate-score { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; }
+.climate-score-value { font-size: 2.25rem; font-weight: 600; font-stretch: 78%; line-height: 1.1; }
+.climate-meter { appearance: none; width: 100%; height: .5rem; border: 0; background: var(--border); }
+.climate-meter::-webkit-meter-bar { height: .5rem; border: 0; border-radius: 0; background: var(--border); }
+.climate-meter::-webkit-meter-optimum-value { border-radius: 0; background: var(--ink); }
+.climate-meter::-moz-meter-bar { background: var(--ink); }
+.climate-outfits table { min-width: 46rem; }
+.climate-breakdown { min-width: 34rem; }
+
+@media (min-width: 64rem) {
+  .climate-pick { grid-template-columns: 20rem minmax(0, 42rem); }
+  .climate-rows > li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem 2.75rem; }
+  .climate-rows > li > h3 { grid-column: 1; }
+  .climate-rows > li > .actions { align-self: end; }
+}
 @media print {
-  .topbar, .climate-subnav, .room-header, .no-print, .skip { display: none !important; }
+  .topbar, .selvedge, .climate-subnav, .room-header, .no-print, .skip { display: none !important; }
   .climate-room .panel:not(.climate-print) { display: none; }
-  .page-shell, .panel { background: #fff !important; color: #000 !important; border: 0; padding: 0; }
-  .climate-card { break-inside: avoid; background: #fff; }
+  .page-shell { padding: 0; }
+  #root { padding: 0; }
+  .climate-card { break-inside: avoid; }
 }

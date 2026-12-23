@@ -7,8 +7,9 @@ export function Preferences({ value, onChange }) {
   const id = useId()
   const set = (key, next) => onChange({ ...value, [key]: next })
   const invalid = value.comfortUpperC <= value.comfortLowerC
-  return <fieldset className="climate-prefs">
-    <legend>Comfort preferences</legend>
+  return <details open={invalid || undefined}>
+    <summary>Comfort preferences <span className="climate-muted">{value.comfortLowerC}–{value.comfortUpperC} °C</span></summary>
+    <div className="stack">
     <p className="climate-muted">The default 18–24 °C band is a design assumption, not a physiological rule. Adjust it to you.</p>
     <div className="climate-grid">
       <Field label="Comfortable from (°C)" id={id + '-low'} error={invalid ? 'Must be below the upper limit.' : null}>
@@ -24,7 +25,8 @@ export function Preferences({ value, onChange }) {
       <Field label="Setting" id={id + '-exp'}><select id={id + '-exp'} value={value.exposure} onChange={event => set('exposure', event.target.value)}>
         <option value="outdoor">Outdoors</option><option value="indoor">Mostly indoors</option></select></Field>
     </div>
-  </fieldset>
+    </div>
+  </details>
 }
 
 export const validPreferences = value => value.comfortUpperC > value.comfortLowerC

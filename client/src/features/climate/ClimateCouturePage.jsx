@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider.jsx'
-import { Button, EmptyState, ErrorState, Field, LoadingState, PageShell, Panel, RoomHeader, SourceBadge } from '../../ui/index.jsx'
+import { Button, EmptyState, ErrorState, Field, LoadingState, PageShell, Panel, RoomHeader, Segmented, SourceBadge } from '../../ui/index.jsx'
 import { climateApi, isPending } from './api.js'
 import { addDays, dayLabel, formatInstant, isIsoDate, measure, todayIn, windValue } from './format.js'
 import { LocationPicker } from './components/LocationPicker.jsx'
@@ -14,15 +14,14 @@ import { ClimateNav, conditionsError, conditionsPayload, ConditionsEditor, empty
 import './climate.css'
 
 function DailyCards({ forecast, windUnit, selected, onSelect }) {
-  return <ul className="cards climate-days" aria-label="Daily summary">
-    {forecast.daily.map(day => <li key={day.date}><button type="button" className={'climate-day' + (selected === day.date ? ' is-selected' : '')}
-      aria-pressed={selected === day.date} onClick={() => onSelect(day.date)}>
+  return <ul className="climate-days" aria-label="Daily summary">
+    {forecast.daily.map(day => <li key={day.date}><button type="button" className="climate-day" aria-pressed={selected === day.date} onClick={() => onSelect(day.date)}>
       <strong>{dayLabel(day.date)}</strong>
-      <span>{measure(day.temperatureMinC, '°C')} – {measure(day.temperatureMaxC, '°C')}</span>
+      <span className="climate-day-range">{measure(day.temperatureMinC, '°C')} – {measure(day.temperatureMaxC, '°C')}</span>
       <span>Rain {day.precipitationTotalMm === null ? 'n/a' : measure(day.precipitationTotalMm, 'mm')}{day.precipitationComplete ? '' : ' (incomplete)'}</span>
       <span>Chance of precipitation {measure(day.precipitationProbabilityMaxPct, '%', 0)}</span>
       <span>Humidity {measure(day.humidityMeanPct, '%', 0)} · wind ≤ {measure(windValue(day.windMaxKmh, windUnit), windUnit)}</span>
-      {!day.complete && <span className="climate-badge status-unknown">{day.sampleCount}/{day.expectedHours} hours</span>}
+      {!day.complete && <span className="climate-gap">{day.sampleCount}/{day.expectedHours} hours</span>}
     </button></li>)}
   </ul>
 }
@@ -30,7 +29,7 @@ function DailyCards({ forecast, windUnit, selected, onSelect }) {
 export default function ClimateCouturePage() {
   const auth = useAuth()
   return <PageShell room="navy" className="climate-room">
-    <RoomHeader title="Climate Couture" description="Weather-aware dressing: a forecast for your place and day, a transparent comfort heuristic for your fabrics, and real archived garments ranked for the conditions." />
+    <RoomHeader title="Climate Couture" description="Load a forecast for your place and day, compare your fabrics against it and rank archived garments. The comfort score is a simple rule of thumb with its reasons shown." />
     <ClimateNav />
     {auth.pending && <LoadingState>Verifying your session…</LoadingState>}
     {auth.error && <ErrorState error={auth.error} onRetry={auth.retry} />}
@@ -129,9 +128,8 @@ function ClimateWorkspace() {
     {policyError && <ErrorState error={policyError} />}
     <div className="stack">
       <Panel aria-labelledby={id + '-where'}>
-        <h2 id={id + '-where'}>1 · Place and dates</h2>
-        <LocationPicker value={location} onChange={setLocation} />
-        <div className="climate-inline">
+        <h2 id={id + '-where'}>Place and dates</h2>
+        <LocationPicker value={location} onChange={setLocation}>
           <Field label="First day" id={id + '-start'} error={isIsoDate(startDate) ? null : 'Enter a complete date.'}>
             <input id={id + '-start'} type="date" value={startDate} aria-invalid={!isIsoDate(startDate)}
               aria-describedby={isIsoDate(startDate) ? undefined : id + '-start-error'} onChange={event => setStartDate(event.target.value)} /></Field>
@@ -139,11 +137,11 @@ function ClimateWorkspace() {
             {[1, 2, 3, 5, 7].map(value => <option key={value} value={value}>{value}</option>)}</select></Field>
           <Field label="Wind unit" id={id + '-wind'}><select id={id + '-wind'} value={windUnit} onChange={event => setWindUnit(event.target.value)}>
             <option value="km/h">km/h</option><option value="m/s">m/s</option></select></Field>
-        </div>
+        </LocationPicker>
       </Panel>
 
       <Panel aria-labelledby={id + '-forecast'} aria-busy={forecastState.status === 'loading'}>
-        <h2 id={id + '-forecast'}>2 · Forecast</h2>
+        <h2 id={id + '-forecast'}>Forecast</h2>
         {!location && <EmptyState>Choose a city, coordinates or your location to load a forecast.</EmptyState>}
         {forecastState.status === 'loading' && <LoadingState>Reading the forecast…</LoadingState>}
         {forecastState.status === 'error' && <ErrorState error={isPending(forecastState.error)
@@ -157,25 +155,23 @@ function ClimateWorkspace() {
           <p><strong>{forecast.location.name ?? location?.label}</strong> · {forecast.timezone} · {forecast.coveredDates.length} of {forecast.requestedDates.length} days covered</p>
           {forecastState.result.beyond.length > 0 && <p className="climate-muted">Beyond the forecast horizon: {forecastState.result.beyond.map(dayLabel).join(', ')}.</p>}
           {forecastState.result.past.length > 0 && <p className="climate-muted">Past dates have no forecast: {forecastState.result.past.map(dayLabel).join(', ')}.</p>}
-          <Freshness forecast={forecast} onRefresh={loadForecast} refreshing={forecastState.status === 'loading'} lastRequestAt={requestedAt} />
           <DailyCards forecast={forecast} windUnit={windUnit} selected={selectedDate} onSelect={setSelectedDate} />
           <ForecastChart forecast={forecast} windUnit={windUnit} />
+          <Freshness forecast={forecast} onRefresh={loadForecast} refreshing={forecastState.status === 'loading'} lastRequestAt={requestedAt} />
         </>}
       </Panel>
 
       <Panel aria-labelledby={id + '-context'}>
-        <h2 id={id + '-context'}>3 · Conditions to dress for</h2>
-        <div className="climate-segmented" role="radiogroup" aria-label="Condition source">
-          <label><input type="radio" name={id + '-mode'} checked={contextMode === 'forecast'} onChange={() => setContextMode('forecast')} /> Selected forecast day</label>
-          <label><input type="radio" name={id + '-mode'} checked={contextMode === 'manual'} onChange={() => setContextMode('manual')} /> Planning assumption</label>
-        </div>
+        <h2 id={id + '-context'}>Conditions to dress for</h2>
+        <Segmented label="Condition source" value={contextMode} onChange={setContextMode}
+          options={[{ value: 'forecast', label: 'Selected forecast day' }, { value: 'manual', label: 'Planning assumption' }]} />
         {contextMode === 'manual' && <ConditionsEditor value={manual} onChange={setManual} />}
         <p aria-live="polite"><strong>Using:</strong> {contextNote}</p>
         <Preferences value={preferences} onChange={setPreferences} />
       </Panel>
 
       <Panel aria-labelledby={id + '-compare'}>
-        <h2 id={id + '-compare'}>4 · Compare fabrics</h2>
+        <h2 id={id + '-compare'}>Compare fabrics</h2>
         <FabricPicker fibers={fibers} value={fabrics} onChange={setFabrics} />
         <div className="actions"><Button onClick={compare} disabled={!context || !fabrics.length || comparison.status === 'loading' || !validPreferences(preferences)}>
           {comparison.status === 'loading' ? 'Comparing…' : 'Compare for these conditions'}</Button></div>
@@ -184,7 +180,7 @@ function ClimateWorkspace() {
       </Panel>
 
       <Panel aria-labelledby={id + '-recommend'}>
-        <h2 id={id + '-recommend'}>5 · Garments for the conditions</h2>
+        <h2 id={id + '-recommend'}>Garments for the conditions</h2>
         <p className="climate-muted">Ranks verified archived catalogue records or the products in your saved looks. Read from Waldorf’s database only; prices and stock are not current.</p>
         <div className="climate-inline">
           <Field label="Source" id={id + '-source'}><select id={id + '-source'} value={source} onChange={event => setSource(event.target.value)}>
@@ -212,7 +208,7 @@ function Layers({ layers }) {
 /** The exact conditions, units, source and timestamp a score was computed from. */
 function ConditionsSummary({ profile, assessment, policyVersion }) {
   const c = profile.conditions
-  return <div className="climate-freshness" role="note">
+  return <div className="climate-basis" role="note">
     <p><strong>{profile.kind === 'manual' ? profile.label : `Forecast for ${profile.date}`}</strong>
       {profile.kind === 'forecast' && <> · fetched {formatInstant(profile.fetchedAt, profile.timezone)}{profile.stale ? ' · stale' : ''}
         {profile.dayComplete === false ? ' · incomplete day' : ''}</>}</p>
@@ -258,7 +254,7 @@ function AddToLook({ product }) {
       setState({ status: 'error', message: problem.message })
     }
   }
-  if (state.status === 'idle') return <Button variant="quiet" onClick={open}>Add to a look…</Button>
+  if (state.status === 'idle') return <Button variant="text" onClick={open}>Add to a look…</Button>
   if (state.status === 'loading' || state.status === 'saving') return <p role="status">Working…</p>
   if (state.status === 'done') return <p role="status">Added to “{state.name}”.</p>
   if (state.status === 'error') return <p className="error" role="alert">{state.message}</p>
@@ -275,10 +271,10 @@ function RecommendResult({ result, onPage, onCompare }) {
     <p className="climate-muted">Evaluated {scope.evaluated} {scope.source === 'wardrobe' ? 'wardrobe products' : `of ${scope.total} catalogue records`}
       {scope.truncated ? ' · ranking covers the evaluated set only' : ''} · {page.total} rankable, {page.unrankableTotal} without a verified shell composition · {result.rankingVersion}</p>
     {!result.items.length && <EmptyState>{scope.source === 'wardrobe' ? 'No products in your saved looks can be ranked. Try the verified catalogue.' : 'No garments match these filters.'}</EmptyState>}
-    <ul className="cards">{result.items.map(row => <li key={row.product.id} className="climate-card">
+    <ul className="climate-rows">{result.items.map(row => <li key={row.product.id} className="climate-card">
       <h3>{row.product.name}</h3>
-      <p>{row.product.brand} · {row.product.category?.replaceAll('_', ' ') ?? 'category unknown'} · <span className="climate-badge">archival record</span>
-        {row.product.origin === 'wardrobe' && <span className="climate-badge">in your looks</span>}</p>
+      <p>{row.product.brand} · {row.product.category?.replaceAll('_', ' ') ?? 'category unknown'} · <span>archival record</span>
+        {row.product.origin === 'wardrobe' && <> · <strong>in your looks</strong></>}</p>
       <p>Shell: {row.product.shellComposition ? row.product.shellComposition.map(item => `${item.pct}% ${item.fiberId}`).join(', ') : 'unknown'}</p>
       <ScoreHeadline result={row} />
       {row.exposedInCold && <p className="error">Exposes skin; not suited to the expected cold.</p>}
@@ -287,14 +283,14 @@ function RecommendResult({ result, onPage, onCompare }) {
       <div className="actions">
         <a href={row.product.url} target="_blank" rel="noreferrer">Archived source</a>
         <Link to={'/discovery?product=' + encodeURIComponent(row.product.id)}>Open Discovery</Link>
-        <Button variant="quiet" onClick={() => onCompare(row.product)}>Compare fabric</Button>
+        <Button variant="text" onClick={() => onCompare(row.product)}>Compare fabric</Button>
         <AddToLook product={row.product} />
       </div>
     </li>)}</ul>
     {pages > 1 && <nav className="actions" aria-label="Result pages">
-      <Button variant="quiet" disabled={page.page <= 1} onClick={() => onPage(page.page - 1)}>Previous</Button>
+      <Button variant="text" disabled={page.page <= 1} onClick={() => onPage(page.page - 1)}>Previous</Button>
       <span>Page {page.page} of {pages}</span>
-      <Button variant="quiet" disabled={page.page >= pages} onClick={() => onPage(page.page + 1)}>Next</Button>
+      <Button variant="text" disabled={page.page >= pages} onClick={() => onPage(page.page + 1)}>Next</Button>
     </nav>}
     <p className="climate-muted">{result.disclaimer}</p>
   </div>
