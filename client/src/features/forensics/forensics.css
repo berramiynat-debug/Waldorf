@@ -1,0 +1,53 @@
+/* Loomtrace room: Park Avenue sage tokens, IBM Plex Mono for measurements. No white surfaces. */
+.lt-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 1rem; align-items: start; }
+.lt-wide { grid-column: 1 / -1; }
+/* The wrapper fills its grid rows, so the sticky photo stops there and never covers the full-width panels below. */
+.lt-stage-wrap { grid-row: span 3; align-self: stretch; min-width: 0; }
+.lt-stage-sticky { display: grid; gap: .5rem; position: sticky; top: 4.75rem; }
+.lt-stage { overflow: auto; max-height: 75vh; border: 1px solid var(--border); background: var(--park); border-radius: .375rem; }
+.lt-stage canvas { display: block; width: calc(100% * var(--lt-zoom, 1)); height: auto; touch-action: none; cursor: crosshair; image-rendering: pixelated; }
+.lt-placeholder { min-height: 16rem; display: grid; place-items: center; border: 1px dashed var(--border); border-radius: .375rem; padding: 1rem; text-align: center; }
+.lt-legend { font: .78rem/1.6 "IBM Plex Mono", monospace; color: var(--muted); display: flex; flex-wrap: wrap; gap: .35rem .6rem; align-items: center; }
+.lt-key { display: inline-block; width: .9rem; height: .9rem; border: 2px solid; }
+.lt-key-roi { border-color: #F3D77A; } .lt-key-ref { border-color: #6CE9BA; border-style: dashed; }
+.lt-key-pending { border-color: #FF8F8F; } .lt-key-ok { border-color: #6CE9BA; } .lt-key-no { border-color: #A1ABA4; }
+.lt-mono, .lt-caption { font-family: "IBM Plex Mono", monospace; font-size: .85rem; }
+.lt-caption { text-align: left; padding-block-end: .5rem; }
+.lt-check { display: flex; gap: .5rem; align-items: center; font-weight: 600; }
+.lt-check input { width: 1.15rem; height: 1.15rem; accent-color: var(--park); }
+.lt-modes { display: flex; flex-wrap: wrap; gap: .4rem .9rem; border: 1px solid var(--border); padding: .6rem .8rem; border-radius: .1875rem; }
+.lt-modes label { display: flex; gap: .35rem; align-items: center; }
+.lt-toolbar, .lt-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.lt-grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; border: 1px solid var(--border); padding: .6rem; border-radius: .1875rem; }
+.lt-grid2 { border: 0; padding: 0; }
+fieldset.lt-grid2 { border: 1px solid var(--border); padding: .6rem; border-radius: .1875rem; }
+.lt-warning { padding: .55rem .75rem; border-left: 4px solid var(--bordeaux); background: #681f3526; font-weight: 600; }
+.lt-note { font-size: .85rem; }
+.lt-status { min-height: 1.5rem; font-weight: 600; }
+.lt-candidates { max-height: 22rem; overflow: auto; }
+.lt-candidates select { min-height: 2.25rem; padding: .25rem .4rem; }
+.lt-row-approved th { box-shadow: inset 4px 0 #354C41; }
+.lt-row-rejected { opacity: .7; }
+.lt-row-pending th { box-shadow: inset 4px 0 #681F35; }
+progress { flex: 1 1 8rem; height: .8rem; accent-color: var(--park); }
+.lt-report th[scope="rowgroup"] { vertical-align: middle; text-align: center; }
+.lt-piece-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .6rem; align-items: end; }
+.lt-pieces { list-style: none; padding: 0; margin: 0; display: grid; gap: .35rem; }
+.lt-pieces li { display: flex; justify-content: space-between; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.lt-cut { margin: 0; display: grid; gap: .5rem; }
+.lt-cut svg { width: 100%; max-height: 32rem; background: var(--park); border: 1px solid var(--border); }
+.lt-cut-fabric { fill: #A1AD98; stroke: #211C22; stroke-width: .3%; }
+.lt-cut-defect { fill: #681F35; opacity: .85; }
+.lt-cut-piece rect, .lt-cut-piece polygon { fill: #BDA16E; stroke: #211C22; stroke-width: .25%; cursor: grab; }
+.lt-cut-piece text { fill: #211C22; pointer-events: none; font-family: "DM Sans", sans-serif; }
+.lt-cut-piece:is(:focus-visible, :hover) :is(rect, polygon) { stroke: #F1E6D9; stroke-width: .6%; }
+.lt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 64rem) {
+  .lt-layout { grid-template-columns: minmax(0, 1fr); }
+  .lt-stage-wrap { grid-row: auto; }
+  .lt-stage-sticky { position: static; }
+}
+@media (max-width: 30rem) {
+  .lt-grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lt-toolbar, .lt-grid2 { grid-template-columns: minmax(0, 1fr); }
+}
