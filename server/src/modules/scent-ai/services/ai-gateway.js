@@ -95,6 +95,7 @@ function normalizePart(part) {
         args: isPlainObject(part.functionCall.args) ? cloneJson(part.functionCall.args) : {},
         ...(typeof part.functionCall.id === 'string' ? { id: part.functionCall.id.slice(0, 120) } : {}),
       },
+      ...(typeof part.thoughtSignature === 'string' ? { thoughtSignature: part.thoughtSignature } : {}),
     }
   }
   if (part.functionResponse && typeof part.functionResponse.name === 'string') {
@@ -290,6 +291,7 @@ async function delegateToSharedGateway({ mod, env, request, ctx, signal }) {
       name: call.name,
       args: isPlainObject(call.args) ? call.args : {},
       ...(typeof call.id === 'string' ? { id: call.id } : {}),
+      ...(typeof call.thoughtSignature === 'string' ? { thoughtSignature: call.thoughtSignature } : {}),
     }))
     : []
   const usage = isPlainObject(result?.usage) ? result.usage : {}

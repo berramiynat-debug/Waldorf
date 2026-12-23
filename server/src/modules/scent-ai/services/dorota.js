@@ -378,7 +378,9 @@ function extractToolCalls(result) {
       }
     }
     if (args === undefined || args === null) args = {}
-    return [{ name: call.name, args, ...(typeof call.id === 'string' ? { id: call.id } : {}) }]
+    const signature = item.thoughtSignature ?? call.thoughtSignature
+    return [{ name: call.name, args, ...(typeof call.id === 'string' ? { id: call.id } : {}),
+      ...(typeof signature === 'string' ? { thoughtSignature: signature } : {}) }]
   })
 }
 
@@ -929,7 +931,7 @@ async function runAiMode({ input, ctx, registry, verified, options, env, convers
         status: result?.status ?? 'ok',
         ...(result?.status === 'error' && result?.code ? { code: result.code } : {}),
       })
-      results.push({ name: call.name, result })
+      results.push({ name: call.name, id: call.id, result })
     }
     if (isMirror && proposals.length > 0) {
       finalText = text || summarizeMirrorProposal(proposals[0].args)
@@ -950,13 +952,15 @@ async function runAiMode({ input, ctx, registry, verified, options, env, convers
     const modelParts = []
     if (text) modelParts.push({ text })
     for (const call of toExecute) {
-      modelParts.push({ functionCall: { name: call.name, args: call.args } })
+      // Thinking models reject the next turn when a call comes back without its own ID and signature.
+      modelParts.push({ functionCall: { name: call.name, args: call.args, ...(call.id && { id: call.id }) },
+        ...(call.thoughtSignature && { thoughtSignature: call.thoughtSignature }) })
     }
     messages.push({ role: 'model', parts: modelParts })
     messages.push({
       role: 'user',
-      parts: results.map(({ name, result }) => ({
-        functionResponse: { name, response: { result: wrapToolResultForModel(result) } },
+      parts: results.map(({ name, id, result }) => ({
+        functionResponse: { name, ...(id && { id }), response: { result: wrapToolResultForModel(result) } },
       })),
     })
   }

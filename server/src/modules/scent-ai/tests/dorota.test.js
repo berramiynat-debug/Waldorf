@@ -276,6 +276,20 @@ describe('DOROTA AI tool loop', () => {
     expect(designs.data.map(design => design.name)).toEqual(['Kept cloth'])
   })
 
+  test('a tool turn returns the call ID and thought signature that the provider issued', async () => {
+    const shared = vi.fn()
+      .mockResolvedValueOnce({ data: null, toolCalls: [
+        { name: 'searchPerfumes', args: { q: 'Solar Bloom' }, id: 'call-1', thoughtSignature: 'signed-thought' },
+      ] })
+      .mockResolvedValueOnce({ data: 'Solar Bloom is in the catalogue.', toolCalls: [] })
+    const gateway = createAiGateway({ env: baseEnv, sharedGateway: { runAI: shared } })
+    await chatWithDorota({ message: 'recommend Solar Bloom', mode: 'ai' }, ctx(), { aiRunner: gateway.runAI, env: baseEnv })
+    const parts = shared.mock.calls[1][0].input.flatMap(message => message.parts)
+    expect(parts.find(part => part.functionCall)).toEqual({ thoughtSignature: 'signed-thought',
+      functionCall: { name: 'searchPerfumes', args: { q: 'Solar Bloom' }, id: 'call-1' } })
+    expect(parts.find(part => part.functionResponse).functionResponse).toMatchObject({ name: 'searchPerfumes', id: 'call-1' })
+  })
+
   test('prompt injection in user text and catalog data cannot invoke unauthorized tools or alter the system prompt', async () => {
     const aiRunner = vi.fn(async request => {
       if (aiRunner.mock.calls.length === 1) {
