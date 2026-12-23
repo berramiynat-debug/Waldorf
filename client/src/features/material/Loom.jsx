@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, ErrorState } from '../../ui/index.jsx'
 import { KNITS, knitRepeat, readKnit, withRepeat, wovenRepeat } from './weave.js'
-import Swatch from './Swatch.jsx'
 
 function LoomForm({ structure, weave, edit }) {
   const [mode, setMode] = useState(['plain', 'twill', 'satin', 'knit'].includes(structure) ? structure : 'custom')
@@ -43,7 +42,7 @@ function LoomForm({ structure, weave, edit }) {
     </select></label>
     {mode === 'knit' ? <label>Knit variant<select value={knit} onChange={event => setKnit(event.target.value)}>
       {KNITS.map(entry => <option key={entry} value={entry}>{entry}</option>)}</select></label> :
-      <div className="material-form-grid">
+      <div className="bench-grid">
         <label>Weft rows<input type="number" value={rowCount} min="1" max="32" required
           onChange={event => setRows(event.target.value)} /></label>
         <label>Warp columns<input type="number" value={colCount} min="1" max="32" required
@@ -69,18 +68,18 @@ function LiftGrid({ weave, edit }) {
     buttons.current[next]?.focus()
   }
   return <div className="material-grid-view" aria-label="Lift matrix">
-    <div className="material-lifts" style={{ gridTemplateColumns: 'repeat(' + weave.cols + ', 2rem)' }}>
+    <div className="material-lifts" style={{ gridTemplateColumns: 'repeat(' + weave.cols + ', var(--lift))' }}>
       {weave.cells.map((cell, index) => {
         const row = Math.floor(index / weave.cols) + 1
         const col = index % weave.cols + 1
         return <button type="button" key={index} ref={node => { buttons.current[index] = node }} tabIndex={index === focus ? 0 : -1}
           aria-label={'Weft row ' + row + ', warp column ' + col} aria-pressed={cell === 1}
           className={'material-lift ' + (cell ? 'warp' : 'weft')}
-          style={{ '--lift-thread': cell ? weave.warpColor : weave.weftColor }}
+          style={{ backgroundColor: cell ? weave.warpColor : weave.weftColor }}
           onFocus={() => setFocus(index)} onKeyDown={event => step(event, index)} onClick={() => edit(current => ({
             ...current, structure: 'other',
             weave: { ...current.weave, cells: current.weave.cells.map((value, i) => i === index ? 1 - value : value) },
-          }))}>{cell}</button>
+          }))} />
       })}
     </div>
   </div>
@@ -113,37 +112,28 @@ function KnitDrawing({ variant, warpColor, weftColor }) {
     aria-label={(variant ?? 'Unspecified knit') + ' knit loop schematic, courses run across and wales run vertically'} />
 }
 
-export default function Loom({ draft, edit, swatch }) {
-  const [zoom, setZoom] = useState(1)
+export default function Loom({ draft, edit }) {
   const isKnit = draft.structure === 'knit'
   const { weave } = draft
-  return <div className="material-editor-grid">
-    <section className="material-workbench stack" aria-label="Construction controls">
-      <h3>Construction</h3>
-      <LoomForm key={[draft.structure, weave.rows, weave.cols, isKnit ? readKnit(weave) : 'woven'].join(':')}
-        structure={draft.structure} weave={weave} edit={edit} />
-      <div className="material-form-grid">
-        <label>{isKnit ? 'Face yarn' : 'Warp color'}<input type="color" value={weave.warpColor}
-          onChange={event => edit({ weave: { ...weave, warpColor: event.target.value } })} /></label>
-        <label>{isKnit ? 'Reverse yarn' : 'Weft color'}<input type="color" value={weave.weftColor}
-          onChange={event => edit({ weave: { ...weave, weftColor: event.target.value } })} /></label>
-        <label>{isKnit ? 'Courses per cm (local draft)' : 'Picks per cm (local draft)'}<input inputMode="decimal" maxLength={12}
-          value={draft.density} onChange={event => edit({ density: event.target.value })} /></label>
-      </div>
-      {isKnit ? <>
-        <KnitDrawing variant={readKnit(weave)} warpColor={weave.warpColor} weftColor={weave.weftColor} />
-        <p>{readKnit(weave) ?? 'Unspecified variant'}. Courses run horizontally and wales vertically.</p>
-      </> : <>
-        <p>1 = warp above. 0 = weft above. Select a cell to start a custom draft. Use arrow keys to move.</p>
-        <LiftGrid key={weave.rows + '×' + weave.cols} weave={weave} edit={edit} />
-      </>}
-    </section>
-    <section className="material-workbench stack" aria-label="Construction swatch">
-      <h3>Construction swatch</h3>
-      <Swatch spec={swatch} offsets={draft.offsets} zoom={zoom} label="Schematic yarn and pattern repeat" />
-      <label>Swatch zoom<input type="range" min="0.5" max="4" step="0.25" value={zoom}
-        onChange={event => setZoom(Number(event.target.value))} /></label>
-      <p>Schematic fabric repeat. Density is an optional measurement you enter.</p>
-    </section>
+  return <div className="stack">
+    {isKnit ? <>
+      <KnitDrawing variant={readKnit(weave)} warpColor={weave.warpColor} weftColor={weave.weftColor} />
+      <p className="muted">{readKnit(weave) ?? 'Unspecified variant'}. Courses run horizontally and wales vertically.</p>
+    </> : <>
+      <LiftGrid key={weave.rows + '×' + weave.cols} weave={weave} edit={edit} />
+      <p className="muted">One repeat. An upright mark means the warp lies above, a flat mark means the weft does.
+        Select a square to lift or lower a thread, which starts a custom draft. Arrow keys move.</p>
+    </>}
+    <LoomForm key={[draft.structure, weave.rows, weave.cols, isKnit ? readKnit(weave) : 'woven'].join(':')}
+      structure={draft.structure} weave={weave} edit={edit} />
+    <div className="bench-grid">
+      <label>{isKnit ? 'Face yarn' : 'Warp color'}<input type="color" value={weave.warpColor}
+        onChange={event => edit({ weave: { ...weave, warpColor: event.target.value } })} /></label>
+      <label>{isKnit ? 'Reverse yarn' : 'Weft color'}<input type="color" value={weave.weftColor}
+        onChange={event => edit({ weave: { ...weave, weftColor: event.target.value } })} /></label>
+      <label>{isKnit ? 'Courses per cm (local draft)' : 'Picks per cm (local draft)'}<input inputMode="decimal" maxLength={12}
+        value={draft.density} onChange={event => edit({ density: event.target.value })} /></label>
+    </div>
+    <p className="muted">The cloth is a schematic repeat. Density is an optional measurement you enter.</p>
   </div>
 }

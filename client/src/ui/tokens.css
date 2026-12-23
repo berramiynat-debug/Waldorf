@@ -118,8 +118,7 @@ summary { min-height: 2.75rem; padding-block: .625rem; font-weight: 600; }
 .button-text:hover:not(:disabled), .button-danger:hover:not(:disabled) { text-decoration-thickness: 2px; }
 
 /* Radio group drawn as words with a line under the selected one */
-.segmented { min-width: 0; margin: 0; padding: 0; border: 0; }
-.segmented-options { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.segmented { display: flex; flex-wrap: wrap; gap: 0 1.5rem; min-width: 0; }
 .segmented label { position: relative; display: inline-flex; align-items: center; min-height: 2.75rem; cursor: pointer; }
 .segmented input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
 .segmented label::after { content: ""; position: absolute; inset: auto 0 0; height: 3px; background: transparent; transition: background-color var(--motion-hover) var(--ease-waldorf); }

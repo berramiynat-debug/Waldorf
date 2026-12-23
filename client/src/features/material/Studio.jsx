@@ -1,24 +1,47 @@
-import { lazy, Suspense, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { FabricSpec, Id, Library, Name } from '@waldorf/contracts'
 import { useAuth } from '../../app/AuthProvider.jsx'
 import { useWorkspace } from '../../app/WorkspaceProvider.jsx'
 import { api } from '../../services/apiClient.js'
-import { Button, EmptyState, ErrorState, LoadingState, PageShell, RoomHeader } from '../../ui/index.jsx'
-import { draftKey, draftSpec, getLocalDraft, historyReducer, isWorkspaceReplay, newDraft, previewSpec, sameWorkspaceSpec,
+import { Button, EmptyState, ErrorState, LoadingState, PageShell, Segmented } from '../../ui/index.jsx'
+import { blendTotal } from './blend.js'
+import { FlatCloth } from './ClothCanvas.jsx'
+import { defaultPattern, defaultWeave, draftKey, draftSpec, getLocalDraft, historyReducer, isWorkspaceReplay, newDraft, previewSpec, sameWorkspaceSpec,
   startDraftHistory, storeLocalDraft } from './draft.js'
 import { Fibers } from './Fibers.jsx'
 import { parseLabelHandoff, parsePaletteHandoff } from './ports.js'
+import { TechnicalSamples } from './TechnicalSamples.jsx'
 import './material.css'
 
+const Drape = lazy(() => import('./Drape.jsx').then(module => ({ default: module.Drape })))
 const PatternAtelier = lazy(() => import('./PatternAtelier.jsx'))
 const Loom = lazy(() => import('./Loom.jsx'))
 const Fingerprint = lazy(() => import('./Fingerprint.jsx'))
 const Metamorphosis = lazy(() => import('./Metamorphosis.jsx'))
 const Garment = lazy(() => import('./GarmentPreview.jsx').then(module => ({ default: module.GarmentPreview })))
-const tabs = ['Fibralchemy', 'Pattern Atelier', 'Digital Loom', 'Material Fingerprint', 'Metamorphosis', 'Garment Preview']
-const tabKeys = ['blend', 'pattern', 'loom', 'evidence', 'comparison', 'garment']
+// Each section keeps the name of its feature beside the plain title.
+const sections = [
+  { key: 'blend', name: 'Fibralchemy', title: 'Blend' },
+  { key: 'pattern', name: 'Pattern Atelier', title: 'Pattern' },
+  { key: 'loom', name: 'Digital Loom', title: 'Weave' },
+  { key: 'evidence', name: 'Material Fingerprint', title: 'Evidence' },
+  { key: 'comparison', name: 'Metamorphosis', title: 'Compare' },
+  { key: 'garment', name: 'Garment Preview', title: 'Garment' },
+]
+const views = [{ value: 'flat', label: 'Flat' }, { value: 'draped', label: 'Draped' }, { value: 'garment', label: 'On garment' }]
+const lights = [{ value: 'day', label: 'Day' }, { value: 'evening', label: 'Evening' }]
+const sampleCloth = previewSpec({ structure: 'plain', modelId: 'dress', weave: defaultWeave,
+  pattern: { ...defaultPattern, kind: 'plaid', colors: ['#354C41', '#A1AD98'], repeat: 2 } })
 const observedWorkspace = new WeakMap()
+
+const wideScreen = window.matchMedia('(min-width: 64rem)')
+function useWideScreen() {
+  return useSyncExternalStore(notify => {
+    wideScreen.addEventListener('change', notify)
+    return () => wideScreen.removeEventListener('change', notify)
+  }, () => wideScreen.matches)
+}
 
 function useResource(path, validate, options = {}) {
   const [response, setResponse] = useState(null)
@@ -59,15 +82,23 @@ function Studio() {
   }
 
   return <PageShell room="park" className="material-studio">
-    <RoomHeader title={user ? 'Fabric Lab' : 'Fabric Studio'}
-      description="Blend fibers, edit a repeat and preview your design on a garment." />
-    {!idValid ? <ErrorState error="This design ID is invalid." /> : !user ?
-      library.result?.error?.code === 'FEATURE_UNAVAILABLE' ?
-        <ErrorState error="The Textile Library is not available right now. Try again shortly." onRetry={library.retry} /> :
-        <div className="stack"><p>Sign in to work with textile evidence and save design revisions.</p><Link to="/login">Sign in to Fabric Lab</Link></div> :
+    {!idValid ? <div className="studio-notice stack"><h1>{user ? 'Fabric Lab' : 'Fabric Studio'}</h1>
+      <ErrorState error="This design ID is invalid." /></div> : !user ?
+      <div className="studio">
+        <div className="studio-stage"><FlatCloth spec={sampleCloth} /></div>
+        <div className="studio-bench studio-notice stack">
+          <h1>Fabric Studio</h1>
+          {library.result?.error?.code === 'FEATURE_UNAVAILABLE' ?
+            <ErrorState error="The Textile Library is not available right now. Try again shortly." onRetry={library.retry} /> :
+            <><p>Sign in to blend fibers, draw a weave and save design revisions with textile evidence.</p>
+              <div><Link className="button button-primary" to="/login">Sign in to Fabric Lab</Link></div></>}
+        </div>
+      </div> :
       design.result?.error ?
-      <><ErrorState error={design.result.error} onRetry={design.retry} /><Link to="/wardrobe">Open Wardrobe</Link></> :
-      designId && !loaded ? <LoadingState>Loading the requested fabric design…</LoadingState> :
+      <div className="studio-notice stack"><h1>Fabric Lab</h1><ErrorState error={design.result.error} onRetry={design.retry} />
+        <Link to="/wardrobe">Open Wardrobe</Link></div> :
+      designId && !loaded ? <div className="studio-notice stack"><h1>Fabric Lab</h1>
+        <LoadingState>Loading the requested fabric design…</LoadingState></div> :
       <StudioWorkspace key={[user.id, designId, epoch].join(':')} actorId={user.id} design={loaded}
         library={library} reload={reload} />}
   </PageShell>
@@ -81,7 +112,12 @@ function StudioWorkspace({ actorId, design, library, reload }) {
   const currentRequest = useRef(null)
   const leavingForDiscovery = useRef(false)
   const tabsRef = useRef([])
-  const [active, select] = useState(0)
+  const sectionsRef = useRef([])
+  const wide = useWideScreen()
+  const [active, setActive] = useState(0)
+  const [view, setView] = useState('draped')
+  const [zoom, setZoom] = useState(1)
+  const [comparing, setComparing] = useState(false)
   const [saved, setSaved] = useState(design ?? null)
   const key = draftKey(actorId, saved?.id)
   const version = saved?.version ?? 0
@@ -150,10 +186,16 @@ function StudioWorkspace({ actorId, design, library, reload }) {
     dispatch({ type: 'change', change })
   }
 
+  function select(index) {
+    setActive(index)
+    if (sections[index].key === 'garment') setView('garment')
+    if (wide) sectionsRef.current[index]?.scrollIntoView({ block: 'start' })
+  }
+
   function moveTab(event, index) {
     const direction = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[event.key]
-    const requested = direction === undefined ? { Home: 0, End: tabs.length - 1 }[event.key] :
-      (index + direction + tabs.length) % tabs.length
+    const requested = direction === undefined ? { Home: 0, End: sections.length - 1 }[event.key] :
+      (index + direction + sections.length) % sections.length
     if (requested === undefined) return
     event.preventDefault()
     select(requested)
@@ -228,56 +270,93 @@ function StudioWorkspace({ actorId, design, library, reload }) {
     }
   }
 
-  return <div className="material-workspace stack">
-    <div className="material-toolbar">
-      <label>Design name<input value={draft.name} maxLength={120} disabled={Boolean(busy)}
-        onChange={event => edit({ name: event.target.value })} /></label>
-      <div className="actions">
-        {!saved && <Button variant="quiet" disabled={Boolean(busy)} onClick={() => edit(() => newDraft())}>Start blank blend</Button>}
-        <Button variant="quiet" disabled={!past.length || Boolean(busy)} onClick={() => dispatch({ type: 'undo' })}>Undo</Button>
-        <Button variant="quiet" disabled={!next.length || Boolean(busy)} onClick={() => dispatch({ type: 'redo' })}>Redo</Button>
-        <Button variant="quiet" disabled={Boolean(busy)} onClick={() => setPinned(structuredClone(draft))}>Pin comparison</Button>
-        <Button variant="quiet" disabled={Boolean(busy)} onClick={() => submit('find')}>Open Material DNA</Button>
+  function content(name) {
+    if (name === 'blend') return <Fibers draft={draft} edit={edit} library={libraryData} />
+    if (name === 'pattern') return <PatternAtelier draft={draft} edit={edit} swatch={swatch} />
+    if (name === 'loom') return <Loom draft={draft} edit={edit} />
+    if (name === 'evidence') return <div className="stack">
+      <label className="studio-target"><strong>Target GSM (g/m²)</strong><input inputMode="decimal" maxLength={12} value={draft.targetGsm}
+        onChange={event => edit({ targetGsm: event.target.value })} /></label>
+      <Fingerprint spec={validation.spec} referenceSpec={reference} pinned={pinned} />
+      <TechnicalSamples library={libraryData} />
+    </div>
+    if (name === 'comparison') return <>
+      {wide && <Button variant="text" aria-expanded={comparing} onClick={() => setComparing(value => !value)}>Compare with a pinned draft</Button>}
+      {(comparing || !wide) && <Metamorphosis draft={draft} pinned={pinned} pin={() => setPinned(structuredClone(draft))} swatch={swatch} />}
+    </>
+    return <div className="stack">
+      <label className="field">Garment model<select value={modelId} onChange={event => edit({ modelId: event.target.value })}>
+        <option>dress</option><option>blazer</option><option>skirt</option></select></label>
+      {view !== 'garment' && <div><Button variant="text" onClick={() => setView('garment')}>Show on garment</Button></div>}
+    </div>
+  }
+  const targetText = validation.spec?.targetGsm ? ' · ' + validation.spec.targetGsm + ' g/m² target' : ''
+
+  return <div className="studio">
+    <div className={'studio-stage is-' + view}>
+      <div className="studio-cloth">
+        <Suspense fallback={null}>
+          {view === 'flat' ? <FlatCloth spec={swatch} offsets={draft.offsets} repeat={420 * zoom} label="Current fabric, flat" /> :
+            view === 'draped' ? <Drape spec={swatch} offsets={draft.offsets} lighting={lighting} label="Current fabric, draped" /> :
+              <Garment spec={swatch} lighting={lighting} offsets={draft.offsets} />}
+        </Suspense>
+      </div>
+      <div className="studio-name cloth-label">
+        <label><span className="sr-only">Design name</span><input value={draft.name} maxLength={120} placeholder="Name this fabric"
+          disabled={Boolean(busy)} onChange={event => edit({ name: event.target.value })} /></label>
+        <p><span aria-live="polite">{status || (location.state?.savedVersion === version ? 'Saved revision ' + version + '.' :
+          saved ? 'Revision ' + version : 'Draft · kept in this tab')}</span>{' · ' + structure + targetText}</p>
+      </div>
+      <div className="studio-view cloth-label">
+        <Segmented label="Fabric view" options={views} value={view} onChange={setView} />
+        {view === 'flat' && <label>Preview zoom <input type="range" min="0.5" max="4" step="0.25" value={zoom}
+          onChange={event => setZoom(Number(event.target.value))} /></label>}
+      </div>
+      {view !== 'flat' && <div className="studio-light cloth-label">
+        <Segmented label="Lighting" options={lights} value={lighting} onChange={setLighting} /></div>}
+    </div>
+    <div className="studio-bench">
+      <div className="studio-head stack">
+        <h1>Fabric Lab</h1>
+        <div className="actions">
+          {!saved && <Button variant="text" disabled={Boolean(busy)} onClick={() => edit(() => newDraft())}>Start blank blend</Button>}
+          {saved && <><Link to="/wardrobe">Wardrobe & revision history</Link><Link to="/fabric">Open a new blend</Link></>}
+        </div>
+        {storageIssue && <p role="status">Local draft recovery is unavailable in this browser.</p>}
+        {offer && !handoffApplied && <div><Button variant="quiet" onClick={acceptHandoff}>Review and import {offer.kind === 'palette' ? 'palette' : 'label'} handoff</Button></div>}
+        {!library.result && <LoadingState>Loading permitted Textile Library fibers…</LoadingState>}
+        {library.result?.error && <ErrorState error={library.result.error} onRetry={library.retry} />}
+        {libraryData && permitted.size === 0 && <EmptyState>The Textile Library has no permitted fibers for this Studio.</EmptyState>}
+      </div>
+      {!wide && <div role="tablist" aria-label="Fabric Lab tools" className="studio-tabs">
+        {sections.map((section, i) => <button key={section.key} ref={node => { tabsRef.current[i] = node }} type="button" role="tab"
+          id={tabId + '-' + section.key} aria-selected={i === active} aria-controls={tabId + '-panel-' + section.key}
+          tabIndex={i === active ? 0 : -1} onClick={() => select(i)} onKeyDown={event => moveTab(event, i)}>{section.name}</button>)}
+      </div>}
+      <fieldset disabled={Boolean(busy)} className="studio-sections">
+        <legend className="sr-only">Fabric design</legend>
+        {sections.map((section, index) => <section key={section.key} ref={node => { sectionsRef.current[index] = node }}
+          id={tabId + '-panel-' + section.key} className="studio-section" {...(wide ? { 'aria-labelledby': tabId + '-title-' + section.key } :
+            { role: 'tabpanel', 'aria-labelledby': tabId + '-' + section.key, hidden: index !== active, tabIndex: 0 })}>
+          {(wide || index === active) && <>
+            <div className="section-heading"><h2 id={tabId + '-title-' + section.key}>{section.title}{' '}
+              {wide && <span className="studio-feature">{section.name}</span>}</h2>
+            {section.key === 'blend' && <output aria-live="polite" className="muted">Adds up to {blendTotal(draft.composition)}%</output>}</div>
+            <Suspense fallback={<LoadingState>Loading {section.name}…</LoadingState>}>{content(section.key)}</Suspense>
+          </>}
+        </section>)}
+      </fieldset>
+      <div className="studio-save">
+        {problem && <ErrorState error={problem} onRetry={problem.code === 'VERSION_CONFLICT' ? reload : undefined} />}
         <Button disabled={Boolean(busy)} onClick={() => submit('save')}>{busy === 'save' ? 'Saving…' : 'Save design'}</Button>
+        <Button variant="text" disabled={!past.length || Boolean(busy)} onClick={() => dispatch({ type: 'undo' })}>Undo</Button>
+        <Button variant="text" disabled={!next.length || Boolean(busy)} onClick={() => dispatch({ type: 'redo' })}>Redo</Button>
+      </div>
+      <div className="studio-more actions">
+        <Button variant="quiet" disabled={Boolean(busy)} onClick={() => submit('find')}>Open Material DNA</Button>
+        <Button variant="text" disabled={Boolean(busy)} onClick={() => setPinned(structuredClone(draft))}>Pin comparison</Button>
       </div>
     </div>
-    <div className="material-status">
-      <p aria-live="polite">{status || (location.state?.savedVersion === version ? 'Saved revision ' + version + '.' :
-        saved ? 'Revision ' + version : 'Draft · kept in this tab')}</p>
-      {saved && <div className="actions"><Link to="/wardrobe">Wardrobe & revision history</Link><Link to="/fabric">Open a new blend</Link></div>}
-    </div>
-    {storageIssue && <p role="status">Local draft recovery is unavailable in this browser.</p>}
-    {offer && !handoffApplied && <Button variant="quiet" onClick={acceptHandoff}>Review and import {offer.kind === 'palette' ? 'palette' : 'label'} handoff</Button>}
-    {problem && <ErrorState error={problem} onRetry={problem.code === 'VERSION_CONFLICT' ? reload : undefined} />}
-    {!library.result && <LoadingState>Loading permitted Textile Library fibers…</LoadingState>}
-    {library.result?.error && <ErrorState error={library.result.error} onRetry={library.retry} />}
-    {libraryData && permitted.size === 0 && <EmptyState>The Textile Library has no permitted fibers for this Studio.</EmptyState>}
-    <div role="tablist" aria-label="Fabric Lab tools" className="material-tabs">
-      {tabs.map((tab, i) => <button key={tab} ref={node => { tabsRef.current[i] = node }} type="button" role="tab"
-        id={tabId + '-' + tabKeys[i]} aria-selected={i === active} aria-controls={tabId + '-panel-' + tabKeys[i]}
-        tabIndex={i === active ? 0 : -1} onClick={() => select(i)} onKeyDown={event => moveTab(event, i)}>{tab}</button>)}
-    </div>
-    {tabKeys.map((name, index) => <section key={name} id={tabId + '-panel-' + name} role="tabpanel"
-      aria-labelledby={tabId + '-' + name} hidden={index !== active} tabIndex={0}>
-      {index === active && <fieldset className="material-panel" disabled={Boolean(busy)}>
-        <Suspense fallback={<LoadingState>Loading {tabs[active]}…</LoadingState>}>
-          {active === 0 && <Fibers draft={draft} edit={edit} library={libraryData} />}
-          {active === 1 && <PatternAtelier draft={draft} edit={edit} swatch={swatch} />}
-          {active === 2 && <Loom draft={draft} edit={edit} swatch={swatch} />}
-          {active === 3 && <Fingerprint spec={validation.spec} referenceSpec={reference} pinned={pinned} />}
-          {active === 4 && <Metamorphosis draft={draft} pinned={pinned} pin={() => setPinned(structuredClone(draft))} swatch={swatch} />}
-          {active === 5 && <section className="material-workbench stack" aria-label="Garment">
-            <div className="material-form-grid">
-              <label>Garment model<select value={modelId} onChange={event => edit({ modelId: event.target.value })}>
-                <option>dress</option><option>blazer</option><option>skirt</option></select></label>
-              <label>Lighting<select value={lighting} onChange={event => setLighting(event.target.value)}>
-                <option>day</option><option>evening</option></select></label>
-            </div>
-            <Garment spec={swatch} lighting={lighting} offsets={draft.offsets} />
-          </section>}
-        </Suspense>
-      </fieldset>}
-    </section>)}
   </div>
 }
 

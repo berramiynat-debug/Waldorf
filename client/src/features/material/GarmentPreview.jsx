@@ -27,7 +27,7 @@ function Silhouette({ spec, modelId, offsets }) {
       pattern.setTransform(new DOMMatrix().scale(0.38))
       context.fillStyle = pattern
       context.fill(path)
-      context.strokeStyle = '#bda16e'
+      context.strokeStyle = '#211c22'
       context.stroke(path)
       context.restore()
       setError('')
@@ -100,12 +100,12 @@ export function GarmentPreview({ spec, modelId = spec?.modelId, lighting = 'day'
       engine ? '3D garment proxy. Repeat scale is a visual approximation.' : 'Preparing the garment.'}</p>
     {interactive && <div className="actions">
       {use3d && engine && <>
-        <Button variant="quiet" onClick={() => setAngle(value => value - Math.PI / 8)}>Rotate left</Button>
-        <Button variant="quiet" onClick={() => setAngle(value => value + Math.PI / 8)}>Rotate right</Button>
+        <Button variant="text" onClick={() => setAngle(value => value - Math.PI / 8)}>Rotate left</Button>
+        <Button variant="text" onClick={() => setAngle(value => value + Math.PI / 8)}>Rotate right</Button>
         <label>Zoom <input type="range" min="0.75" max="1.45" step="0.05" value={zoom} onChange={event => setZoom(Number(event.target.value))} /></label>
-        <Button variant="quiet" onClick={() => { setAngle(0); setZoom(1) }}>Reset view</Button>
+        <Button variant="text" onClick={() => { setAngle(0); setZoom(1) }}>Reset view</Button>
       </>}
-      <Button variant="quiet" onClick={() => {
+      <Button variant="text" onClick={() => {
         if (failure) { setFailure(''); setFlat(false); setAttempt(value => value + 1) }
         else setFlat(value => !value)
       }}>{use3d ? 'Use 2D view' : 'Try 3D view'}</Button>

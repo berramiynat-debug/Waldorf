@@ -8,9 +8,8 @@ export default function Metamorphosis({ draft, pinned, pin, swatch }) {
   const previousSwatch = useMemo(() => pinned ? previewSpec(pinned) : null, [pinned])
   const old = pinned ? summaryOf(pinned) : null
   const next = summaryOf(draft)
-  return <div className="material-workbench stack">
-    <div className="section-heading"><h3>Fabric comparison</h3>
-      <Button variant="quiet" onClick={pin}>{pinned ? 'Replace baseline with current draft' : 'Pin current draft'}</Button></div>
+  return <div className="stack">
+    <div className="actions"><Button variant="text" onClick={pin}>{pinned ? 'Replace baseline with current draft' : 'Pin current draft'}</Button></div>
     {!old ? <EmptyState>Pin a baseline, then edit the blend, pattern or construction to compare.</EmptyState> :
       <>
         <div className="material-split" style={{ '--material-split': split + '%' }}>
@@ -19,7 +18,7 @@ export default function Metamorphosis({ draft, pinned, pin, swatch }) {
           <div className="material-divider" aria-hidden="true" />
         </div>
         <div className="section-heading"><span>Pinned baseline</span><span>Current draft</span></div>
-        <label>Comparison split <output>{split}%</output>
+        <label className="field"><span>Comparison split <output>{split}%</output></span>
           <input type="range" min="0" max="100" value={split} onChange={event => setSplit(Number(event.target.value))} /></label>
         <div className="table-scroll"><table>
           <thead><tr><th scope="col">Design field</th><th scope="col">Baseline</th><th scope="col">Current</th></tr></thead>

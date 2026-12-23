@@ -45,13 +45,13 @@ function FingerprintMark({ spec }) {
     return () => { active = false }
   }, [request])
   if (!request || !mark || mark.request !== request) return null
-  return <div className="material-mark">
+  return <details className="material-mark"><summary>Design fingerprint</summary>
     <div className="material-mark-grid" aria-hidden="true">
       {Array.from(mark.id, (digit, i) => <span key={i} style={{ opacity: (Number.parseInt(digit, 16) + 2) / 17 }} />)}
     </div>
-    <div><h3>Design fingerprint</h3><p className="material-hash">{mark.id}</p>
-      <small>SHA-256 of normalized blend, structure and pattern geometry. Changes to these fields regenerate the mark.</small></div>
-  </div>
+    <p className="machine">{mark.id}</p>
+    <p className="muted">SHA-256 of normalized blend, structure and pattern geometry. Changes to these fields regenerate the mark.</p>
+  </details>
 }
 
 function MetricValue({ metric }) {
@@ -77,7 +77,6 @@ function SampleTable({ rows, count }) {
 
 function MassChart({ profile, pinned }) {
   const rows = massBars(profile, pinned)
-  const missing = profile.propertyMetrics.filter(metric => metric.status === 'unavailable' && !metric.key.endsWith('-gsm'))
   return <figure className="material-chart">
     <figcaption><h3>Mass per area (g/m²)</h3>
       <p>Your target is your own entry. Sample values were reported by their sources. Bars start at zero.</p></figcaption>
@@ -89,7 +88,6 @@ function MassChart({ profile, pinned }) {
         <span className="material-bar-value">{row.value === null ? 'Unavailable' : row.value + ' g/m²'}</span>
       </li>)}
     </ul>
-    {!!missing.length && <p>Not charted because no permitted measurement exists: {missing.map(metric => names[metric.key]).join(', ')}.</p>}
   </figure>
 }
 
@@ -100,9 +98,8 @@ export default function Fingerprint({ spec, referenceSpec, pinned }) {
   const other = baseline.result?.data
   const observed = profile?.propertyMetrics.find(metric => metric.key === 'observed-gsm')
   const observedReference = other?.propertyMetrics.find(metric => metric.key === 'observed-gsm')
-  return <div className="material-workbench stack">
-    <h3>Property evidence</h3>
-    <FingerprintMark spec={spec} />
+  const missing = profile?.propertyMetrics.filter(metric => metric.status === 'unavailable' && !metric.key.endsWith('-gsm')) ?? []
+  return <div className="stack">
     {!current.ready && <EmptyState>Complete a valid blend to load the evidence profile.</EmptyState>}
     {current.ready && !current.result && <LoadingState>Comparing permitted textile observations…</LoadingState>}
     {current.result?.error && <ErrorState error={current.result.error} onRetry={current.retry} />}
@@ -110,22 +107,28 @@ export default function Fingerprint({ spec, referenceSpec, pinned }) {
     {baseline.ready && !baseline.result && <LoadingState>Reading the pinned baseline…</LoadingState>}
     {baseline.result?.error && <ErrorState error={baseline.result.error} onRetry={baseline.retry} />}
     {profile && <>
+      {!!missing.length && <p>No permitted measurement exists for {new Intl.ListFormat('en', { type: 'disjunction' }).format(missing.map(metric => names[metric.key].toLowerCase()))}.</p>}
       <MassChart profile={profile} pinned={other} />
-      <div className="table-scroll"><table>
-        <thead><tr><th scope="col">Metric</th><th scope="col">Current draft</th>{other && <th scope="col">Pinned draft</th>}
-          <th scope="col">Method</th></tr></thead>
-        <tbody>{profile.propertyMetrics.map(metric => <tr key={metric.key}>
-          <th scope="row">{names[metric.key]}</th><td><MetricValue metric={metric} /></td>
-          {other && <td><MetricValue metric={other.propertyMetrics.find(row => row.key === metric.key)} /></td>}
-          <td>{metric.method ?? (metric.status === 'user_entered' ? 'User input' : 'Unavailable')}</td>
-        </tr>)}</tbody>
-      </table></div>
-      {Number.isFinite(observed?.coverage) && <label>Current blend coverage for exact matches
-        <meter min="0" max="1" value={observed.coverage} /> {observed.coverage * 100}%</label>}
-      {Number.isFinite(observedReference?.coverage) && <label>Pinned blend coverage for exact matches
-        <meter min="0" max="1" value={observedReference.coverage} /> {observedReference.coverage * 100}%</label>}
-      <p>Observed mass values belong to the source samples. The library omits measurement methods, so values stay separate.</p>
-      <SampleTable rows={profile.comparedSamples} count={profile.comparableCount} />
+      <details><summary>Property evidence and methods</summary>
+        <div className="table-scroll"><table>
+          <thead><tr><th scope="col">Metric</th><th scope="col">Current draft</th>{other && <th scope="col">Pinned draft</th>}
+            <th scope="col">Method</th></tr></thead>
+          <tbody>{profile.propertyMetrics.map(metric => <tr key={metric.key}>
+            <th scope="row">{names[metric.key]}</th><td><MetricValue metric={metric} /></td>
+            {other && <td><MetricValue metric={other.propertyMetrics.find(row => row.key === metric.key)} /></td>}
+            <td>{metric.method ?? (metric.status === 'user_entered' ? 'User input' : 'Unavailable')}</td>
+          </tr>)}</tbody>
+        </table></div>
+        {Number.isFinite(observed?.coverage) && <label className="stack">Current blend coverage for exact matches
+          <span><meter min="0" max="1" value={observed.coverage} /> {observed.coverage * 100}%</span></label>}
+        {Number.isFinite(observedReference?.coverage) && <label className="stack">Pinned blend coverage for exact matches
+          <span><meter min="0" max="1" value={observedReference.coverage} /> {observedReference.coverage * 100}%</span></label>}
+      </details>
+      <details><summary>Observed library samples</summary>
+        <p>Observed mass values belong to the source samples. The library omits measurement methods, so values stay separate.</p>
+        <SampleTable rows={profile.comparedSamples} count={profile.comparableCount} />
+      </details>
     </>}
+    <FingerprintMark spec={spec} />
   </div>
 }
