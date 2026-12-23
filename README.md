@@ -46,6 +46,7 @@ The API runs on Render from [render.yaml](render.yaml) and the client on Vercel 
 ## Documentation
 
 - [Final acceptance record](docs/evidence/final-acceptance.md): what was tested, with results and open items
+- [UI refresh](docs/evidence/ui-refresh.md): checks after the interface was renewed
 - API: [route index](docs/api/openapi.yaml), [shared contracts](docs/api/contracts.md), [platform](docs/api/platform.md), [discovery](docs/api/discovery.md), [material](docs/api/material-ui.md), [forensics](docs/api/forensics.md), [vision](docs/api/vision.md), [scent and DOROTA](docs/api/scent-ai.md), [climate](docs/api/climate.md), [data gateway](docs/api/data-gateway.md)
 - Data: [database architecture](docs/database/DATABASE_ARCHITECTURE.md), [collection schemas](docs/database/COLLECTION_SCHEMAS.md), [licenses and attribution](docs/database/LICENSE_AND_ATTRIBUTION.md), [catalogue counts](docs/evidence/catalogue-release.md)
 - Course topics: [docs/course](docs/course)

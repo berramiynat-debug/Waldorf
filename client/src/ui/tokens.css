@@ -95,7 +95,6 @@ summary { min-height: 2.75rem; padding-block: .625rem; font-weight: 600; }
 .stack { display: grid; align-content: start; gap: 1.25rem; min-width: 0; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1.25rem; }
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); gap: 1.25rem 3rem; }
-.narrow { max-width: 30rem; }
 .muted { color: var(--muted); }
 .figure-number { font-size: 1.75rem; font-weight: 600; font-stretch: 78%; line-height: 1.1; }
 
