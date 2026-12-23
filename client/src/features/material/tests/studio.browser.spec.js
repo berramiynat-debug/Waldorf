@@ -72,6 +72,9 @@ test('sign-in, permitted fibers, 60/40 blend, evidence, render, revision and rec
   await page.getByRole('button', { name: 'Pin comparison' }).click()
   await page.getByLabel('Target GSM (g/m²)').fill('185')
   await page.getByText('Property evidence and methods').click()
+  // The open table scrolls inside the bench instead of widening it.
+  expect(await page.locator('.studio-section').evaluateAll(sections =>
+    sections.filter(section => section.scrollWidth > section.clientWidth).length)).toBe(0)
   await expect(page.getByRole('columnheader', { name: 'Pinned draft' })).toBeVisible()
   await expect(page.getByRole('row', { name: /Target mass per area/ })).toContainText('185 g/m²')
   const bars = page.getByRole('figure').filter({ hasText: 'Mass per area (g/m²)' }).getByRole('listitem')

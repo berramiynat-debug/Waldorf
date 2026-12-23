@@ -24,7 +24,7 @@ Main entry bundle, uncompressed:
 | File | Before | After |
 | --- | --- | --- |
 | JavaScript | 402.62 kB | 395.64 kB |
-| CSS | 25.93 kB | 19.29 kB |
+| CSS | 25.93 kB | 19.33 kB |
 
 The 3D code stays outside the entry bundle. It loads when the Maison, the Fabric Lab or the Runway shows hanging cloth or a garment.
 
@@ -47,6 +47,7 @@ The deeper states were opened by hand or by script at both widths: a finished bl
 - `scent-ai.browser.spec.js` also moves a note with the layer choice, removes it from its menu and checks where the focus lands.
 - `climate.browser.spec.js` also checks the width of Climate Couture with a loaded forecast on a phone. `format.test.js` covers the forecast time.
 - The material and Wardrobe tests cover the keyboard use of the segmented control and the selection on the rail.
+- `studio.browser.spec.js` also checks that the open evidence table no longer widens the bench.
 
 ## One bug fixed on the way
 
