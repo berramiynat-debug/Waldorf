@@ -1,0 +1,44 @@
+WALDORF 6.0 Rev.04 tracked code and documentation
+Previous branch head fbe37cab5d73084439f412b9ef8e1719ddc01d81
+Test candidate 9d2ab5a15ec62b968f6f6756ce278c3297b263b6
+
+M	AGENTS.md
+M	README.md
+M	client/src/features/discovery/Discovery.jsx
+M	client/src/features/discovery/components/Reverse.jsx
+M	client/src/features/platform/Wardrobe.jsx
+M	client/src/features/platform/components/LookForm.jsx
+M	client/src/services/useApiResource.js
+M	client/src/ui/pdf.js
+M	docs/api/data-gateway.md
+M	docs/api/discovery.md
+M	docs/api/openapi.yaml
+A	docs/course/berra-rev04.md
+M	docs/evidence/berra-discovery.md
+A	docs/evidence/catalogue-release.md
+M	docs/team/BASELINE.md
+M	docs/team/OWNERS.md
+M	docs/team/berra-platform-pr.md
+A	docs/team/rev04-handoff.md
+M	package.json
+M	packages/contracts/src/discovery.js
+M	scripts/seed/catalog.js
+A	scripts/seed/prepare-scento.py
+A	scripts/smoke/catalogue.js
+M	server/.env.example
+M	server/src/modules/discovery/index.js
+M	server/src/modules/discovery/models/product.js
+M	server/src/modules/discovery/services/catalog.js
+A	server/src/modules/discovery/services/identity.js
+M	server/src/modules/discovery/services/match.js
+M	server/src/services/data/catalogue.js
+M	server/src/services/data/fragrance.js
+M	server/src/services/data/gateway.test.js
+M	server/src/services/data/http.js
+M	server/src/services/data/index.js
+M	server/src/services/data/jobs.js
+M	server/src/services/data/models.js
+M	server/src/services/data/policy.js
+A	server/src/services/data/release.js
+M	server/src/services/data/textiles.js
+M	tests/e2e/berra.spec.js

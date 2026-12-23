@@ -1,0 +1,53 @@
+{
+  "revision": "086769ecf1add770ea6646bd4d88d39f0e7cddeb",
+  "datasetSha256": "695d9e7b5a61bb482ab84e04ae82806ca684bd26fab95b2c8e2931b6d561dfe2",
+  "jobsAfterDryRun": 0,
+  "first": {
+    "perfumes": 1,
+    "notes": 7,
+    "fileHash": "5a056f5d084bc0ee42bd5ed8113f9f353342e8e80f0f84dd796e77292a0e8038",
+    "jobId": "cb9124ea7a2456dae87ba4d89759fdc5f5d44ba5799fd2f07a82dd28aa022ba9"
+  },
+  "second": {
+    "reused": true,
+    "jobId": "cb9124ea7a2456dae87ba4d89759fdc5f5d44ba5799fd2f07a82dd28aa022ba9"
+  },
+  "perfume": {
+    "id": "ysl-libre",
+    "externalId": "ysl-libre",
+    "house": "Yves Saint Laurent",
+    "name": "Libre",
+    "top": [
+      "mandarin",
+      "neroli",
+      "lavender"
+    ],
+    "heart": [
+      "orange-blossom",
+      "jasmine-sambac"
+    ],
+    "base": [
+      "musk",
+      "vanilla"
+    ],
+    "source": {
+      "provider": "Scento",
+      "externalId": "ysl-libre",
+      "url": "https://www.scento.com/perfumes/libre-yves-saint-laurent",
+      "fetchedAt": "2026-10-29T00:00:00Z",
+      "mode": "snapshot",
+      "license": "CC BY 4.0",
+      "rights": "allowed"
+    }
+  },
+  "noteIds": [
+    "jasmine-sambac",
+    "lavender",
+    "mandarin",
+    "musk",
+    "neroli",
+    "orange-blossom",
+    "vanilla"
+  ],
+  "attribution": "Scento — https://www.scento.com/perfume-database"
+}

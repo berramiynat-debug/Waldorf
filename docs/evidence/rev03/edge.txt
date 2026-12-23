@@ -1,0 +1,19 @@
+
+> test:e2e
+> playwright test --trace off
+
+
+Running 6 tests using 1 worker
+
+(node:7768) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:7768) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\e2e\berra.spec.js:5:1 › archive, immutable pins, collection slots, reduced motion and Turkish PDF (26.7s)
+  ok 2 tests\e2e\berra.spec.js:104:1 › open-access library exposes sources and works at three viewport widths (2.5s)
+  ok 3 tests\e2e\berra.spec.js:124:1 › fixture reverse transfer, explicit consent, source immutability and persistence (3.9s)
+  ok 4 tests\e2e\berra.spec.js:156:1 › catalog import enforces authentication and administrator role (519ms)
+  ok 5 tests\e2e\foundation.spec.js:3:1 › Maison and the eight room routes are reachable (3.3s)
+  ok 6 tests\e2e\foundation.spec.js:20:1 › register and log out from the shared shell (2.9s)
+
+  6 passed (57.9s)

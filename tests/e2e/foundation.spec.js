@@ -1,10 +1,20 @@
 import { expect, test } from '@playwright/test'
 
-test('Maison and gated teammate rooms are reachable', async ({ page }) => {
+test('Maison and the eight room routes are reachable', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Waldorf' })).toBeVisible()
-  await page.getByRole('link', { name: 'Fabric', exact: true }).click()
-  await expect(page.getByText('This room is not implemented in the current build.')).toBeVisible()
+  for (const [path, title] of [
+    ['/library', 'Textile Library'], ['/fabric', 'Fabric Studio'], ['/discovery', 'Fashion Discovery'],
+    ['/perfume', 'Fragrance Studio'], ['/forensics', 'Forensics'], ['/climate', 'Climate Couture'],
+  ]) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
+  }
+  for (const path of ['/wardrobe', '/runway']) {
+    await page.goto(path)
+    await expect(page).toHaveURL(/\/login$/)
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+  }
 })
 
 test('register and log out from the shared shell', async ({ page }) => {

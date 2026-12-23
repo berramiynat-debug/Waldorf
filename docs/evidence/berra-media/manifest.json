@@ -1,0 +1,85 @@
+{
+  "testedCode": "409587e75241b381a6e2d4589422920d3d87651f",
+  "foundation": "b2a4602aa88aa2e5efe2b8f2f688ac3b6d7ad3ac",
+  "serviceAndAlgorithmTests": 13,
+  "contractTests": 3,
+  "browserTests": 6,
+  "npmAuditVulnerabilities": 0,
+  "catalogProofMode": "isolated retailer fixture; actual Open Access library",
+  "artifacts": [
+    {
+      "file": "library-360.png",
+      "width": 360,
+      "height": 900,
+      "sha256": "bf5a977d25f3ca5ab82cdee9b017304d29e68acb6ca4a97a3dac3b996bf423ca"
+    },
+    {
+      "file": "library-768.png",
+      "width": 768,
+      "height": 900,
+      "sha256": "50b7253ec7ed17a802c98850d2830786c81d5d53826e22bc3c8228f195bbbc33"
+    },
+    {
+      "file": "library-1440.png",
+      "width": 1440,
+      "height": 900,
+      "sha256": "64b946a26edec682aafdbbc24c9c50d7bec074b9fb228c7cf634990141c5bd73"
+    },
+    {
+      "file": "runway-360.png",
+      "width": 360,
+      "height": 960,
+      "sha256": "4843bb4ecaf8f5395e0a40da47b06653d4e8cddde9759f65780faceb648b7d2f"
+    },
+    {
+      "file": "runway-768.png",
+      "width": 768,
+      "height": 960,
+      "sha256": "6c39fd708608483e2c46aa3e5b1cdee275a2970742a33be39f07d0046fabe2cb"
+    },
+    {
+      "file": "runway-1440.png",
+      "width": 1440,
+      "height": 1338,
+      "sha256": "814bbc814ce283988f3a35a911d7eb40fa66a2d5e870d02209e14c0cdf6d3537"
+    },
+    {
+      "file": "digital-passport.pdf",
+      "pages": 1,
+      "verifiedStrings": [
+        "Çiçekli Görünüm",
+        "İpek Şal",
+        "Gül Akşamı"
+      ],
+      "font": "NotoSans",
+      "sha256": "962b2cad148e83d3902b692c9a3ac06dde48f598b79aeaa03df4118262926e5a"
+    },
+    {
+      "file": "waldorf-lookbook.pdf",
+      "pages": 1,
+      "verifiedStrings": [
+        "Çiçekli Görünüm",
+        "İpek Şal",
+        "Gül Akşamı",
+        "İkinci Görünüm",
+        "Üçüncü Görünüm"
+      ],
+      "font": "NotoSans",
+      "sha256": "17ed727458472657f6872b042d306092e8e9766476ab3d377b3d977c863a3b07"
+    },
+    {
+      "file": "library-network-record.json",
+      "endpoint": "/api/v1/library",
+      "status": 200,
+      "sha256": "3d53d3e34967d99c4f0695eb41effd92316a5b4689b78bc48211e0cf8891f0af"
+    },
+    {
+      "file": "test-check.txt",
+      "sha256": "1fa651741228fc8b479de1294fc0685e9ea667cec20a36b74ce62d19259a305e"
+    },
+    {
+      "file": "test-e2e.txt",
+      "sha256": "c8e308dbe8f569846cb0e580e7b662aa2c06dc67358473dcf1371e5245fca04c"
+    }
+  ]
+}

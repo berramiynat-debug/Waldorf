@@ -17,7 +17,11 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!session || verified) return
     const controller = new AbortController()
-    api('/auth/me', { token: session.token, signal: controller.signal }).then(() => setVerified(true)).catch(problem => {
+    api('/auth/me', { token: session.token, signal: controller.signal }).then(user => {
+      if (controller.signal.aborted) return
+      setSession({ ...session, user })
+      setVerified(true)
+    }).catch(problem => {
       if (controller.signal.aborted) return
       if (problem.status === 401) {
         writeSession(null)

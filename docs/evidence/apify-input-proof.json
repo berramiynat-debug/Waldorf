@@ -1,0 +1,73 @@
+{
+  "observedAt": "2026-12-06T11:52:11Z",
+  "request": "GET https://api.apify.com/v2/actors/sian.agency~inditex-product-scraper/builds/default",
+  "httpStatus": 200,
+  "buildId": "Z0QNhloTwcabObGYs",
+  "buildNumber": "1.0.20",
+  "schemaExcerpt": {
+    "brands": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "zara",
+          "zarahome",
+          "bershka",
+          "massimodutti",
+          "stradivarius",
+          "oysho",
+          "pullandbear"
+        ],
+        "enumTitles": [
+          "Zara",
+          "Zara Home",
+          "Bershka",
+          "Massimo Dutti",
+          "Stradivarius",
+          "Oysho",
+          "Pull&Bear"
+        ]
+      },
+      "default": [
+        "zara",
+        "zarahome",
+        "bershka",
+        "massimodutti",
+        "stradivarius",
+        "oysho",
+        "pullandbear"
+      ]
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "overview",
+        "detail"
+      ],
+      "default": "overview"
+    },
+    "country": {
+      "type": "string",
+      "default": "DE",
+      "pilotValuePresent": true
+    },
+    "allCategories": {
+      "type": "boolean",
+      "default": true
+    },
+    "maxItems": {
+      "type": "integer",
+      "default": 100,
+      "minimum": 0
+    },
+    "fromSitemap": {
+      "type": "boolean",
+      "default": false
+    },
+    "withSizes": {
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "chargedActorExecutionObserved": false
+}

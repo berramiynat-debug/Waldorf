@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { motion, useReducedMotion } from 'motion/react'
 import { useAuth } from './AuthProvider.jsx'
 import { Button, ErrorState, LoadingState } from '../ui/index.jsx'
 
@@ -13,7 +12,6 @@ export default function Shell() {
   const main = useRef(null)
   const menu = useRef(null)
   const first = useRef(true)
-  const reduced = useReducedMotion()
   const { user, logout } = useAuth()
   const [error, setError] = useState('')
   useEffect(() => {
@@ -37,10 +35,9 @@ export default function Shell() {
     {error && <ErrorState error={error} />}
     <main ref={main} id="main" tabIndex={-1}>
       <Suspense fallback={<LoadingState />}>
-        <motion.div key={location.pathname} initial={reduced ? false : { opacity: .72 }}
-          animate={{ opacity: 1 }} transition={{ duration: reduced ? 0 : .45, ease: [.22, 1, .36, 1] }}>
+        <div key={location.pathname} className="room-transition">
           <Outlet />
-        </motion.div>
+        </div>
       </Suspense>
     </main>
     <Suspense fallback={null}><DorotaPanel /></Suspense>
