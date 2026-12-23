@@ -1,4 +1,3 @@
-import './platform.css'
 import { withAuth } from '../../app/AuthProvider.jsx'
 
 export default [

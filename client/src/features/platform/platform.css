@@ -1,12 +1,99 @@
-.wardrobe-item { border: 1px solid #681f3566; background: #d5b3bd; color: var(--ink); padding: 1rem; border-top: 3px double var(--bordeaux); }
-.wardrobe-item .actions { gap: .5rem; }
-.slot-control { display: grid; gap: .5rem; padding: .7rem; border: 1px solid var(--bordeaux); }
-.curtain { background: repeating-linear-gradient(90deg, #681F35, #7D3249 8%, #681F35 16%); color: var(--light); padding-block: 3rem; }
-.curtain-opening { opacity: .15; transition: opacity var(--motion-ceremony) var(--ease-waldorf); }
-.mannequin { display: grid; gap: .5rem; justify-items: center; padding: .5rem; border: 1px solid var(--border); }
-.mannequin[data-light="day"] { background: var(--champagne); color: var(--ink); }
-.mannequin[data-light="evening"] { background: var(--navy); color: var(--light); }
-.silhouette { height: 12rem; }
-.mannequin[data-camera="wide"] .silhouette { height: 9rem; }
-.mannequin[data-camera="detail"] .silhouette { height: 15rem; }
-.wardrobe-mark { width: 4.5rem; height: 2.8rem; color: var(--bordeaux); }
+/* Wardrobe */
+.wardrobe-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1.25rem 3rem; margin-block-end: 1.5rem; }
+.wardrobe-head p { margin-block-start: .875rem; }
+.wardrobe-drafts { padding: .5rem 1.25rem; margin-block-end: 1rem; background: var(--surface); }
+.wardrobe-status:empty { display: none; }
+.wardrobe-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem 1.75rem; margin-block-end: 2rem; }
+.wardrobe-filters .field { flex: 1 1 10rem; max-width: 15rem; }
+.wardrobe-split { display: grid; gap: 2rem 2.75rem; margin-block-end: 3rem; }
+/* Each design carries its own piece of the rail, so the rail is unbroken however the row wraps. */
+.rail { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); align-content: start; gap: 2rem 0; min-width: 0; padding-block-start: 1px; }
+.rail-item { position: relative; display: flex; flex-direction: column; min-width: 0; cursor: pointer; border-top: 9px solid var(--ink); }
+.rail-item .hanging { padding-inline: 14%; }
+.rail-item .rail-text { margin-inline: .625rem; }
+.hanging { display: block; position: relative; }
+.hanger { display: block; width: 100%; height: 2.75rem; margin-block-start: -3px; overflow: visible; }
+.hanging-cloth { width: 96%; height: auto; margin-inline: auto; margin-block-start: -3px; filter: drop-shadow(0 4px 6px #211c2240); }
+.blotters { display: flex; justify-content: center; width: 96%; aspect-ratio: 2 / 3; margin-inline: auto; margin-block-start: -3px; }
+.blotter { position: relative; display: flex; flex-direction: column; justify-content: space-between; width: 31%; height: 97%; background: var(--bg);
+  border: 1px solid var(--border); box-shadow: 0 3px 6px #211c2230; transform-origin: 50% 0; }
+.blotter-top { transform: rotate(2.5deg); }
+.blotter-base { transform: rotate(-2.5deg); }
+.blotter-note { align-self: center; max-height: 64%; overflow: hidden; padding-inline-start: .875rem; writing-mode: vertical-rl; font-weight: 600; font-stretch: 78%; white-space: nowrap; }
+.blotter-dip { height: 32%; display: grid; align-items: end; justify-items: center; padding-block-end: .75rem; font-size: .875rem; color: var(--ink); background: var(--scent); }
+.blotter-dip::before { content: ""; position: absolute; inset: auto 0 32%; height: .75rem; background: linear-gradient(to top, var(--scent), transparent); }
+.blotter-top { --scent: #D9C98C; } .blotter-heart { --scent: #C9A3AE; } .blotter-base { --scent: #B98A58; }
+.rail-text { display: grid; gap: .125rem; margin-block-start: 1rem; padding-block-start: .75rem; border-top: 1px solid var(--border); font-size: .9375rem; color: var(--muted); overflow-wrap: anywhere; }
+.rail-name { font-size: 1.5rem; font-weight: 600; font-stretch: 78%; line-height: 1.1; color: var(--ink); }
+.rail-item:hover .rail-text { border-color: var(--ink); }
+.rail-item:has(:checked) .rail-text { padding-block-start: calc(.75rem - 4px); border-top: 5px solid var(--accent); }
+.rail-item:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 4px; }
+.wardrobe-panel { padding: 1.75rem 1.75rem 1.25rem; background: var(--surface); align-self: start; overflow-wrap: anywhere; }
+.wardrobe-panel h2 + p { margin-block-start: .5rem; }
+.wardrobe-panel h3 { font-size: 1.125rem; font-stretch: 100%; }
+.wardrobe-open { display: grid; gap: .625rem; }
+.wardrobe-open .button-quiet { background: var(--bg); }
+.revisions { gap: .25rem; }
+.revisions ol { margin: 0; padding: 0; list-style: none; }
+.revisions li { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) auto; align-items: center; gap: .75rem; padding-block: .5rem; border-bottom: 1px solid var(--border); }
+.revisions .figure-number { font-size: 1.375rem; }
+.revisions time { font-size: .875rem; }
+.button[aria-pressed="true"] { font-weight: 600; text-decoration-thickness: 3px; text-decoration-color: var(--accent); }
+.wardrobe-row { display: grid; grid-template-columns: 4rem minmax(0, 1fr); align-items: center; gap: .75rem 1.5rem; padding-block: 1rem; border-bottom: 1px solid var(--border); }
+.wardrobe-row-plain { grid-template-columns: minmax(0, 1fr); }
+.wardrobe-row p { margin-block-start: .375rem; }
+.wardrobe-row .actions { grid-column: 1 / -1; }
+.section-rule + .section-rule { margin-block-start: 3rem; }
+.slot-control { display: grid; gap: .5rem; padding-block: .75rem; border-bottom: 1px solid var(--border); }
+
+/* Runway */
+.runway-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem 1.5rem; }
+.runway-stage { position: relative; min-height: 38rem; overflow: hidden; }
+.runway-controls { position: absolute; z-index: 1; inset: 1rem 1rem auto; display: flex; justify-content: space-between; gap: 1rem; pointer-events: none; }
+.runway-controls .field { display: flex; align-items: center; gap: .75rem; padding-inline-start: .875rem; pointer-events: auto; }
+.runway-controls label { white-space: nowrap; }
+.runway-controls select { width: auto; border-color: transparent; }
+.runway-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 2rem 0; }
+.runway-caption { display: grid; gap: .5rem; justify-items: start; padding: 1rem 1.5rem 0 0; }
+.mannequin { --stage: var(--surface); display: grid; justify-items: center; align-content: start; }
+.mannequin[data-light="evening"] { --stage: var(--navy); }
+.mannequin :is(.material-garment-stage, .silhouette) { background: var(--stage); }
+.mannequin > .silhouette { width: 100%; }
+.mannequin .material-garment { gap: .5rem; }
+.mannequin .material-garment > :not(.material-garment-stage) { padding-inline-end: 1.5rem; }
+.mannequin .material-garment > p { margin-block-start: .75rem; font-size: .875rem; color: var(--muted); }
+.mannequin > .material-garment { width: 100%; }
+.mannequin .material-garment-stage { height: 34rem; }
+.silhouette { height: 34rem; padding-block: 7rem; }
+.mannequin[data-camera="wide"] .silhouette { padding-block: 9.5rem; }
+.mannequin[data-camera="detail"] .silhouette { padding-block: 4.5rem; }
+.curtain { position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; }
+.curtain-half { position: absolute; inset-block: 0; width: 50.1%; transition: transform var(--motion-ceremony) var(--ease-waldorf); }
+.curtain-left { inset-inline-start: 0; }
+.curtain-right { inset-inline-end: 0; }
+.curtain-opening .curtain-left { transform: translateX(-101%); }
+.curtain-opening .curtain-right { transform: translateX(101%); }
+.curtain-label { position: relative; width: min(26rem, calc(100% - 2rem)); padding: 1.75rem; }
+.curtain-opening .curtain-label { visibility: hidden; }
+
+@media (max-width: 47.99rem) {
+  /* The rail slides sideways and the details follow under it. */
+  .rail { display: flex; gap: 0; margin-inline: calc(-1 * var(--gutter)); padding: 0 var(--gutter) .75rem; overflow-x: auto; scroll-snap-type: x proximity; }
+  .rail-item { flex: 0 0 11rem; scroll-snap-align: center; }
+  .rail-item:has(:focus-visible) { outline-offset: -3px; }
+  .wardrobe-panel { margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
+  .wardrobe-filters .field { max-width: none; }
+  .runway-stage { margin-inline: calc(-1 * var(--gutter)); }
+  .runway-controls { position: static; flex-direction: column; align-items: start; gap: .5rem; padding: 1rem var(--gutter); background: var(--surface); }
+  .mannequin .material-garment-stage, .silhouette { height: 27rem; }
+  .runway-caption, .mannequin .material-garment > :not(.material-garment-stage) { padding-inline: var(--gutter); }
+}
+@media (min-width: 48rem) {
+  .wardrobe-row { grid-template-columns: 4rem minmax(0, 1fr) auto; }
+  .wardrobe-row-plain { grid-template-columns: minmax(0, 1fr) auto; }
+  .wardrobe-row .actions { grid-column: auto; }
+}
+@media (min-width: 64rem) {
+  .wardrobe-split { grid-template-columns: minmax(0, 1fr) 23.5rem; }
+  .wardrobe-panel { position: sticky; top: calc(var(--header) + 1.5rem); }
+}

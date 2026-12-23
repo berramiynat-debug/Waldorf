@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../../services/apiClient.js'
 import { useApiResource } from '../../../services/useApiResource.js'
-import { Button, ErrorState, LoadingState, Dialog } from '../../../ui/index.jsx'
+import { Button, Dialog, ErrorState, Field, LoadingState } from '../../../ui/index.jsx'
 import { summarizeSpec } from './DesignForm.jsx'
 
 function fields({ name, favorite, kind, spec }) {
@@ -50,10 +50,12 @@ function RevisionComparison({ selected, design }) {
   </div>
 }
 
-export function History({ design, onClose, onChange }) {
+export function History({ design, revisionId, onClose, onChange }) {
   const list = useApiResource('/designs/' + design.id + '/revisions?limit=100', { all: true })
   const revisions = list.data ?? []
-  const [index, setIndex] = useState(0)
+  const [chosen, setIndex] = useState(null)
+  const requested = revisions.findIndex(rev => rev.id === revisionId)
+  const index = chosen ?? Math.max(0, requested)
   const [playing, setPlaying] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [status, setStatus] = useState({})
@@ -61,7 +63,7 @@ export function History({ design, onClose, onChange }) {
   useEffect(() => {
     if (!playing || index >= revisions.length - 1) return
     const timer = setTimeout(() => {
-      setIndex(value => value + 1)
+      setIndex(index + 1)
       if (index + 1 === revisions.length - 1) setPlaying(false)
     }, 1200)
     return () => clearTimeout(timer)
@@ -81,14 +83,13 @@ export function History({ design, onClose, onChange }) {
     {list.loading && <LoadingState />}
     {list.error && <ErrorState error={list.error} onRetry={list.reload} />}
     {selected && <div className="stack">
-      <label htmlFor="history-revision">Revision timeline</label>
-      <select id="history-revision" value={index} onChange={e => {
+      <Field label="Revision timeline" id="history-revision"><select id="history-revision" value={index} onChange={e => {
         setIndex(Number(e.target.value)); setPlaying(false); setConfirm(false)
       }}>
         {revisions.map((rev, i) => <option key={rev.id} value={i}>
           {'v' + rev.version + ' · ' + new Date(rev.createdAt).toLocaleString()}
         </option>)}
-      </select>
+      </select></Field>
       <h3>{selected.snapshot.name}</h3><p>{summarizeSpec(selected.snapshot.kind, selected.snapshot.spec)}</p>
       {selected.version !== design.version && <RevisionComparison selected={selected} design={design} />}
       <div className="actions">

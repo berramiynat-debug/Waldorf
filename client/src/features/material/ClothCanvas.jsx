@@ -29,7 +29,7 @@ export function ClothCanvas({ spec, width, height, label, className = '', ...loo
 }
 
 /** Flat cloth that fills its positioned parent. */
-export function FlatCloth({ spec, offsets, label, repeat = 420, thread = 4 }) {
+export function FlatCloth({ spec, offsets, label, repeat = 420, thread = 4, folds = false }) {
   const ref = useRef(null)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -42,14 +42,14 @@ export function FlatCloth({ spec, offsets, label, repeat = 420, thread = 4 }) {
         const { clientWidth: width, clientHeight: height } = host
         if (!width || !height) return
         try {
-          paintCloth(ref.current, spec, { width, height, repeat, thread, offsets })
+          paintCloth(ref.current, spec, { width, height, repeat, thread, offsets, folds })
           setError('')
         } catch (problem) { setError(problem.message) }
       })
       observer.observe(host)
     }).catch(() => { if (active) setError('Canvas could not be loaded.') })
     return () => { active = false; observer?.disconnect() }
-  }, [spec, offsets, repeat, thread])
+  }, [spec, offsets, repeat, thread, folds])
   return <>
     <canvas ref={ref} className="cloth cloth-fill" hidden={Boolean(error)}
       {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })} />

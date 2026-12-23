@@ -14,11 +14,12 @@ function clothTile(spec, options) {
 }
 
 // Vertical fold shadows for hanging cloth, deeper toward the hem.
-function shadeFolds(context, width, height) {
+function shadeFolds(context, width, height, count) {
   const across = context.createLinearGradient(0, 0, width, 0)
-  for (let i = 0; i <= 40; i += 1) {
-    const x = i / 40
-    const wave = Math.sin(x * 15.7 + 0.6) + 0.5 * Math.sin(x * 27 + 1.3)
+  const steps = Math.round(40 * count)
+  for (let i = 0; i <= steps; i += 1) {
+    const x = i / steps
+    const wave = Math.sin(x * count * 15.7 + 0.6) + 0.5 * Math.sin(x * count * 27 + 1.3)
     const gray = Math.round(255 * (0.8 + 0.133 * wave))
     across.addColorStop(x, `rgb(${gray} ${gray} ${gray})`)
   }
@@ -47,5 +48,6 @@ export function paintCloth(canvas, spec, { width, height, repeat = 120, thread =
   pattern.setTransform(new DOMMatrix().scale(repeat * dpr / size))
   context.fillStyle = pattern
   context.fillRect(0, 0, canvas.width, canvas.height)
-  if (folds) shadeFolds(context, canvas.width, canvas.height)
+  // A fold keeps its width, so wider cloth gets more of them.
+  if (folds) shadeFolds(context, canvas.width, canvas.height, Math.max(1, width / 260))
 }

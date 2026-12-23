@@ -3,11 +3,15 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useWorkspace } from '../../app/WorkspaceProvider.jsx'
 import { api } from '../../services/apiClient.js'
 import { useApiResource } from '../../services/useApiResource.js'
-import { Button, Dialog, EmptyState, ErrorState, Field, LoadingState, PageShell, Panel, RoomHeader } from '../../ui/index.jsx'
+import { Button, Dialog, EmptyState, ErrorState, Field, LoadingState, PageShell, Segmented } from '../../ui/index.jsx'
+import { ClothCanvas } from '../material/ClothCanvas.jsx'
 import { CollectionForm } from './components/CollectionForm.jsx'
 import { DesignForm, summarizeSpec } from './components/DesignForm.jsx'
+import { Hanging } from './components/Hanging.jsx'
 import { History } from './components/History.jsx'
 import { LookForm } from './components/LookForm.jsx'
+import { Revisions } from './components/Revisions.jsx'
+import './platform.css'
 
 const kindNames = { fabric: 'Fabric', fragrance: 'Fragrance' }
 const endpoint = { design: '/designs', look: '/looks', collection: '/collections' }
@@ -18,11 +22,26 @@ function Remote({ result, children }) {
   return children
 }
 
-function WardrobeMark({ kind }) {
-  return <svg aria-hidden="true" className="wardrobe-mark" viewBox="0 0 72 45" fill="none" stroke="currentColor" strokeWidth="2">
-    {kind === 'fabric' ? <path d="M36 22v-4c0-3 5-3 5-7a5 5 0 0 0-10 0M36 22 8 37a2 2 0 0 0 1 4h54a2 2 0 0 0 1-4L36 22Z" /> :
-      <><rect x="21" y="16" width="30" height="26" rx="6" /><path d="M29 16V6h14v10m-12 12h10m-10 5h10" /></>}
-  </svg>
+function DesignPanel({ design, disabled, open, toggleFavorite, downloadPassport }) {
+  const { kind, spec } = design
+  return <article className="wardrobe-panel stack">
+    <div><h2>{design.name}</h2>
+      <p className="muted">{kindNames[kind]} · v{design.version} · {design.updatedAt.slice(0, 10)}</p></div>
+    <p>{summarizeSpec(kind, spec)}{kind === 'fabric' && '. ' + spec.structure.charAt(0).toUpperCase() + spec.structure.slice(1) +
+      (spec.targetGsm === null ? '' : ', ' + spec.targetGsm + ' g/m² target')}</p>
+    <div className="wardrobe-open">
+      <Link className="button button-primary" to={(kind === 'fabric' ? '/fabric' : '/perfume') + '?designId=' + design.id}>Open in studio</Link>
+      {kind === 'fabric' && <Link className="button button-quiet" to={'/runway?designId=' + design.id}>View fabric on Runway</Link>}
+    </div>
+    <Revisions key={design.id + ':' + design.version} design={design} disabled={disabled}
+      onOpen={revisionId => open('history', 'design', design, undefined, false, revisionId)} />
+    <div className="actions">
+      <Button variant="text" onClick={() => open('edit', 'design', design, kind)}>Edit details</Button>
+      <Button variant="text" className="favorite" disabled={disabled} aria-pressed={design.favorite} onClick={() => toggleFavorite(design)}>Favorite</Button>
+      <Button variant="text" disabled={disabled} onClick={() => downloadPassport(design)}>Design passport</Button>
+      <Button variant="danger" onClick={() => open('delete', 'design', design)}>Delete design</Button>
+    </div>
+  </article>
 }
 
 export default function Wardrobe() {
@@ -33,23 +52,29 @@ export default function Wardrobe() {
   const [confirm, setConfirm] = useState(false)
   const [filter, setFilter] = useState({ q: '', kind: '', sort: 'recent', favorite: false, date: '' })
   const [status, setStatus] = useState({})
+  const [chosen, choose] = useState(null)
   const designs = useApiResource('/designs?limit=100', { all: true })
   const looks = useApiResource('/looks?limit=100', { all: true })
   const collections = useApiResource('/collections?limit=100', { all: true })
   const library = useApiResource('/library')
   const revision = useApiResource(panel?.action === 'delete' && panel.entity === 'design' ?
     '/designs/' + panel.record.id + '/revisions?limit=100' : null, { all: true })
-  const saved = designs.data ?? []
+  // The last list stays on screen while it refreshes, so the selection and the focus do not jump.
+  const [kept, keep] = useState(null)
+  if (designs.data && designs.data !== kept) keep(designs.data)
+  const saved = designs.data ?? kept ?? []
   const allLooks = looks.data ?? []
   const active = saved.filter(item => (!filter.kind || item.kind === filter.kind) && (!filter.favorite || item.favorite) &&
     (!filter.date || item.updatedAt.slice(0, 10) === filter.date) &&
     item.name.toLocaleLowerCase('tr').includes(filter.q.trim().toLocaleLowerCase('tr')))
   if (filter.sort === 'name') active.sort((a, b) => a.name.localeCompare(b.name, 'en'))
   if (filter.sort === 'oldest') active.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  const selected = active.find(item => item.id === chosen) ?? active[0]
+  const pinned = id => saved.find(item => item.revisionId === id)
   const query = patch => setFilter(value => ({ ...value, ...patch }))
 
-  function open(action, entity, record, kind, useDraft = false) {
-    setStatus({}); setConfirm(false); setPanel({ action, entity, record, kind, useDraft })
+  function open(action, entity, record, kind, useDraft = false, revisionId) {
+    setStatus({}); setConfirm(false); setPanel({ action, entity, record, kind, useDraft, revisionId })
   }
   function close() {
     setPanel(null)
@@ -70,7 +95,8 @@ export default function Wardrobe() {
     const { entity, record, kind } = panel
     const path = endpoint[entity] + (record ? '/' + record.id : '')
     const body = entity === 'design' ? (record ? { ...values, expectedVersion: record.version } : { ...values, kind }) : values
-    await api(path, { method: record ? 'PATCH' : 'POST', body })
+    const result = await api(path, { method: record ? 'PATCH' : 'POST', body })
+    if (entity === 'design') choose(result.id)
     refreshed(entity, record ? 'Changes saved.' : 'Saved.')
   }
   async function toggleFavorite(design) {
@@ -104,71 +130,88 @@ export default function Wardrobe() {
   const draft = panel?.useDraft ? (panel.kind === 'fabric' ? drafts.fabricDraft : drafts.fragranceDraft) : null
 
   return <PageShell room="bordeaux">
-    <RoomHeader title="The Wardrobe" description="Archive designs, pin revisions to looks and arrange your runway collection." />
-    <div className="stack">
+    <header className="wardrobe-head">
+      <div><h1>The Wardrobe</h1>
+        <p className="muted">Archive designs, pin revisions to looks and arrange your runway collection.</p></div>
+      <div className="actions">
+        <Button onClick={() => open('create', 'design', null, 'fabric')}>New fabric</Button>
+        <Button variant="quiet" onClick={() => open('create', 'design', null, 'fragrance')}>New fragrance</Button>
+      </div>
+    </header>
+    {(drafts.fabricDraft || drafts.fragranceDraft) && <div className="wardrobe-drafts actions">
+      <p>You have an unsaved draft.</p>
+      {drafts.fabricDraft && <Button variant="text" onClick={() => open('create', 'design', null, 'fabric', true)}>Save fabric draft</Button>}
+      {drafts.fragranceDraft && <Button variant="text" onClick={() => open('create', 'design', null, 'fragrance', true)}>Save fragrance draft</Button>}
+    </div>}
+    <div className="wardrobe-status">
       {status.message && <p role="status">{status.message}</p>}
       {status.error && !panel && <ErrorState error={status.error} onRetry={() => { designs.reload(); setStatus({}) }} />}
-      <Panel><div className="section-heading"><h2>Design archive</h2><div className="actions">
-        <Button onClick={() => open('create', 'design', null, 'fabric')}>New fabric</Button>
-        <Button onClick={() => open('create', 'design', null, 'fragrance')}>New fragrance</Button>
-        {drafts.fabricDraft && <Button variant="quiet" onClick={() => open('create', 'design', null, 'fabric', true)}>Save fabric draft</Button>}
-        {drafts.fragranceDraft && <Button variant="quiet" onClick={() => open('create', 'design', null, 'fragrance', true)}>Save fragrance draft</Button>}
-      </div></div>
-        <div className="cards">
-          <Field label="Search designs" id="design-q"><input type="search" id="design-q" value={filter.q} onChange={e => query({ q: e.target.value })} /></Field>
-          <Field label="Category" id="design-kind"><select id="design-kind" value={filter.kind} onChange={e => query({ kind: e.target.value })}>
-            <option value="">All design categories</option><option value="fabric">Fabric</option><option value="fragrance">Fragrance</option>
-          </select></Field>
-          <Field label="Sort designs" id="design-sort"><select id="design-sort" value={filter.sort} onChange={e => query({ sort: e.target.value })}>
-            <option value="recent">Recently updated</option><option value="oldest">Oldest created</option><option value="name">Name</option>
-          </select></Field>
-          <Field label="Updated on (UTC)" id="design-date"><input type="date" id="design-date" value={filter.date} onChange={e => query({ date: e.target.value })} /></Field>
-        </div>
-        <label className="actions"><input type="checkbox" checked={filter.favorite} onChange={e => query({ favorite: e.target.checked })} />Favorites only</label>
-        <Remote result={designs}>
-          {!active.length && <EmptyState>No designs match these filters.</EmptyState>}
-          <div className="cards">{active.map(item => <article className="wardrobe-item stack" key={item.id}>
-            <WardrobeMark kind={item.kind} /><h3>{item.name}</h3><p>{kindNames[item.kind]} · v{item.version} · {item.updatedAt.slice(0, 10)}</p>
-            <p>{summarizeSpec(item.kind, item.spec)}</p>
-            <div className="actions">
-              <Button variant="quiet" onClick={() => open('edit', 'design', item, item.kind)}>Edit details</Button>
-              <Link to={(item.kind === 'fabric' ? '/fabric' : '/perfume') + '?designId=' + item.id}>Open in studio</Link>
-              {item.kind === 'fabric' && <Link to={'/runway?designId=' + item.id}>View fabric on Runway</Link>}
-              <Button variant="quiet" disabled={status.pending} aria-pressed={item.favorite} onClick={() => toggleFavorite(item)}>Favorite</Button>
-              <Button variant="quiet" onClick={() => open('history', 'design', item)}>Time Machine</Button>
-              <Button variant="quiet" disabled={status.pending} onClick={() => downloadPassport(item)}>Design passport</Button>
-              <Button variant="danger" onClick={() => open('delete', 'design', item)}>Delete design</Button>
-            </div>
-          </article>)}</div>
-        </Remote>
-      </Panel>
-      <div className="columns">
-        <Panel><div className="section-heading"><h2>Saved looks</h2><Button onClick={() => open('create', 'look')}>New look</Button></div>
-          <Remote result={looks}>
-            {!allLooks.length && <EmptyState>No looks yet.</EmptyState>}
-            {allLooks.map(look => <article key={look.id} className="wardrobe-item stack"><h3>{look.name}</h3><div className="actions">
-              <Button variant="quiet" onClick={() => open('edit', 'look', look)}>Edit look</Button>
-              <Link to={'/runway?lookId=' + look.id} onClick={() => drafts.setActiveLook(look)}>View look on Runway</Link>
-              <Button variant="danger" onClick={() => open('delete', 'look', look)}>Delete look</Button>
-            </div></article>)}
-          </Remote>
-        </Panel>
-        <Panel><div className="section-heading"><h2>Collections</h2><Button onClick={() => open('create', 'collection')}>New collection</Button></div>
-          <Remote result={collections}>
-            {!collections.data?.length && <EmptyState>No collections yet.</EmptyState>}
-            {collections.data?.map(collection => <article key={collection.id} className="wardrobe-item stack"><h3>{collection.name}</h3>
-              <p>{collection.lookIds.length} looks · {collection.slots.length} mannequin slots</p>
-              <div className="actions">
-                <Button variant="quiet" onClick={() => open('edit', 'collection', collection)}>Edit collection</Button>
-                <Link to={'/runway?collectionId=' + collection.id}>Open on Runway</Link>
-                <Button variant="danger" onClick={() => open('delete', 'collection', collection)}>Delete collection</Button>
-              </div>
-            </article>)}
-          </Remote>
-        </Panel>
-      </div>
     </div>
-    {panel?.action === 'history' && <History design={panel.record} onClose={close} onChange={() => refreshed('design', 'Revision restored.')} />}
+    <section aria-label="Design archive">
+      <div className="wardrobe-filters">
+        <Segmented label="Category" value={filter.kind} onChange={kind => query({ kind })}
+          options={[{ value: '', label: 'All' }, { value: 'fabric', label: 'Fabrics' }, { value: 'fragrance', label: 'Fragrances' }]} />
+        <label className="actions"><input type="checkbox" checked={filter.favorite} onChange={e => query({ favorite: e.target.checked })} />Favorites only</label>
+        <Field label="Search designs" id="design-q"><input type="search" id="design-q" value={filter.q} onChange={e => query({ q: e.target.value })} /></Field>
+        <Field label="Sort designs" id="design-sort"><select id="design-sort" value={filter.sort} onChange={e => query({ sort: e.target.value })}>
+          <option value="recent">Recently updated</option><option value="oldest">Oldest created</option><option value="name">Name</option>
+        </select></Field>
+        <Field label="Updated on (UTC)" id="design-date"><input type="date" id="design-date" value={filter.date} onChange={e => query({ date: e.target.value })} /></Field>
+      </div>
+      {designs.error && <ErrorState error={designs.error} onRetry={designs.reload} />}
+      {designs.loading && !kept && <LoadingState>Loading your designs…</LoadingState>}
+      {(designs.data || kept) && <div className="wardrobe-split">
+        {!active.length && <EmptyState>{saved.length ? 'No designs match these filters. Clear the search or choose All.' :
+          'Nothing hangs here yet. Choose New fabric or New fragrance to save your first design.'}</EmptyState>}
+        {selected && <>
+          <div role="radiogroup" aria-label="Saved designs" className="rail">{active.map(item => <label key={item.id} className="rail-item">
+            <input type="radio" name="wardrobe-design" className="sr-only" checked={item === selected} onChange={() => choose(item.id)} />
+            <Hanging kind={item.kind} spec={item.spec} />
+            <span className="rail-text"><span className="rail-name">{item.name}</span>
+              <span>{kindNames[item.kind]}, revision {item.version}{item.favorite && ', favorite'}</span>
+              <span>{summarizeSpec(item.kind, item.spec)}</span></span>
+          </label>)}</div>
+          <DesignPanel design={selected} disabled={Boolean(status.pending || designs.loading)}
+            {...{ open, toggleFavorite, downloadPassport }} />
+        </>}
+      </div>}
+    </section>
+    <section className="section-rule stack">
+      <div className="section-heading"><h2>Saved looks</h2><Button variant="text" onClick={() => open('create', 'look')}>New look</Button></div>
+      <Remote result={looks}>
+        {!allLooks.length && <EmptyState>No looks yet. Choose New look to pin a fabric and a fragrance together.</EmptyState>}
+        <div>{allLooks.map(look => {
+          const fabric = pinned(look.fabricRevisionId)
+          const scent = pinned(look.fragranceRevisionId)
+          return <article key={look.id} className="wardrobe-row">
+            {fabric ? <ClothCanvas spec={fabric.spec} width={64} height={88} repeat={64} thread={4} className="cloth-swatch" /> : <span />}
+            <div><h3>{look.name}</h3>
+              <p className="muted">{fabric ? fabric.name + ', revision ' + fabric.version : 'An earlier fabric revision'}
+                {look.fragranceRevisionId && (scent ? ', with ' + scent.name + ', revision ' + scent.version : ', with an earlier fragrance revision')}</p></div>
+            <div className="actions">
+              <Link to={'/runway?lookId=' + look.id} onClick={() => drafts.setActiveLook(look)}>View look on Runway</Link>
+              <Button variant="text" onClick={() => open('edit', 'look', look)}>Edit look</Button>
+              <Button variant="danger" onClick={() => open('delete', 'look', look)}>Delete look</Button>
+            </div></article>
+        })}</div>
+      </Remote>
+    </section>
+    <section className="section-rule stack">
+      <div className="section-heading"><h2>Collections</h2><Button variant="text" onClick={() => open('create', 'collection')}>New collection</Button></div>
+      <Remote result={collections}>
+        {!collections.data?.length && <EmptyState>No collections yet. Choose New collection to set a run order for your looks.</EmptyState>}
+        <div>{collections.data?.map(collection => <article key={collection.id} className="wardrobe-row wardrobe-row-plain">
+          <div><h3>{collection.name}</h3>
+            <p className="muted">{collection.lookIds.length} looks · {collection.slots.length} mannequin slots</p></div>
+          <div className="actions">
+            <Link to={'/runway?collectionId=' + collection.id}>Open on Runway</Link>
+            <Button variant="text" onClick={() => open('edit', 'collection', collection)}>Edit collection</Button>
+            <Button variant="danger" onClick={() => open('delete', 'collection', collection)}>Delete collection</Button>
+          </div>
+        </article>)}</div>
+      </Remote>
+    </section>
+    {panel?.action === 'history' && <History design={panel.record} revisionId={panel.revisionId} onClose={close} onChange={() => refreshed('design', 'Revision restored.')} />}
     {panel && panel.action !== 'history' && <Dialog open title={panel.action === 'delete' ? 'Confirm removal' :
       (panel.record ? 'Edit ' : 'New ') + (panel.kind ? panel.kind + ' design' : panel.entity)} onClose={close}>
       {panel.action === 'delete' ? <div className="stack">
