@@ -78,7 +78,9 @@ summary { min-height: 2.75rem; padding-block: .625rem; font-weight: 600; }
 .nav-links a:hover { text-decoration: underline; }
 .nav-links a[aria-current="page"] { font-weight: 600; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: .5em; }
 .nav-tools { display: flex; align-items: center; gap: 1.5rem; margin-inline-start: auto; }
+.nav-account { display: flex; align-items: center; gap: 1.5rem; white-space: nowrap; }
 .nav-account a { text-decoration: underline; }
+.nav-account a[aria-current="page"] { font-weight: 600; text-decoration-thickness: 3px; text-underline-offset: .5em; }
 .dorota-launcher { min-height: 2.75rem; font-weight: 600; }
 .dorota-launcher:hover { text-decoration: underline; text-underline-offset: .28em; }
 .mobile-nav { display: none; }
@@ -170,7 +172,7 @@ thead th { font-size: .875rem; font-weight: 450; color: var(--muted); }
   .room-transition { animation: room-enter var(--motion-control) var(--ease-waldorf); }
   @keyframes room-enter { from { opacity: .6; } to { opacity: 1; } }
 }
-@media (max-width: 72rem) {
+@media (max-width: 74rem) {
   .desktop-nav { display: none; }
   .mobile-nav { display: block; }
   .mobile-nav summary { display: flex; align-items: center; list-style: none; }

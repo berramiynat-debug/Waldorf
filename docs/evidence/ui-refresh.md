@@ -42,13 +42,18 @@ The deeper states were opened by hand or by script at both widths: a finished bl
 
 ## Motion
 
-Three places move, each once or in answer to the reader. Nothing loops, and nothing moves when the system asks for reduced motion.
+Four things move, each once or in answer to the reader. Nothing loops, and nothing moves when the system asks for reduced motion.
 
 - Maison: the cloth drops into place once, and its folds follow the mouse for a moment.
 - Fabric Lab: a changed pattern, weave or color is woven over the old cloth in 0.7 s, flat and draped. While a slider moves, the cloth changes at once instead.
 - Wardrobe: a hanger swings once when the mouse reaches it.
+- Fabric Lab: saving without a name moves the focus to the name field, flashes its label red three times and keeps a red outline until a name is typed.
 
 On the development laptop (RTX 5070) the Maison cloth ran at 60 frames a second, and it drew no frames once it had settled. Slower graphics were not measured.
+
+## Account page
+
+Signed-in readers find Account next to Sign out. The page shows the email, the role, the end of the session and how much of each kind is saved. It only reads what the API already offers: changing the email or the password has no endpoint, so the page does not offer it.
 
 ## Tests that changed with the design
 

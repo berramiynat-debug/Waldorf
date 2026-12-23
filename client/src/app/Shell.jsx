@@ -32,7 +32,8 @@ export default function Shell() {
   const links = pairs.map(pair => <span key={pair[0][0]} className="nav-pair">
     {pair.map(([to, name]) => <NavLink key={to} to={to}>{name}</NavLink>)}</span>)
   const account = <span className="nav-account">{user
-    ? <Button variant="text" onClick={() => { setError(''); logout().catch(problem => setError(problem.message)) }}>Sign out</Button>
+    ? <><NavLink to="/account">Account</NavLink>
+      <Button variant="text" onClick={() => { setError(''); logout().catch(problem => setError(problem.message)) }}>Sign out</Button></>
     : <NavLink to="/login">Sign in</NavLink>}</span>
   return <>
     <a href="#main" className="skip">Skip to content</a>

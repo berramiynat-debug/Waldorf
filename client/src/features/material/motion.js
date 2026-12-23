@@ -1,6 +1,11 @@
 /** True when the reader asked the system for less motion. Every cloth movement checks it first. */
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
+/** Flashes a label red so the eye finds it. Three flashes in two seconds stay under the photosensitivity limit. */
+export function flash(element) {
+  if (!calm()) element.animate([{}, { background: '#8C1D2F', color: '#FFFFFF', offset: 0.5 }, {}], { duration: 650, iterations: 3, easing: 'ease-in-out' })
+}
+
 export const WEAVE_MS = 700
 export const WEAVE_ROWS = 48
 /** How many rows are being woven at the same moment. */

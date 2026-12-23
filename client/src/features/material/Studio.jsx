@@ -10,6 +10,7 @@ import { FlatCloth } from './ClothCanvas.jsx'
 import { defaultPattern, defaultWeave, draftKey, draftSpec, getLocalDraft, historyReducer, isWorkspaceReplay, newDraft, previewSpec, sameWorkspaceSpec,
   startDraftHistory, storeLocalDraft } from './draft.js'
 import { Fibers } from './Fibers.jsx'
+import { flash } from './motion.js'
 import { parseLabelHandoff, parsePaletteHandoff } from './ports.js'
 import { TechnicalSamples } from './TechnicalSamples.jsx'
 import './material.css'
@@ -110,6 +111,7 @@ function StudioWorkspace({ actorId, design, library, reload }) {
   const { fabricDraft, setDraft, setActiveLook } = useWorkspace()
   const tabId = useId()
   const currentRequest = useRef(null)
+  const nameRef = useRef(null)
   const leavingForDiscovery = useRef(false)
   const tabsRef = useRef([])
   const sectionsRef = useRef([])
@@ -233,7 +235,12 @@ function StudioWorkspace({ actorId, design, library, reload }) {
       return
     }
     const name = Name.safeParse(draft.name)
-    if (action === 'save' && !name.success) { setProblem(new Error('Enter a design name.')); return }
+    if (action === 'save' && !name.success) {
+      setProblem(Object.assign(new Error('Name this fabric on the label over the cloth, then save.'), { field: 'name' }))
+      nameRef.current.focus()
+      flash(nameRef.current.closest('.studio-name'))
+      return
+    }
     const controller = new AbortController()
     currentRequest.current = controller
     setBusy(action)
@@ -301,8 +308,9 @@ function StudioWorkspace({ actorId, design, library, reload }) {
               <Garment spec={swatch} lighting={lighting} offsets={draft.offsets} />}
         </Suspense>
       </div>
-      <div className="studio-name cloth-label">
-        <label><span className="sr-only">Design name</span><input value={draft.name} maxLength={120} placeholder="Name this fabric"
+      <div className={'studio-name cloth-label' + (problem?.field === 'name' ? ' is-missing' : '')}>
+        <label><span className="sr-only">Design name</span><input ref={nameRef} value={draft.name} maxLength={120} placeholder="Name this fabric"
+          aria-invalid={problem?.field === 'name' || undefined}
           disabled={Boolean(busy)} onChange={event => edit({ name: event.target.value })} /></label>
         <p><span aria-live="polite">{status || (location.state?.savedVersion === version ? 'Saved revision ' + version + '.' :
           saved ? 'Revision ' + version : 'Draft · kept in this tab')}</span>{' · ' + structure + targetText}</p>

@@ -62,7 +62,7 @@ export function AuthProvider({ children }) {
     setError('')
     setAttempt(value => value + 1)
   }
-  const value = { user: verified ? session?.user : null, pending: Boolean(session && !verified && !error),
+  const value = { user: verified ? session?.user : null, expiresAt: session?.expiresAt, pending: Boolean(session && !verified && !error),
     error, retry, accept, logout }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

@@ -97,3 +97,14 @@
   .wardrobe-split { grid-template-columns: minmax(0, 1fr) 23.5rem; }
   .wardrobe-panel { position: sticky; top: calc(var(--header) + 1.5rem); }
 }
+
+/* Account */
+.account { display: grid; gap: 2.5rem 4rem; }
+.account-details { display: grid; margin: 0; border-top: 1px solid var(--border); }
+.account-details div { display: grid; gap: .125rem; padding-block: .75rem; border-bottom: 1px solid var(--border); }
+.account-details dt { font-size: .9375rem; color: var(--muted); }
+.account-details dd { margin: 0; font-size: 1.25rem; font-weight: 600; overflow-wrap: anywhere; }
+.account-count { font-variant-numeric: tabular-nums; }
+.account :is(td, tbody th) { vertical-align: middle; }
+.account td a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+@media (min-width: 56rem) { .account { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
