@@ -13,6 +13,11 @@ export function blendTotal(rows) {
   return rows.reduce((sum, { pct }) => sum + (hundredths(pct) ?? 0), 0) / 100
 }
 
+/** The share still missing from 100%, without binary rounding noise such as 91.96000000000001. */
+export function remainingShare(rows) {
+  return String(Math.max(0, HUNDRED_PERCENT - Math.round(blendTotal(rows) * 100)) / 100)
+}
+
 export function checkBlend(rows, permitted) {
   const ids = new Set(rows.map(row => row.fiberId))
   if (!rows.length || rows.length > MAX_FIBERS) return 'Add between 1 and 100 fibers.'

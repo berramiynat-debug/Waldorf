@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, EmptyState, ErrorState, LoadingState, SourceBadge } from '../../ui/index.jsx'
 import { apiEnvelope } from '../../services/apiClient.js'
-import { blendTotal, checkBlend, matchesCatalogBlend, moveFiber, normalizeBlend, MAX_FIBERS } from './blend.js'
+import { blendTotal, checkBlend, matchesCatalogBlend, moveFiber, normalizeBlend, remainingShare, MAX_FIBERS } from './blend.js'
 
 export function Fibers({ draft, edit, library }) {
   const drag = useRef(null)
@@ -22,7 +22,7 @@ export function Fibers({ draft, edit, library }) {
   function add(fiberId) {
     if (!byId.has(fiberId)) return
     changeRows(previous => previous.length >= MAX_FIBERS || previous.some(row => row.fiberId === fiberId) ? previous :
-      [...previous, { fiberId, pct: String(previous.length ? Math.max(0, 100 - blendTotal(previous)) : 100), locked: false }])
+      [...previous, { fiberId, pct: remainingShare(previous), locked: false }])
   }
   function update(index, changes) {
     changeRows(previous => previous.map((row, i) => i === index ? { ...row, ...changes } : row))

@@ -3,6 +3,7 @@ import { FabricSpec } from '@waldorf/contracts'
 import { draftSpec, historyReducer, isWorkspaceReplay, newDraft, parseLocalDraft, startDraftHistory } from '../draft.js'
 import { massBars } from '../massBars.js'
 import { cases } from './material-unit.mjs'
+import { checkBlend, remainingShare } from '../blend.js'
 
 for (const [name, run] of cases) test(name, run)
 
@@ -96,4 +97,18 @@ test('an owned design keeps its server provenance even when a new workspace offe
   const saved = { draft: newDraft(withPattern(initialSpec, 'geometric'), 'Local edit'), workspaceReceipt: null }
   const state = startDraftHistory({ loaded, saved, workspace: withPattern(initialSpec, 'plaid') })
   expect(state.draft).toMatchObject({ name: 'Local edit', pattern: { kind: 'geometric' }, catalogOrigin: origin })
+})
+
+test('the share offered to an added fiber keeps two decimals and restores with the local draft', () => {
+  const rows = pct => [{ fiberId: 'cotton', pct, locked: false }]
+  expect(remainingShare(rows('8.04'))).toBe('91.96')
+  expect(remainingShare([])).toBe('100')
+  expect(remainingShare(rows('100'))).toBe('0')
+  for (let points = 1; points < 10000; points += 1) {
+    const first = rows(String(points / 100))
+    expect(checkBlend([...first, { fiberId: 'wool', pct: remainingShare(first), locked: false }])).toBe('')
+  }
+  const composition = [...rows('8.04'), { fiberId: 'wool', pct: remainingShare(rows('8.04')), locked: false }]
+  const draft = { ...newDraft(initialSpec), composition }
+  expect(parseLocalDraft({ version: 0, draft, workspaceReceipt: null }, 0)?.draft.composition).toEqual(composition)
 })
