@@ -196,6 +196,13 @@ test('perfumery studio full journey: Fragnet, Twin, Constellation, Signature DNA
   expect(deterministicBody.mode).toBe('deterministic')
   const deterministic = await deterministicResponse
   expect(deterministic.ok()).toBe(true)
+  const { conversationId } = (await deterministic.json()).data
+  expect(conversationId).toBeTruthy()
+  const followUp = page.waitForRequest(request =>
+    request.url().endsWith('/api/v1/dorota') && request.method() === 'POST')
+  await drawer.getByLabel('Message DOROTA').fill('recommend ' + matchedPerfumeName)
+  await drawer.getByRole('button', { name: 'Send' }).click()
+  expect((await followUp).postDataJSON().conversationId).toBe(conversationId)
   const referenceLink = drawer.locator('.dorota-ref-pill').first()
   await expect(referenceLink).toBeVisible({ timeout: 15000 })
   const referenceHref = await referenceLink.getAttribute('href')

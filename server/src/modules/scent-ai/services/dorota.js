@@ -826,6 +826,10 @@ async function runDeterministic({ input, ctx, registry, verified, env, options }
   }
 }
 
+// Earlier turns sent to the model. Small enough for the gateway's message and input token limits.
+const HISTORY_MESSAGES = 6
+const HISTORY_CHARACTERS = 1500
+
 async function runAiMode({ input, ctx, registry, verified, options, env, conversationId }) {
   const context = input.context ?? {}
   const signal = options.signal
@@ -852,9 +856,9 @@ async function runAiMode({ input, ctx, registry, verified, options, env, convers
       ],
     }]
     : [
-      ...priorMessages.slice(-10).map(entry => ({
+      ...priorMessages.slice(-HISTORY_MESSAGES).map(entry => ({
         role: entry.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: String(entry.content ?? '') }],
+        parts: [{ text: String(entry.content ?? '').slice(0, HISTORY_CHARACTERS) || '(no text)' }],
       })),
       { role: 'user', parts: [{ text: input.message }] },
     ]

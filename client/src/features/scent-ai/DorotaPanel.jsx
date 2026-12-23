@@ -87,6 +87,7 @@ export default function DorotaPanel() {
   const messagesWrapRef = useRef(null)
   const abortRef = useRef(null)
   const sequenceRef = useRef(0)
+  const conversationRef = useRef(null)
 
   function nextId() {
     sequenceRef.current += 1
@@ -123,7 +124,8 @@ export default function DorotaPanel() {
 
   async function requestDorota(query, selectedMode, signal) {
     const modeValue = selectedMode === 'deterministic' ? 'deterministic' : 'ai'
-    const shared = { message: query, mode: modeValue }
+    const shared = { message: query, mode: modeValue,
+      ...(conversationRef.current && { conversationId: conversationRef.current }) }
     const attempts = [
       {
         ...shared,
@@ -170,6 +172,7 @@ export default function DorotaPanel() {
     try {
       const data = await requestDorota(query, selectedMode, controller.signal)
       if (controller.signal.aborted) return
+      conversationRef.current = typeof data?.conversationId === 'string' ? data.conversationId : null
       const normalized = normalizeResponse(data)
       const text = normalized.reply || 'DOROTA returned no text response.'
       setMessages(previous => [...previous, {
@@ -212,6 +215,7 @@ export default function DorotaPanel() {
 
   function clearConversation() {
     discardInFlight()
+    conversationRef.current = null
     setStatus('idle')
     setMessages([])
     setInput('')

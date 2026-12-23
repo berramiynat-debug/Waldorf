@@ -634,6 +634,19 @@ describe('DOROTA proposals, grounding and persistence', () => {
     expect(historyB.conversations).toHaveLength(0)
     await expect(getDorotaHistory({})).rejects.toMatchObject({ status: 401 })
 
+    const followUp = vi.fn().mockResolvedValueOnce({ text: 'It is a citrus perfume.' })
+    const ask = who => chatWithDorota({ message: 'tell me more about it', mode: 'ai', conversationId: 'conv-1' },
+      ctx(who), { aiRunner: followUp, env: baseEnv })
+    await ask(ownerA)
+    const sent = followUp.mock.calls[0][0].messages
+    expect(sent).toHaveLength(7)
+    expect(sent.map(message => message.role)).toEqual(['user', 'model', 'user', 'model', 'user', 'model', 'user'])
+    expect(sent[4].parts[0].text).toBe('show Solar Bloom 11')
+    expect(sent.every(message => message.parts[0].text.length <= 2000)).toBe(true)
+    followUp.mockResolvedValueOnce({ text: 'Which perfume do you mean?' })
+    await ask(ownerB)
+    expect(followUp.mock.calls[1][0].messages).toHaveLength(1)
+
     const secretRunner = vi.fn().mockResolvedValueOnce({
       text: `Here is the key ${baseEnv.GEMINI_API_KEY} <script>bad()</script>`,
     })
