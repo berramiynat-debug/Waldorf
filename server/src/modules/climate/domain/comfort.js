@@ -14,7 +14,7 @@ export const DEFAULT_POLICY = Object.freeze({
   humidHeatPct: 70,
   dampColdPct: 80,
   wetDayMm: 0.5,
-  // Only used when a probability is supplied; the shared gateway currently does not request one.
+  // Only used when the provider supplies a probability; a missing value stays unknown.
   wetProbabilityPct: 60,
   heavyRainMm: 5,
   breezyKmh: 20,

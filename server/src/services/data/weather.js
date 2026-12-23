@@ -7,7 +7,7 @@ import { requestJson } from './http.js'
 import { reserveBudget } from './budget.js'
 import { WeatherCache } from './models.js'
 
-const variables = ['temperature_2m', 'relative_humidity_2m', 'precipitation', 'wind_speed_10m', 'weather_code']
+const variables = ['temperature_2m', 'relative_humidity_2m', 'precipitation', 'precipitation_probability', 'wind_speed_10m', 'weather_code']
 const units = z.strictObject({
   temperature: z.enum(['celsius', 'fahrenheit']).default('celsius'),
   wind: z.enum(['kmh', 'ms', 'mph', 'kn']).default('kmh'),

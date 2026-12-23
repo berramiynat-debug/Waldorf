@@ -43,7 +43,10 @@ test('Climate Couture: city, forecast, chart, freshness, fabric comparison and g
   await expect(page.getByRole('link', { name: 'Weather data by Open-Meteo.com' })).toHaveAttribute('href', 'https://open-meteo.com/')
   await expect(page.getByText(/23\/24 hours/)).toBeVisible() // the synthetic gap is reported, not hidden
   await page.getByLabel('Inspect an hour').selectOption({ index: 13 })
-  await expect(page.getByText(/ 12:00 · .* °C · humidity .* · (Partly cloudy|conditions unknown)/)).toBeVisible()
+  await expect(page.getByText(/ 12:00 · .* °C · humidity .* · chance of precipitation 20 % · Mainly clear/)).toBeVisible()
+  await expect(page.getByText('Chance of precipitation 70 %').first()).toBeVisible()
+  await page.getByLabel('Inspect an hour').selectOption({ index: 14 })
+  await expect(page.getByText(/ 13:00 · .* · chance of precipitation n\/a/)).toBeVisible()
   await page.getByText('Show hourly data table').click()
   await expect(page.getByRole('cell', { name: 'n/a' }).first()).toBeVisible()
   await page.getByLabel('Wind (km/h)').check()

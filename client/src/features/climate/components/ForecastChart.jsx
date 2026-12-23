@@ -71,19 +71,20 @@ export function ForecastChart({ forecast, windUnit = 'km/h' }) {
         {hours.map(hour => <option key={hour.time} value={hour.time}>{hour.time.replace('T', ' ')}</option>)}</select></Field>
       <p aria-live="polite" className="climate-readout">{inspected ? <>{inspected.time.replace('T', ' ')} · {measure(inspected.temperatureC, '°C')} ·
         humidity {measure(inspected.humidityPct, '%', 0)} · wind {measure(windValue(inspected.windKmh, windUnit), windUnit)} ·
-        precipitation {measure(inspected.precipitationMm, 'mm')} · {inspected.weatherLabel ?? 'conditions unknown'}</> : 'No hour selected.'}</p>
+        precipitation {measure(inspected.precipitationMm, 'mm')} · chance of precipitation {measure(inspected.precipitationProbabilityPct, '%', 0)} · {inspected.weatherLabel ?? 'conditions unknown'}</> : 'No hour selected.'}</p>
     </div>
     <p className="climate-muted">Times are local to {forecast.timezone}. Gaps mark hours without data.
-      {forecast.precipitationProbabilityAvailable ? '' : ' Precipitation probability is not supplied by the shared gateway.'}</p>
+      {forecast.precipitationProbabilityAvailable ? '' : ' The provider returned no precipitation probability for these hours.'}</p>
     <details>
       <summary>Show hourly data table</summary>
       <div className="table-scroll"><table>
         <caption className="sr-only">Hourly forecast values</caption>
         <thead><tr><th scope="col">Local time</th><th scope="col">Temperature</th><th scope="col">Humidity</th>
-          <th scope="col">Wind</th><th scope="col">Precipitation</th><th scope="col">Conditions</th></tr></thead>
+          <th scope="col">Wind</th><th scope="col">Precipitation</th><th scope="col">Chance</th><th scope="col">Conditions</th></tr></thead>
         <tbody>{hours.map(hour => <tr key={hour.time}>
           <th scope="row">{hour.time.replace('T', ' ')}</th><td>{measure(hour.temperatureC, '°C')}</td><td>{measure(hour.humidityPct, '%', 0)}</td>
           <td>{measure(windValue(hour.windKmh, windUnit), windUnit)}</td><td>{measure(hour.precipitationMm, 'mm')}</td>
+          <td>{measure(hour.precipitationProbabilityPct, '%', 0)}</td>
           <td>{hour.weatherLabel ?? (hour.weatherCode === null ? 'n/a' : 'WMO ' + hour.weatherCode)}</td></tr>)}</tbody>
       </table></div>
     </details>

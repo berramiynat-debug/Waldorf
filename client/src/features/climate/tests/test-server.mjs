@@ -39,7 +39,8 @@ function forecast(input) {
   return syntheticWeather({ startDate: input.date, days, timezone: input.timezone ?? 'Europe/Istanbul',
     location: { id: 9, name: 'Synthetic City', country: 'Testland', latitude: latitude ?? 41.01, longitude: input.coordinates?.longitude ?? 28.98,
       timezone: input.timezone ?? 'Europe/Istanbul' },
-    hourly: { temperature_2m: temps, precipitation: rain, wind_speed_10m: Array(days * 24).fill(18) },
+    hourly: { temperature_2m: temps, precipitation: rain, wind_speed_10m: Array(days * 24).fill(18),
+      precipitation_probability: rain.map((value, index) => (index === 13 ? null : value ? 70 : 20)) },
     fetchedAt: new Date(Date.now() - (stale ? 7_200_000 : 60_000)).toISOString(),
     freshUntil: new Date(Date.now() + (stale ? -3_600_000 : 3_600_000)).toISOString() })
 }

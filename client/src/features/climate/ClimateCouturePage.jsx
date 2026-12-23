@@ -20,6 +20,7 @@ function DailyCards({ forecast, windUnit, selected, onSelect }) {
       <strong>{dayLabel(day.date)}</strong>
       <span>{measure(day.temperatureMinC, '°C')} – {measure(day.temperatureMaxC, '°C')}</span>
       <span>Rain {day.precipitationTotalMm === null ? 'n/a' : measure(day.precipitationTotalMm, 'mm')}{day.precipitationComplete ? '' : ' (incomplete)'}</span>
+      <span>Chance of precipitation {measure(day.precipitationProbabilityMaxPct, '%', 0)}</span>
       <span>Humidity {measure(day.humidityMeanPct, '%', 0)} · wind ≤ {measure(windValue(day.windMaxKmh, windUnit), windUnit)}</span>
       {!day.complete && <span className="climate-badge status-unknown">{day.sampleCount}/{day.expectedHours} hours</span>}
     </button></li>)}

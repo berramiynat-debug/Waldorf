@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { addDays, dateRange, hoursInLocalDay, isIsoDate, isValidTimeZone, localDate, localWallToUtc } from '../domain/time.js'
-import { normalizeForecast, planForecastWindow, summarizeDay } from '../domain/forecast.js'
+import { normalizeForecast, planForecastWindow, summarizeDay, weatherLabel } from '../domain/forecast.js'
 import { assessConditions, fiberProfile, layerSuggestions, resolvePreferences, scoreFabric } from '../domain/comfort.js'
 import { productFabric, rankProducts, shellComposition, slotForCategory, specFabric } from '../domain/garments.js'
 import { conditions, syntheticProduct, syntheticWeather } from './fixtures.js'
@@ -54,6 +54,22 @@ describe('forecast normalization (K1)', () => {
     expect(result.stale).toBe(false)
     expect(result.precipitationProbabilityAvailable).toBe(false)
     expect(result.complete).toBe(false)
+  })
+
+  test('precipitation probability keeps the daily maximum and leaves missing hours unknown', () => {
+    const chance = Array(24).fill(10)
+    chance[4] = null
+    chance[18] = 80
+    const result = normalizeForecast(syntheticWeather({ hourly: { precipitation_probability: chance } }))
+    expect(result.precipitationProbabilityAvailable).toBe(true)
+    expect(result.daily[0].precipitationProbabilityMaxPct).toBe(80)
+    expect(result.hourly[4].precipitationProbabilityPct).toBeNull()
+  })
+
+  test('labels cloud cover codes 0 to 3 as separate WMO conditions', () => {
+    expect([0, 1, 2, 3].map(weatherLabel)).toEqual(['Clear sky', 'Mainly clear', 'Partly cloudy', 'Overcast'])
+    expect(weatherLabel(4)).toBeNull()
+    expect(weatherLabel(null)).toBeNull()
   })
 
   test('converts provider units explicitly', () => {

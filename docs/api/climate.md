@@ -88,7 +88,7 @@ POST /api/v1/climate/plans
 
 - Source: Open-Meteo through Berra's shared gateway only (cache `weatherCache`, budgets in `providerUsage`). No climate-owned provider credentials, cache or geocoder. Free non-commercial use under CC BY 4.0 (terms checked 2026-12-15). The UI always shows "Weather data by Open-Meteo.com" with a link, the fetch time, the freshness window and a stale flag.
 - Units on the wire: °C, % relative humidity, km/h wind (m/s offered in the UI; conversion ×/÷ 3.6), precipitation in mm. Provider units are converted explicitly (°F, m/s, mph, kn, inch); unknown units are rejected.
-- Precipitation probability: Berra's `getWeather` variable allowlist (`temperature_2m, relative_humidity_2m, precipitation, wind_speed_10m, weather_code`) does not include `precipitation_probability`, so the normalizer reads it only if present. Today it is always `null`, and the UI states that the gateway does not supply it. K2 counts a day as wet from the amount (≥ 0.5 mm), or from a probability ≥ `wetProbabilityPct` (60) only when one is supplied. A missing probability never means "dry": without amount or probability, precipitation is listed as missing. No probability is derived from amounts. This is a provider gap, not a defect to hide.
+- Precipitation probability: the gateway requests `precipitation_probability` with the other hourly variables. The hourly value is `precipitationProbabilityPct` and the day card shows the highest hourly value of the day. Open-Meteo can return `null` for some hours; those stay `n/a`. K2 counts a day as wet from the amount (≥ 0.5 mm), or from a probability ≥ `wetProbabilityPct` (60) when the provider supplies one. A missing probability never means "dry": without amount or probability, precipitation is listed as missing. No probability is derived from amounts.
 - Times: provider wall times are local to the returned IANA zone. Local days come from that text, never through UTC. Day completeness compares valid samples with the real length of that local day (23/24/25 h around DST). Totals over incomplete days are flagged, and gaps stay `null`. The chart breaks the line at gaps.
 - Horizon: `CLIMATE_FORECAST_HORIZON_DAYS` (default 16) mirrors the gateway's documented 16-day date rule. Dates before today or past the horizon are reported as `past`/`beyond` without a provider call. Covered dates are always read back from the returned forecast.
 - Provider-call economy: the gateway cache key includes the exact date range. When the location's timezone is known (always after a place is chosen in the UI), the module asks for one canonical window, today … today+horizon−1, and slices the requested days locally. Dashboard ranges, comparisons, recommendations and capsules for the same place therefore share **one** gateway cache entry, so at most one upstream call per place per freshness window (1 h by default in the gateway). City search, where the zone is still unknown, requests the clipped range. If the gateway rejects an edge date because "today" differs from UTC by a day, one retry trims exactly the rejected edge(s): start when ahead of UTC, end when behind. Maximum 2 calls.
@@ -126,7 +126,7 @@ Educational comfort guidance, not medical, safety or performance advice.
 | Consumer | Import | Contract |
 | --- | --- | --- |
 | Deniz · DOROTA `getForecast` tool | `server/src/modules/climate/services/forecast.js` → `getForecast(args, ctx)` (already probed by `tool-registry.js`) | Args `{ city?, date?, latitude?, longitude? }` (same schema as Deniz's registry). Read-only: `{ kind, location, timezone, units, daily[], fetchedAt, stale, attribution, source }`. No hourly data, plans or private itinerary |
-| Berra · Digital Passport | `server/src/modules/climate/services/plans.js` → `getPlanRevisionForPassport(planId, revisionId, ctx)` | Exact owned revision or `null`. Items, coverage, unmet needs, forecast snapshot ID and attribution, versions, limitations. No precise coordinates |
+| Berra · Digital Passport | `server/src/modules/climate/services/plans.js` → `getPlanRevisionForPassport(planId, revisionId, ctx)`, also served as `GET /climate/plans/{id}/revisions/{revisionId}/passport` | Exact owned revision or `null`. Items, coverage, unmet needs, forecast snapshot ID and attribution, versions, limitations. No precise coordinates |
 | Berra · climate context | `services/climate.js` → `compareFabrics`, `recommend`, `computeCapsule` (`(input, ctx)`) | Same validation as REST |
 
 ## Run and test
@@ -143,7 +143,6 @@ The browser suite starts `client/src/features/climate/tests/test-server.mjs`: an
 ## Limitations
 
 - Heuristic comfort and packing. No exact comfort prediction, safety claim, current stock or best-possible packing.
-- No precipitation probability until the gateway requests it.
 - Saved plans are disabled by default pending shared-contract approval.
 - Product detail: The UI links to the archived source and to `/discovery?product=<id>` for the selected record.
 - "Add to a look" re-reads the look before patching, but looks carry no version (Berra's contract), so a write that lands between the read and the patch can still be lost.
