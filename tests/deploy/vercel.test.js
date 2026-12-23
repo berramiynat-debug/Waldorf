@@ -15,3 +15,10 @@ test('the production policy reaches the Render API and keeps framing and plugins
   expect(policy['frame-ancestors']).toEqual(["'none'"])
   expect(policy['object-src']).toEqual(["'none'"])
 })
+
+test('installs fetch only the MongoDB version the tests use, and Vercel fetches none', async () => {
+  const root = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'))
+  const replicaSet = await readFile(new URL('../support/repl.js', import.meta.url), 'utf8')
+  expect(replicaSet).toContain(`version: '${root.config.mongodbMemoryServer.version}'`)
+  expect(vercel.installCommand).toBe('MONGOMS_DISABLE_POSTINSTALL=1 npm ci')
+})

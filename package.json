@@ -10,6 +10,11 @@
   "engines": {
     "node": ">=22.15 <23"
   },
+  "config": {
+    "mongodbMemoryServer": {
+      "version": "8.0.12"
+    }
+  },
   "scripts": {
     "dev": "concurrently --kill-others-on-fail \"npm:dev:client\" \"npm:dev:server\"",
     "dev:client": "npm run dev -w @waldorf/client",
