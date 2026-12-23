@@ -25,6 +25,11 @@ export function apiError(error, req, res, next) {
     http = new ApiError(400, 'INVALID_JSON', 'Send a valid JSON document.')
   } else if (unavailableDatabase.has(error.name)) {
     http = new ApiError(503, 'DB_UNAVAILABLE', 'The database is not reachable. Try again shortly.')
+  } else if (!(error instanceof ApiError) && error.status === 415) {
+    http = new ApiError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Send application/json.')
+  } else if (!(error instanceof ApiError) && error.status === 400) {
+    // Express reports a malformed URL or an interrupted body this way.
+    http = new ApiError(400, 'INVALID_INPUT', 'Check the submitted values.')
   } else if (!(error instanceof ApiError)) {
     console.error('Request failed', { requestId: req.context.requestId, name: error.name })
     http = new ApiError(500, 'INTERNAL_ERROR', 'The request could not be completed.')

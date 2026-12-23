@@ -49,3 +49,13 @@ test('access controls expose typed origin, parse and media errors', async () => 
   await http.post('/api/v1/auth/register').type('json').send('{broken').expect(400)
   await http.post('/api/v1/auth/register').type('text').send('text').expect(415)
 })
+
+test('malformed request framing is a client error, not an internal failure', async () => {
+  const path = await http.get('/api/v1/perfumes/%E0%A4%A').expect(400)
+  expect(path.body.error).toMatchObject({ code: 'INVALID_INPUT', requestId: expect.any(String) })
+  const encoded = await http.post('/api/v1/auth/login').set('Content-Type', 'application/json').set('Content-Encoding', 'unknown')
+    .send('{}').expect(415)
+  expect(encoded.body.error.code).toBe('UNSUPPORTED_MEDIA_TYPE')
+  const charset = await http.post('/api/v1/auth/login').set('Content-Type', 'application/json; charset=unknown').send('{}').expect(415)
+  expect(charset.body.error.code).toBe('UNSUPPORTED_MEDIA_TYPE')
+})
